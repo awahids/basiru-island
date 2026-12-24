@@ -7,6 +7,8 @@ export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow }
 export type Stairs = { a: number; b: number; width: number; steps: number; turn: 0 | 1 };
 /** a, b are tile coordinates. */
 export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
+/** Where boats land: the walkable end, and the boat's place beyond it. `turn` as for stairs. */
+export type Pier = { a: number; b: number; turn: 0 | 1; tip: { a: number; b: number }; boat: { a: number; b: number } };
 export type Tile = { mat: number; level: number; fresh: number };
 
 /** Plain data. Tiles are samples; the terrain draws smooth outlines between them. */
@@ -19,11 +21,14 @@ export type World = {
   /** Tile a of the walk through the shrine plaza. */
   walk: number;
   props: Map<number, Prop>;
+  piers: Pier[];
 };
 /** Highest ground a player can make, and the top of the mountain. */
 export const MAX_LEVEL = 3;
 export const PEAK = 9;
+/** The first island was made on a map this big; the sea around it came later. */
 export const SIZE = 128;
+export const WIDE = 192;
 /** Objects added to the island after the first version count from here. */
 const LATER = 1_000_000;
 /** The shrine terrace: everything near it is composed by hand. */
@@ -46,7 +51,7 @@ function curve(points: Point[]): Point[] {
   return out;
 }
 
-export const seededWorld = (): World => enrich(firstWorld());
+export const seededWorld = (): World => archipelago(enrich(firstWorld()));
 
 // --- the mountain: a snowy peak in the north where the river begins
 const SUMMIT = { a: 61, b: 15 };
@@ -173,7 +178,7 @@ export function firstWorld(): World {
   wander(2.2, 360, (a, b, h, i, j) => (h < 0.75 * Math.max(0, noise(a / 8, b / 8, 303) - 0.3) ? ["flowers", Math.floor(noise(a / 14, b / 14, 304) * 2.99), 0.5] : null), 0);
   wander(3.4, 370, (_a, _b, h, i, j) => (h < 0.24 ? ["rocks", v(i, j, 3), 0.7] : null), 0);
 
-  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props };
+  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props, piers: [] };
 }
 
 /** Later additions: the east path with its bridge, the watermill, lily pads, and stairs that make every hill reachable. */
@@ -324,3 +329,75 @@ function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, 
   for (const [a, b, v] of [[65.8, 30.8, 1], [73.6, 30.2, 0], [64.8, 24.2, 2]] as const) add("rocks", a, b, v);
   return (i, j) => climb(i, j) < 21 || level[at(i, j)] > MAX_LEVEL;
 }
+
+// --- the sea and two more islands --------------------------------------------------------------------
+export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 };
+/** Lay the first island into a wider sea, and add Harbor Isle and Quiet Isle to the south. */
+function archipelago(old: World): World {
+  const n = WIDE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n), { props } = old, at = (i: number, j: number) => j * n + i;
+  for (let j = 0; j < old.size; j++) for (const [to, from] of [[mat, old.mat], [level, old.level], [fresh, old.fresh]]) to.set(from.subarray(j * old.size, (j + 1) * old.size), j * n);
+  const w: World = { ...old, size: n, mat, level, fresh, piers: [] };
+  let next = 3 * LATER;
+  const add = (item: ItemId, a: number, b: number, variant = 0, facing = 0) => { props.set(next, { id: next, item, a, b, variant, facing }); next++; };
+  const inUse = (a: number, b: number, r: number) => [...props.values()].some((p) => p.id >= 3 * LATER && Math.hypot(p.a - a, p.b - b) < r + (["farmhouse", "kura", "stall", "heartLantern"].includes(p.item) ? 2.2 : 0));
+
+  const isle = (c: { a: number; b: number }, ra: number, rb: number, seed: number, hill: (a: number, b: number) => number) => {
+    for (let j = Math.floor(c.b - rb - 4); j < c.b + rb + 4; j++) for (let i = Math.floor(c.a - ra - 4); i < c.a + ra + 4; i++) {
+      const a = i + 0.5, b = j + 0.5, d = Math.hypot((a - c.a) / ra, (b - c.b) / rb) + (fbm(a / 8, b / 8, seed) - 0.5) * 0.42;
+      if (d > 1) continue;
+      mat[at(i, j)] = d > 0.84 ? Mat.Sand : Mat.Grass;
+      if (d < 0.78) level[at(i, j)] = Math.max(0, Math.min(2, Math.floor(hill(a, b) + (fbm(a / 6, b / 6, seed + 1) - 0.5) * 0.8)));
+    }
+  };
+  isle(HARBOR, 19, 15, 701, (a, b) => (b < 150 ? 1.4 : 0) + (a < 66 && b < 156 ? 1 : 0));
+  isle(QUIET, 15, 14, 711, (a, b) => (a + b < 270 ? 1.5 : 0) + (a + b < 263 ? 1 : 0));
+
+  const lay = (points: Point[], what: Mat, wide: number) => {
+    for (const [x, y] of curve(points)) for (let j = Math.floor(y - 2); j <= y + 2; j++) for (let i = Math.floor(x - 2); i <= x + 2; i++) if (Math.hypot(i + 0.5 - x, j + 0.5 - y) < wide && mat[at(i, j)]) { mat[at(i, j)] = what; level[at(i, j)] = 0; }
+  };
+  /** Find the waterline from a point on land, and build out from it. */
+  const pier = (a: number, b: number, turn: 0 | 1) => {
+    let s = turn ? a : b;
+    const u = turn ? b : a, k = (v: number) => (turn ? at(Math.floor(v), Math.floor(u)) : at(Math.floor(u), Math.floor(v)));
+    while (mat[k(s)] || mat[k(s + 1)]) s++;
+    const out = (v: number) => (turn ? { a: s + v, b } : { a, b: s + v });
+    add("pier", out(1.6).a, out(1.6).b, 0, turn ? 0 : 1);
+    lay([[out(-4).a, out(-4).b], [out(-1).a, out(-1).b]], Mat.Path, 1.05);
+    w.piers.push({ ...out(1.6), turn, tip: out(3.9), boat: out(6.6) });
+    return out;
+  };
+
+  // --- the main island's beach
+  const home = pier(46.5, 110, 0);
+  for (const p of [...props.values()]) if (p.id < 3 * LATER && Math.hypot(p.a - 46.5, p.b - home(-2).b) < 5) props.delete(p.id);
+  add("paperLantern", 48.6, home(-3).b, 0, 0); add("bench", 42.4, home(-3).b);
+
+  // --- Harbor Isle: an inn, a stall and too many lanterns
+  lay([[66, 160], [74, 160.5], [84, 160], [93, 160]], Mat.Path, 1.4);
+  lay([[77, 160], [77, 166], [74, 170]], Mat.Path, 1.05);
+  pier(90, 160, 1);
+  add("farmhouse", 72, 155.5, 1, 0); add("stall", 80, 156.5); add("kura", 86, 155, 0, 0); add("farmhouse", 69, 166, 0, 0); add("stall", 83, 164.8, 0, 0); add("well", 76.5, 156.5);
+  for (const [a, b] of [[75, 158.4], [83.6, 158.4], [88.8, 158.2], [66, 158.4], [79.4, 162.4], [87.6, 162.2], [72.6, 169]]) add("paperLantern", a, b);
+  add("bench", 79, 164.2); add("koinobori", 90, 163.4); add("banner", 77.4, 154.6);
+
+  // --- Quiet Isle: one house, one lantern, and bamboo
+  lay([[150, 138], [150, 132], [148, 128.6]], Mat.Path, 1.05);
+  pier(150, 134, 0);
+  add("farmhouse", 154.2, 128, 0, 1); add("torii", 150, 136.4); add("bench", 145.4, 131.8); add("fox", 151.9, 134.2); add("well", 156, 133.4);
+
+  const grow = (c: { a: number; b: number }, r: number, seed: number, pick: (h: number) => ItemId | null) => {
+    for (let j = Math.floor(c.b - r); j < c.b + r; j++) for (let i = Math.floor(c.a - r); i < c.a + r; i++) {
+      const l = level[at(i, j)];
+      let ok = mat[at(i, j)] === Mat.Grass && level[at(i + 1, j + 1)] <= l && level[at(i + 2, j + 2)] <= l;
+      for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) if (mat[at(i + x, j + y)] !== Mat.Grass || level[at(i + x, j + y)] !== l) ok = false;
+      const item = ok ? pick(hash(i, j, seed)) : null, a = i + 0.25 + hash(i, j, seed + 1) * 0.5, b = j + 0.25 + hash(i, j, seed + 2) * 0.5;
+      // Keep clear of the lantern's place and of what people stand in front of.
+      if (item && !inUse(a, b, item === "flowers" ? 1 : 1.5) && Math.hypot(a - SECOND.a, b - SECOND.b) > 3.4) add(item, Math.round(a * 4) / 4, Math.round(b * 4) / 4, Math.floor(hash(i, j, seed + 3) * 2.99));
+    }
+  };
+  grow(HARBOR, 20, 720, (h) => (h < 0.07 ? "sakura" : h < 0.09 ? "pine" : h < 0.24 ? "bush" : h < 0.4 ? "flowers" : h < 0.43 ? "rocks" : null));
+  grow(QUIET, 16, 730, (h) => (h < 0.44 ? "bamboo" : h < 0.5 ? "pine" : h < 0.56 ? "bush" : h < 0.6 ? "rocks" : h < 0.68 ? "flowers" : null));
+  return w;
+}
+/** The other lantern of the story. */
+export const SECOND = { a: 146.5, b: 129 };

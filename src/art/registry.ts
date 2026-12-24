@@ -1,10 +1,10 @@
 import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
-import { foxSolids, koinoboriSolids, wellSolids } from "./rewards";
+import { foxSolids, koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BRIDGE, bridgeSolids, CREST, crestSolids, lilySprite, MILL, MILL_FRAMES, millSolids } from "./works";
-import { bushShades, bushSprite, cedarShades, cedarSprite, mapleSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
+import { BRIDGE, bridgeSolids, CREST, crestSolids, lilySprite, MILL, MILL_FRAMES, millSolids, PIER, pierSolids } from "./works";
+import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mapleSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
 export type Lamp = { a: number; b: number; z: number; r: number };
@@ -55,6 +55,7 @@ function built(name: string, category: Category, footprint: Footprint, tall: num
 const tree = { category: "Nature" as Category, frames: SWAY_FRAMES, facings: 1, lights: [] as Lamp[] } satisfies Partial<SpriteDef>;
 /** One layer of the bridge. */
 const bridge = (part: "floor" | "near") => built("", "Decor", slab(BRIDGE.long, BRIDGE.wide), 40, () => bridgeSolids(part)).draw;
+const pierPart = (part: "floor" | "near") => built("", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids(part)).draw;
 const F = SHRINE.frontage / 2, D = SHRINE.depth / 2;
 
 export const REGISTRY = {
@@ -62,6 +63,7 @@ export const REGISTRY = {
   maple: { ...tree, name: "Red maple", footprint: round(5), variants: 2, scatter: 34, price: 40, draw: (o) => mapleSprite(o), shades: () => sakuraShades },
   pine: { ...tree, name: "Pine", footprint: round(5), variants: 2, scatter: 26, draw: pineSprite, shades: (v) => pineShades[v % 2] },
   cedar: { ...tree, name: "Cedar", footprint: round(5), variants: 3, scatter: 18, draw: cedarSprite, shades: (v) => cedarShades[v % 3] },
+  bamboo: { ...tree, name: "Bamboo", footprint: round(6), variants: 2, scatter: 20, price: 60, draw: (o) => bambooSprite(o), shades: () => bambooShades },
   bush: { ...tree, frames: 1, name: "Bush", footprint: round(6), variants: 3, scatter: 16, draw: bushSprite, shades: () => bushShades },
   flowers: { ...tree, frames: 1, name: "Flowers", footprint: round(5), variants: 3, scatter: 14, solid: [], draw: (o) => flowerSprite(o.variant, o.winter) },
   rocks: { ...tree, frames: 1, name: "Rocks", footprint: round(7), variants: 3, scatter: 22, draw: (o) => rockSprite(o.variant, o.winter), shades: (v) => rockShades[v % 3] },
@@ -77,6 +79,8 @@ export const REGISTRY = {
     on: "span", layers: { floor: bridge("floor"), near: bridge("near") },
     solid: [{ a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: -BRIDGE.wide / 2, b1: -BRIDGE.wide / 2 + 3 }, { a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: BRIDGE.wide / 2 - 3, b1: BRIDGE.wide / 2 }],
   }),
+  stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
+  pier: built("Pier", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids("whole"), { layers: { floor: pierPart("floor"), near: pierPart("near") }, solid: [] }),
   bench: built("Bench", "Decor", slab(26, 10), 12, benchSolids),
   fence: built("Fence", "Decor", slab(32, 3), 16, fenceSolids),
   banner: built("Banner", "Decor", slab(6, 6), 50, bannerSolids),

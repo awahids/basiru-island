@@ -2,15 +2,15 @@ import {
   autoDetectRenderer, Container, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
-import { targetSprite, villagerShades, villagerSprite } from "../art/critters";
+import { boltSprite, DIRECTIONS, targetSprite, villagerShades, villagerSprite } from "../art/critters";
 import { FISH, fishSprite, floatSprite, markSprite, type FishId } from "../art/fish";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
 import { fbm, hash, noise } from "../art/noise";
-import { PALETTE_SIZE, R } from "../art/palette";
+import { PALETTE_SIZE, R, type Season } from "../art/palette";
 import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
 import { STONE, Terrain } from "../art/terrain";
-import { BRIDGE, bridgeDeck } from "../art/works";
+import { boatSprite, BRIDGE, bridgeDeck, PIER } from "../art/works";
 import { keep, recall, rememberSound, type Brush, type Prompt, type Store } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
@@ -19,18 +19,21 @@ import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./gra
 import { Life } from "./life";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
-import { accept, bite, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
-import { aim, deeds, GIFTS, lightReady, scene, SIDES, type ReasonId, type SceneId, type Tale } from "./tale";
+import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
+import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { FALLS, Mat, MAX_LEVEL, PEAK, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, HARBOR, Mat, SECOND, MAX_LEVEL, PEAK, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
-const HEART = -2;
+const HEART = -2, SECOND_HEART = -3;
 const TICK = 1 / 12; // animation clock: every sprite and water frame changes on this beat
 const MAX_LAMPS = 24;
 /** Real seconds for one island day while time passes. */
 const DAY_SECONDS = 240;
+/** Real seconds one season lasts when they change by themselves. */
+const SEASON_SECONDS = 480;
+const NEXT: Record<Season, Season> = { spring: "summer", summer: "autumn", autumn: "winter", winter: "spring" };
 /** Whole-pixel hop of a freshly placed object, one step per beat. */
 const HOP = [6, 3, 0, 1, 0];
 /** Milliseconds per frame for drawing new ground: while loading, while painting, otherwise. */
@@ -140,6 +143,17 @@ export class Engine {
   /** A fish on its way from the water into the bag. */
   private leap: { sprite: PixiSprite; from: { x: number; y: number }; t: number } | null = null;
   private toastTimer = 0;
+  // The boat: at sea the villager's own walker moves it, over water instead of land.
+  private sailing = false;
+  private readonly sea: Ground;
+  private readonly hull = new PixiSprite({ visible: false });
+  private wake = 0;
+  // Sky and sounds.
+  private seasonAge = 0;
+  private flash = 0;
+  private readonly bolt = new PixiSprite({ visible: false, zIndex: 9e5 });
+  private boltLeft = 0;
+  private hear = { surf: 0, stream: 0 };
   private keepAt = 0;
   /** Frames and seconds measured for the light mode. */
   private readonly device = { w: 1, h: 1 };
@@ -252,7 +266,9 @@ export class Engine {
     this.screen.addChild(this.blit);
     for (const p of this.world.props.values()) this.addProp(p);
     this.ground = this.makeGround();
-    const { spot } = recall(), limit = this.world.size * TILE - 16;
+    this.sea = this.makeSea();
+    const { spot, age } = recall(), limit = this.world.size * TILE - 16;
+    this.seasonAge = age;
     this.walker = new Walker(this.ground, WAKE.a * TILE, WAKE.b * TILE);
     if (spot && Math.min(spot.a, spot.b) > 16 && Math.max(spot.a, spot.b) < limit) Object.assign(this.walker, spot);
     this.body = this.makeBody();
@@ -266,7 +282,7 @@ export class Engine {
     this.checkFooting();
     this.cam = { x: this.walker.a - this.walker.b, y: (this.walker.a + this.walker.b) / 2 - this.walker.h - 14 };
     this.marks.addChild(this.floatView);
-    this.objects.addChild(this.alarm);
+    this.objects.addChild(this.alarm, this.hull, this.bolt);
     this.marks.addChild(this.flag);
 
     host.appendChild(renderer.canvas);
@@ -279,7 +295,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), newStory: () => this.newStory(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), newStory: () => this.newStory(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -419,8 +435,9 @@ export class Engine {
     const deck = (a: number, b: number): number | null => {
       for (const id of this.grid.get(Math.floor(b / TILE) * n + Math.floor(a / TILE)) ?? []) {
         const { prop } = this.placed.get(id)!;
-        if (prop.item !== "bridge") continue;
+        if (prop.item !== "bridge" && prop.item !== "pier") continue;
         const da = a - prop.a * TILE, db = b - prop.b * TILE, [t, s] = prop.facing % 2 ? [db, da] : [da, db];
+        if (prop.item === "pier") { if (Math.abs(t) <= PIER.long / 2 && Math.abs(s) <= PIER.wide / 2) return PIER.deck; continue; }
         if (Math.abs(t) <= BRIDGE.long / 2 && Math.abs(s) <= BRIDGE.wide / 2) return bridgeDeck(t);
       }
       return null;
@@ -451,10 +468,24 @@ export class Engine {
       },
     };
   }
+  /** Salt water with room for the hull. */
+  private makeSea(): Ground {
+    const { world, grid } = this, n = world.size, span = n * TILE;
+    const open = (i: number, j: number) => { const k = j * n + i; if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2 || world.mat[k] || world.fresh[k]) return false; for (const id of grid.get(k) ?? []) if (this.placed.get(id)?.prop.item === "pier") return false; return true; };
+    return {
+      cells: n * 2, blocked: () => false,
+      at: (a, b) => {
+        if (a < 40 || b < 40 || a > span - 40 || b > span - 40) return null;
+        for (let t = 0; t < 8; t++) { const x = a + Math.cos(t * 0.785) * 17, y = b + Math.sin(t * 0.785) * 17; if (this.terrain.mat(x, y) !== Mat.Water || !open(Math.floor(x / TILE), Math.floor(y / TILE))) return null; }
+        return 0;
+      },
+      plan: (i, j) => { for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (!open((i >> 1) + p, (j >> 1) + q)) return null; return 0; },
+    };
+  }
   /** After the island changed under them. */
   private checkFooting(): void {
-    const w = this.walker, h = this.ground.at(w.a, w.b);
-    if (h === null || this.ground.blocked(w.a, w.b, 1)) w.settle(); else w.h = h;
+    const w = this.walker, h = w.ground.at(w.a, w.b);
+    if (h === null || w.ground.blocked(w.a, w.b, 1)) w.settle(); else w.h = h;
     for (const p of this.people) { const g = this.ground.at(p.w.a, p.w.b); if (g === null || this.ground.blocked(p.w.a, p.w.b, 1)) p.w.settle(); else p.w.h = g; }
   }
 
@@ -462,7 +493,7 @@ export class Engine {
     const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && !this.store.getState().scene && (x || y);
     const l = Math.hypot(x + y, y - x) || 1;
     w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
-    if (Math.floor(w.steps) !== before) this.sound.play("step");
+    if (Math.floor(w.steps) !== before && (!this.sailing || Math.floor(w.steps) % 5 === 0)) this.sound.play(this.sailing ? "oar" : "step");
     const px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h);
     if (w.moving && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
     if (this.follow) {
@@ -473,7 +504,8 @@ export class Engine {
       if (Math.abs(this.follow.y + 14) < 0.5) this.follow.y = -14;
       this.cam.x = px + this.follow.x; this.cam.y = py + this.follow.y;
     }
-    this.drawPerson(w, this.body, 0);
+    if (this.sailing) this.drawSailor(dt); else this.drawPerson(w, this.body, 0);
+    this.drawBoat();
     const goal = w.way.at(-1);
     this.flag.visible = !!goal;
     if (goal) {
@@ -484,6 +516,50 @@ export class Engine {
     const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
     lights.set([px, py - 8, 34, 1]);
   }
+  /** The boat rocks with the water: one pixel, slowly. */
+  private bob(): number { return this.still.matches ? 0 : Math.round(Math.sin(this.clock * 1.7)); }
+  private drawBoat(): void {
+    const { story } = this, pier = this.world.piers[story.pier], w = this.walker;
+    const at = this.sailing ? w : { a: pier.boat.a * TILE, b: pier.boat.b * TILE, dir: pier.turn ? 0 : 2 };
+    this.hull.visible = story.boat;
+    if (!story.boat) return;
+    const e = this.atlas.get(`boat:${at.dir}`, () => boatSprite(at.dir, DIRECTIONS));
+    this.hull.texture = e.texture;
+    this.hull.position.set(Math.round(at.a - at.b) - e.ax, Math.round((at.a + at.b) / 2) + this.bob() - e.ay);
+    this.hull.zIndex = at.a + at.b;
+  }
+  private drawSailor(dt: number): void {
+    const w = this.walker, t = (w.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 14 : -10, a = w.a + Math.cos(t) * seat, b = w.b + Math.sin(t) * seat, e = this.atlas.get(`villager:0:${w.dir}:0`, () => villagerSprite(w.dir, 0));
+    // Seated on whichever bench the sail does not hide, with the legs below the rim.
+    this.body.sprite.texture = this.cropped(e, `0:${w.dir}:0`, 5);
+    this.body.sprite.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2) - 3 + this.bob() - e.ay);
+    this.body.sprite.zIndex = w.a + w.b + 0.5;
+    this.body.shade.visible = false;
+    if (w.moving && (this.wake -= dt) <= 0) { this.wake = 0.22; const c = Math.cos(t), s = Math.sin(t); this.life.splash(w.a - c * 27 - (w.b - s * 27), (w.a - c * 27 + w.b - s * 27) / 2); }
+  }
+  private board(): void {
+    const w = this.walker, pier = this.world.piers[this.story.pier];
+    this.sailing = true;
+    w.ground = this.sea;
+    Object.assign(w, { a: pier.boat.a * TILE, b: pier.boat.b * TILE, h: 0, way: [], pace: 118, dir: pier.turn ? 0 : 2 });
+    w.settle();
+    this.follow ??= { x: 0, y: -14 };
+    this.sound.play("splash");
+    this.toast(matchMedia("(pointer: coarse)").matches ? "Tap the sea to sail" : "Sail with WASD, or click the sea");
+  }
+  private land(pier: number): void {
+    const w = this.walker, { tip } = this.world.piers[pier], { tale } = this.story;
+    if (pier === 2 && !tale.keeps.includes("chart")) { this.toast("Too misty to land. Someone must have a chart"); return; }
+    this.sailing = false;
+    w.ground = this.ground;
+    Object.assign(w, { a: tip.a * TILE, b: tip.b * TILE, way: [], pace: 54 });
+    w.settle();
+    this.tell({ ...this.story, pier });
+    this.sound.play("place");
+    this.toast(["Home", "Harbor Isle", "Quiet Isle"][pier]);
+  }
+  /** The harbour market pays better for fish. */
+  private rate(): number { return Math.hypot(this.walker.a / TILE - HARBOR.a, this.walker.b / TILE - HARBOR.b) < 24 && !this.sailing ? 1.5 : 1; }
   private makeBody(): Body {
     const e = this.atlas.get("shadow:villager", () => shadowSprite(villagerShades), { shade: true });
     const shade = this.shadows.addChild(new PixiSprite({ texture: e.texture, blendMode: "add" }));
@@ -519,17 +595,20 @@ export class Engine {
     for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < 10) n++;
     return n;
   };
+  private homeOf(id: PersonId): Spot { return id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : PEOPLE[id].home; }
+  /** Put someone at home, for example when they come back from a journey. */
+  private bringHome(id: PersonId): void { const { w } = this.people.find((p) => p.id === id)!, h = this.homeOf(id); Object.assign(w, { a: h.a * TILE, b: h.b * TILE, way: [] }); w.settle(); }
   private movePeople(dt: number): void {
     const me = this.walker, { dialog } = this.store.getState(), v = this.viewRect;
     for (const p of this.people) {
-      const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, near = x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
+      const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, near = isHere(this.story.tale, p.id) && x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
       p.body.sprite.visible = p.mark.visible = near;
       if (!near) { p.body.shade.visible = false; continue; }
       const close = Math.hypot(me.a - w.a, me.b - w.b);
       if (close < 26 || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
         if (!w.way.length && (p.rest -= dt) <= 0) {
           p.rest = 3 + Math.random() * 7;
-          const { home } = PEOPLE[p.id], t = Math.random() * 6.28, r = Math.random() * 46;
+          const home = this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * 46;
           w.goTo(home.a * TILE + Math.cos(t) * r, home.b * TILE + Math.sin(t) * r);
           // No long detours, such as around a terrace.
           let long = 0, at: Spot = w;
@@ -539,7 +618,8 @@ export class Engine {
         w.update(dt, null);
       }
       this.drawPerson(w, p.body, PEOPLE[p.id].who);
-      const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, kind = lightReady(this.story, p.id) ? "ready" : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
+      const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, told = talkScene(this.story, p.id), quiet = told === "chat" || (told === "boat" && this.story.tale.chapter < 2 && this.story.coins < BOAT_PRICE);
+      const kind = quiet ? null : told ? (told === "welcome" || (told === "boat" && this.story.coins < BOAT_PRICE) ? "ask" : "ready") : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
       p.mark.visible = !!kind && dialog?.person !== p.id;
       if (kind) {
         const e = this.atlas.get(`mark:${kind}`, () => markSprite(kind), { tint: 4 });
@@ -552,8 +632,8 @@ export class Engine {
   }
   private talk(id: PersonId): void {
     this.walker.way = [];
-    if (id === "yuki" && this.story.tale.step === 1) { this.show("welcome"); return; }
-    if (lightReady(this.story, id)) { this.show(`light:${id}`); return; }
+    const told = talkScene(this.story, id);
+    if (told) { this.show(told); return; }
     const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome);
     this.store.setState({ dialog: { person: id, phase: !s.taken ? "ask" : have >= need ? "done" : "wait", have, need, text: r.ask, coins: r.coins }, prompts: [], selected: null });
     this.sound.play("talk");
@@ -577,12 +657,12 @@ export class Engine {
       this.life.shower(w.a, w.b, w.h);
     } else {
       this.hangUp();
-      if (dialog.phase === "thanks" && lightReady(this.story, person)) this.talk(person);
+      if (dialog.phase === "thanks" && talkScene(this.story, person)) this.talk(person);
     }
   }
   private hangUp(): void { this.store.setState({ dialog: null }); }
   private sell(): void {
-    const { story, earned, count } = sale(this.story);
+    const { story, earned, count } = sale(this.story, this.rate());
     if (!count) return;
     this.tell(story);
     this.sound.play("coin");
@@ -610,7 +690,8 @@ export class Engine {
   /** Put the old lantern by the shrine, or on the nearest free ground if something was built there. */
   private standLantern(): void {
     const { tale } = this.story, variant = tale.step === 4 ? 1 : 0, old = this.placed.get(HEART)?.prop;
-    this.removeProp(HEART);
+    this.removeProp(HEART); this.removeProp(SECOND_HEART);
+    this.addProp({ id: SECOND_HEART, item: "heartLantern", variant: tale.chapter >= 7 ? 1 : 0, facing: 0, ...SECOND });
     const at = old ?? (() => {
       for (let r = 0; r < 12; r += 0.5) for (let i = 0; i < Math.max(1, r * 6); i++) {
         const t = (i / Math.max(1, r * 6)) * Math.PI * 2, p = { item: "heartLantern" as const, facing: 0, a: 48.5 + Math.round(Math.cos(t) * r * 2) / 2, b: 50.5 + Math.round(Math.sin(t) * r * 2) / 2 };
@@ -644,10 +725,39 @@ export class Engine {
     else if (id === "welcome") this.retell({ step: 2 });
     else if (id.startsWith("light:")) {
       const who = id.slice(6) as PersonId, lights = [...tale.lights, who];
-      this.retell({ lights, step: lights.length === PERSON_IDS.length ? 3 : 2 });
+      this.retell({ lights, step: lights.length === KEEPERS.length ? 3 : 2 });
       this.sound.play("catch");
-      this.toast(`A small light: ${SIDES[who].toLowerCase()}`);
-    } else if (id === "dim" && choice === "wait") { set({ hour: 18.7 }); this.show("question"); }
+      this.toast(`A small light: ${SIDES[who]!.toLowerCase()}`);
+    } else if (id === "lit") this.retell({ chapter: 1 });
+    else if (id === "view") { this.retell({ chapter: 2 }); this.toast("You keep the notebook"); this.sound.play("pick"); }
+    else if (id === "boat" && choice === "buy") {
+      const s = this.story;
+      if (s.coins < BOAT_PRICE) { this.sound.play("blocked"); this.toast(`The boat: ${BOAT_PRICE - s.coins} more coins needed`); return; }
+      this.tell({ ...s, coins: s.coins - BOAT_PRICE, boat: true, pier: 0, tale: { ...tale, chapter: tale.chapter === 2 ? 3 : tale.chapter } });
+      this.sound.play("catch");
+      this.toast("She's yours! She waits at the end of the pier");
+    } else if (id === "nami") this.retell({ chapter: 4 });
+    else if (id === "recipe" || id === "chart") {
+      const keeps = [...tale.keeps, id];
+      this.retell({ keeps, chapter: keeps.length === 2 ? 5 : 4 });
+      this.sound.play("catch");
+      this.toast(id === "chart" ? "Goro's chart of the misty sea" : "A recipe for plum rice, for two");
+    } else if (id === "isamu") this.retell({ chapter: 6 });
+    else if (id === "notebook" && choice) {
+      this.retell({ word: choice as Tale["word"], chapter: 7 });
+      set({ hour: 19 });
+      this.standLantern();
+      this.bringHome("sayo");
+      this.sound.play("bell");
+      this.life.shower(SECOND.a * TILE, SECOND.b * TILE, this.terrain.height(SECOND.a * TILE, SECOND.b * TILE));
+      this.show("relit");
+    } else if (id === "reunion") {
+      this.tell({ ...this.story, coins: this.story.coins + 300, tale: { ...tale, chapter: 8 } });
+      this.bringHome("sayo");
+      this.sound.play("catch");
+      this.toast("Grandmother is going home. 300 coins from her umbrella");
+    } else if (id === "chat") this.retell({ told: tale.told + 1 });
+    else if (id === "dim" && choice === "wait") { set({ hour: 18.7 }); this.show("question"); }
     else if (id === "question" && choice) {
       this.answer(choice as ReasonId);
       this.standLantern();
@@ -668,13 +778,15 @@ export class Engine {
   private checkPost(): void {
     const { scene: now, dialog, tool } = this.store.getState();
     if (now || dialog || tool.kind !== "look" || this.fishing || this.leap) return;
-    const a = aim(this.story, this.additions());
+    const { chapter } = this.story.tale, a = aim(this.story, this.additions());
+    // The post waits while Sayo herself is the story.
+    if ((chapter > 4 && chapter < 8) || (chapter === 8 && this.story.pier)) return;
     if (a && a.have >= a.need) this.show("postcard");
   }
   private newStory(): void {
     const { story } = this;
     // Coins, bag and bought things stay; favours and the tale begin again.
-    this.tell({ ...freshStory(), coins: story.coins, rice: story.rice, fish: story.fish, seen: story.seen, owned: story.owned });
+    this.tell({ ...freshStory(), coins: story.coins, rice: story.rice, fish: story.fish, seen: story.seen, owned: story.owned, boat: story.boat, pier: story.pier });
     this.standLantern();
     this.show("letter");
   }
@@ -813,7 +925,18 @@ export class Engine {
     if (this.fishing) return;
     const w = this.walker, out: Prompt[] = [], { dialog, tool, scene: now } = this.store.getState();
     if (dialog || now || tool.kind !== "look") { this.showPrompts([]); return; }
-    const person = this.people.map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
+    if (this.sailing) {
+      const pier = this.world.piers.findIndex((p) => Math.hypot(w.a - p.boat.a * TILE, w.b - p.boat.b * TILE) < 74);
+      if (pier >= 0) out.push({ id: "land" });
+      this.feedSpot = { a: w.a + Math.cos(w.dir * Math.PI / 4 + 1.57) * 30, b: w.b + Math.sin(w.dir * Math.PI / 4 + 1.57) * 30 };
+      if (!w.moving && this.terrain.mat(this.feedSpot.a, this.feedSpot.b) === Mat.Water) out.push({ id: "fish" });
+      this.showPrompts(out);
+      return;
+    }
+    const { story } = this, dock = this.world.piers[story.pier].tip;
+    if (story.boat && Math.hypot(w.a - dock.a * TILE, w.b - dock.b * TILE) < 30) out.push({ id: "board" });
+    if (story.tale.chapter === 1 && w.h >= PEAK * LEVEL) out.push({ id: "view" });
+    const person = this.people.filter((p) => isHere(story.tale, p.id)).map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
     if (person.d < 24) out.push({ id: "talk", person: person.id });
     for (const p of this.seen) {
       if (p.prop.item !== "shrine") continue;
@@ -846,6 +969,9 @@ export class Engine {
     if (!p) return;
     if (p.id === "talk") this.talk(p.person);
     else if (p.id === "lantern") { const { step } = story.tale, { hour } = this.store.getState(); this.show(step === 4 ? "sit" : step < 3 ? "cold" : hour >= 17.5 || hour < 5.5 ? "question" : "dim"); }
+    else if (p.id === "board") this.board();
+    else if (p.id === "land") this.land(this.world.piers.findIndex((q) => Math.hypot(w.a - q.boat.a * TILE, w.b - q.boat.b * TILE) < 74));
+    else if (p.id === "view") this.show("view");
     else if (p.id === "fish") this.cast();
     else if (p.id === "pull" || p.id === "bite") this.reel();
     else if (p.id === "harvest") this.harvest();
@@ -1176,7 +1302,7 @@ export class Engine {
     if (this.fishing) { this.reel(); return; }
     if (this.store.getState().dialog) { this.hangUp(); return; }
     // Tapping a person walks over to them.
-    const spot = this.worldAt(e), person = this.people.find((p) => Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
+    const spot = this.worldAt(e), person = this.sailing ? undefined : this.people.find((p) => isHere(this.story.tale, p.id) && Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
     if (person) {
       if (Math.hypot(person.w.a - this.walker.a, person.w.b - this.walker.b) < 24) this.talk(person.id); else this.walker.goTo(person.w.a + 6, person.w.b + 12);
       return;
@@ -1322,9 +1448,10 @@ export class Engine {
     watch.observe(this.host);
     this.cleanups.push(() => watch.disconnect(), store.subscribe((s, prev) => {
       if (s.zoom !== prev.zoom) this.zoomTo(s.zoom, ...(anchor ?? []));
+      if (s.season !== prev.season) this.seasonAge = 0;
       if (s.season !== prev.season && prev.season === "autumn") this.regrow();
       if (s.season !== prev.season) { this.writeGrade(); this.dressAll(); }
-      if (s.season !== prev.season || s.weather !== prev.weather || s.music !== prev.music || s.light !== prev.light) this.keepAt = -99;
+      if (s.season !== prev.season || s.weather !== prev.weather || s.autoSeason !== prev.autoSeason || s.music !== prev.music || s.light !== prev.light) this.keepAt = -99;
       if (s.light !== prev.light) this.resize();
       if (s.music !== prev.music) this.sound.setMusic(s.music);
       if (s.sound !== prev.sound) { this.sound.set(s.sound); rememberSound(s.sound); }
@@ -1392,6 +1519,7 @@ export class Engine {
     }
     this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
+    if (this.frame % 6 === 0) this.listenAround();
     if (this.frame % 24 === 0) this.checkPost();
     if (this.frame - this.keepAt > 48) this.keepSky();
   }
@@ -1438,9 +1566,13 @@ export class Engine {
     if (ready) { this.moveWalker(dt); this.movePeople(dt); this.stepFishing(dt); }
     this.moveCamera(dt);
     this.climate.update(dt, weather, season);
-    // Near the falls the same hiss that rain has.
-    const roar = Math.max(0, 1 - Math.hypot(this.walker.a / TILE - FALLS.a, this.walker.b / TILE - FALLS.b) / 14);
-    this.sound.setRain(Math.max(this.climate.rain, roar * 0.7));
+    this.sound.setRain(this.climate.rain);
+    this.sound.ambient(this.hear.surf, this.hear.stream, this.store.getState().hour, season);
+    if (ready) this.thunder(dt);
+    if (ready && this.store.getState().autoSeason && !this.store.getState().scene && (this.seasonAge += dt) > SEASON_SECONDS) {
+      this.store.setState({ season: NEXT[season] });
+      this.toast(`${NEXT[season][0].toUpperCase()}${NEXT[season].slice(1)} has come`);
+    }
     this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
     this.watchPace(dt);
     this.drift.x += dt * (9 + this.climate.gale * 26); this.drift.y += dt * (3 + this.climate.gale * 8);
@@ -1453,8 +1585,9 @@ export class Engine {
 
   private keepSky(): void {
     this.keepAt = this.frame;
-    const { hour, passing, season, weather, zoom, music, light } = this.store.getState();
-    keep({ hour, passing, season, weather, zoom, music, light, spot: { a: this.walker.a, b: this.walker.b } });
+    const { hour, passing, season, weather, zoom, music, light, autoSeason } = this.store.getState(), { tip } = this.world.piers[this.story.pier];
+    // At sea the last pier is remembered, where the boat will be again.
+    keep({ hour, passing, season, weather, autoSeason, age: this.seasonAge, zoom, music, light, spot: this.sailing ? { a: tip.a * TILE, b: tip.b * TILE } : { a: this.walker.a, b: this.walker.b } });
   }
   /** Turn the light mode on by itself after ten slow seconds, once, unless the player already chose. */
   private watchPace(dt: number): void {
@@ -1483,6 +1616,44 @@ export class Engine {
     });
   }
 
+  /** How near the sea and running water are to the villager, or to the middle of the view when they are far off. */
+  private listenAround(): void {
+    const w = this.walker, n = this.world.size, c = this.follow ? w : { a: this.cam.y + this.cam.x / 2, b: this.cam.y - this.cam.x / 2 }, i = Math.floor(c.a / TILE), j = Math.floor(c.b / TILE);
+    let sea = 99, land = 99, river = Math.max(0, Math.hypot(i - FALLS.a, j - FALLS.b) - 5);
+    for (let q = -12; q <= 12; q++) for (let p = -12; p <= 12; p++) {
+      if (i + p < 0 || j + q < 0 || i + p >= n || j + q >= n) { sea = Math.min(sea, Math.hypot(p, q)); continue; }
+      const k = (j + q) * n + i + p;
+      if (this.world.mat[k]) { land = Math.min(land, Math.hypot(p, q)); continue; }
+      // A pond is still; only water that belongs to the stream is heard, and that is most of it.
+      if (this.world.fresh[k]) river = Math.min(river, Math.hypot(p, q)); else sea = Math.min(sea, Math.hypot(p, q));
+    }
+    // Waves break on a shore; out at sea they only murmur.
+    this.hear = { surf: Math.max(0, 1 - Math.max(0, sea - 1) / 11) * Math.max(0.35, 1 - land / 16), stream: Math.max(0, 1 - Math.max(0, river - 1) / 7) };
+  }
+  /** Lightning lights up the whole island for a moment; the thunder follows, later the farther it is. */
+  private thunder(dt: number): void {
+    const { strike } = this.climate;
+    if (strike !== null) {
+      this.sound.thunder(strike);
+      if (!this.still.matches) this.flash = 1 - strike * 0.55;
+      if (strike < 0.7) {
+        const v = this.viewRect, e = this.atlas.get(`bolt:${Math.floor(Math.random() * 4)}`, () => boltSprite(Math.floor(Math.random() * 99)), { tint: 4 });
+        this.bolt.texture = e.texture;
+        this.bolt.position.set(Math.round(v.x + v.w * (0.12 + Math.random() * 0.76)) - e.ax, Math.round(v.y + v.h * (0.3 + strike * 0.2 + Math.random() * 0.2)) - e.ay);
+        this.boltLeft = 0.26;
+      }
+    }
+    this.boltLeft -= dt;
+    this.bolt.visible = this.boltLeft > 0;
+    if (this.flash <= 0) return;
+    this.flash = Math.max(0, this.flash - dt * 2.1);
+    // One bright beat, a gap, and a weaker one.
+    const k = this.flash > 0.62 ? this.flash : this.flash > 0.5 ? 0.12 : this.flash * 0.9, up = (list: number[], to: number[]) => list.map((x, i) => x + (to[i] - x) * k), g = this.grade;
+    writePalette(this.paletteBytes, { ...g, light: up(g.light, [1.18, 1.24, 1.38]), shadow: up(g.shadow, [0.86, 0.94, 1.22]), saturation: g.saturation * (1 - k * 0.45) }, this.store.getState().season);
+    this.paletteSource.update();
+    if (!this.flash) this.writeGrade();
+  }
+
   /** Show only what is on screen, and light the nearest lamps. */
   private cull(ix: number, iy: number, w: number, h: number): void {
     const key = `${ix >> 3},${iy >> 3},${w},${h}`;
@@ -1493,7 +1664,7 @@ export class Engine {
       const near = p.x > ix - 160 && p.x < ix + w + 90 && p.y > iy - 90 && p.y < iy + h + 130;
       if (near) {
         seen.push(p);
-        if (p.prop.id !== HEART || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
+        if (p.prop.item !== "heartLantern" || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
       }
       if (near === p.shown) continue;
       p.shown = near;

@@ -115,6 +115,8 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 @keyframes nudge { 50% { transform: translateY(-3px); } }
 .bag { width: min(460px, calc(100vw - 16px)); max-height: min(70vh, 640px); overflow-y: auto; }
 .bag p { margin: 0 0 8px; line-height: 1.1; color: #d9d6c0; }
+.dialog h2 small, .scene h2 small { font-size: 1em; margin: 0; opacity: .75; color: #b9bfa9; }
+.bag .chips { flex-wrap: wrap; }
 .bag small { font-size: 1em; color: #b9bfa9; }
 .bag ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .bag li { display: flex; gap: 8px; align-items: center; min-height: 32px; }

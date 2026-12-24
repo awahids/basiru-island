@@ -14,6 +14,10 @@ export class Climate {
   /** 0..1 how strong rain, snow and wind are right now. */
   rain = 0; snow = 0; gale = 0;
   private left = 50;
+  /** Seconds to the next lightning while it pours. */
+  private charge = 4;
+  /** Set for one frame when lightning strikes: how far away, 0..1. */
+  strike: number | null = null;
 
   update(dt: number, chosen: Weather, season: Season): void {
     if (chosen !== "auto") { this.sky = chosen; this.left = 40; } else if ((this.left -= dt) <= 0) {
@@ -21,6 +25,8 @@ export class Climate {
       this.sky = ODDS[season].find(([, p]) => (r -= p) <= 0)?.[0] ?? "clear";
       this.left = 45 + Math.random() * 60;
     }
+    this.strike = null;
+    if (this.rain > 0.8 && (this.charge -= dt) <= 0) { this.strike = Math.random() ** 0.8; this.charge = 6 + Math.random() * 15; }
     const ease = (v: number, on: boolean) => { const goal = on ? 1 : 0, d = goal - v; return Math.abs(d) < 0.004 ? goal : v + d * (1 - Math.exp(-dt * 0.9)); };
     this.rain = ease(this.rain, this.sky === "rain");
     this.snow = ease(this.snow, this.sky === "snow");

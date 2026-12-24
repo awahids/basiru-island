@@ -15,7 +15,7 @@ Walk with WASD/arrows, or click/tap the ground. E does what the prompt says. Dra
 
 People with a "!" have a request; bring them fish or rice, or decorate near their home, and they pay in coins. Fish at any water: wait for the "!", then press E (or tap). Rice is ripe in autumn. The bag, top left, shows requests, fish and coins. Coins open the priced things in Build once and for all; everything else is free.
 
-The main story starts with a letter: find Yuki, earn four lights, and answer the old lantern in the evening. The answer becomes a long-term aim. The bag holds the journal.
+The main story starts with a letter: find Yuki, earn four lights, and answer the old lantern in the evening. The answer becomes a long-term aim, and opens the second part: the mountain top, a boat from Kenji for 500 coins, and two more islands. E at the end of a pier takes the boat; sail with the same keys or by clicking the sea, and E near a pier goes ashore. The bag holds the journal.
 
 The menu has Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 

@@ -1,5 +1,6 @@
 import { Bitmap, selOut } from "./bitmap";
 import { render, SUN, type Solid, type Sprite } from "./iso";
+import { hash } from "./noise";
 import { R } from "./palette";
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;
@@ -51,6 +52,12 @@ export const OUTFITS: Outfit[] = [
   { coat: R.stone, legs: R.roof, scarf: null, hat: true, hair: R.plaster },
   { coat: R.maple, legs: R.bark, scarf: R.plaster, hat: true, hair: R.bark },
   { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
+  { coat: R.roof, legs: R.bark, scarf: R.plaster, hat: false, hair: R.bark },
+  { coat: R.lacquer, legs: R.bark, scarf: R.plaster, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
+  { coat: R.wood, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.plaster },
+  { coat: R.water, legs: R.roof, scarf: R.paper, hat: true, hair: R.bark },
+  { coat: R.bark, legs: R.stone, scarf: null, hat: false, hair: R.plaster },
+  { coat: [R.roof[1], R.roof[2], R.sakura[0], R.roof[4]], legs: R.roof, scarf: R.lacquer, hat: false, hair: R.plaster },
 ];
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);
@@ -162,4 +169,21 @@ export function targetSprite(frame: number): Sprite {
     if (Math.abs(d - r) < 0.8 && Math.abs(Math.atan2((y - 5) * 2, x - 9) % (Math.PI / 2)) > 0.32) bmp.set(x, y, R.plaster[4]);
   }
   return { bmp, ax: 9, ay: 5 };
+}
+
+/** Lightning: a jagged main channel with a few dead ends. The anchor is where it strikes. */
+export function boltSprite(variant: number): Sprite {
+  const h = 230, w = 110, bmp = new Bitmap(w, h), { plaster, paper } = R;
+  const run = (x: number, y: number, end: number, drift: number, thick: number, seed: number) => {
+    let lean = 0;
+    for (let k = 0; y < end; k++, y++) {
+      if (k % 7 === 0) lean = (hash(k, seed, 640 + variant) - 0.5) * 2.6 + drift;
+      x += lean;
+      for (let q = -thick; q <= thick; q++) bmp.set(Math.round(x) + q, y, Math.abs(q) < thick || !thick ? plaster[4] : paper[2]);
+      if (thick && k > 24 && hash(k, seed + 1, 640 + variant) > 0.965) run(x, y, Math.min(h - 26, y + 26 + hash(k, 3, 641) * 44), hash(k, 4, 642) < 0.5 ? -0.9 : 0.9, 0, seed + k);
+    }
+    return x;
+  };
+  const foot = Math.max(6, Math.min(w - 6, Math.round(run(w / 2, 1, h - 2, 0, 1, 1))));
+  return { bmp, ax: foot, ay: h - 3 };
 }

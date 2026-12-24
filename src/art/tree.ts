@@ -197,3 +197,26 @@ export const cedarShades = CEDAR.map(({ tall, wide }) => (a: number, b: number):
   }
   return (x / 6) ** 2 + (y / 3) ** 2 < 1;
 });
+
+// --- bamboo ---------------------------------------------------------------------------------------
+export function bambooSprite(o: { variant: number; frame: number; winter: boolean }): Sprite {
+  const w = 72, h = 100, ax = 36, ay = 90, bmp = new Bitmap(w, h), G = R.conifer, F = R.foliage, lean = o.frame - 1;
+  for (let i = 0; i < 8; i++) {
+    const v = 660 + o.variant * 20, x0 = ax - 14 + i * 4 + Math.floor(hash(i, 1, v) * 3), foot = Math.floor(hash(i, 2, v) * 7) - 3, tall = 52 + Math.floor(hash(i, 3, v) * 24);
+    const bend = (t: number) => Math.round((x0 - ax) * 0.22 * t * t + lean * t * t * 1.5);
+    for (let k = 0; k < tall; k++) {
+      const x = x0 + bend(k / tall), y = ay + foot - k, joint = (k + i * 3) % 9 === 0;
+      bmp.set(x, y, joint ? F[4] : F[3]); bmp.set(x + 1, y, joint ? G[2] : G[3]);
+    }
+    // Leaves: sprays of drooping blades, thick at the top, dark on the side away from the sun.
+    for (let q = 0; q < 17; q++) {
+      const t = 0.34 + hash(i, q + 10, v) * 0.68, side = hash(i, q + 50, v) < 0.5 ? -1 : 1, x = x0 + bend(Math.min(1, t)) + side * Math.floor(1 + hash(i, q + 90, v) * 6), y = ay + foot - Math.round(t * tall), dark = side > 0 || hash(i, q + 130, v) < 0.3;
+      for (let l = 0; l < 4; l++) for (let d = 0; d < 7 - l; d++) {
+        const X = x + side * (d + (l & 1)) , Y = y + l * 2 + (d >> 1) + (d >> 2);
+        bmp.set(X, Y, o.winter && l === 0 && d < 5 ? R.snow[4] : dark ? G[d < 2 ? 1 : 2] : F[l === 0 ? 4 : 3]);
+      }
+    }
+  }
+  return { bmp, ax, ay };
+}
+export const bambooShades = (a: number, b: number): boolean => Math.hypot((a - 20) / 30, (b + 3) / 12) < 1;

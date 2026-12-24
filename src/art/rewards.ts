@@ -56,3 +56,20 @@ export function koinoboriSolids(frame: number): Solid[] {
     box(-1, 1, -1, 1, 3, 66, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 1]), egg(0, 0, 67.5, 2, 2, [maple[1], maple[2], maple[3], maple[4], maple[4]]), ...carp,
   ];
 }
+
+/** Noodle stall: a counter under a striped awning, a red cloth and a lantern. */
+export function stallSolids(lit: boolean): Solid[] {
+  const { lacquer, plaster, paper, bark, water } = R;
+  const posts = [[-17, -9], [17, -9], [-17, 9], [17, 9]].map(([a, b]) => box(a - 1.2, a + 1.2, b - 1.2, b + 1.2, 0, 30, beam));
+  return [
+    ...posts,
+    box(-17, 17, -9, -7.5, 2, 26, (a, _b, z, f) => (f === "left" ? (Math.abs(z - 16) < 1 || Math.abs(z - 9) < 1 ? wood[3] : (Math.floor(a) & 3) === 0 && z % 7 > 3 ? plaster[3] : bark[1]) : wood[1])),
+    box(-17, 17, 4, 11, 0, 11, (a, _b, z, f) => (f === "top" ? (Math.hypot((((a + 21) % 10) + 10) % 10 - 5, 0) < 2 ? paper[2] : wood[4]) : z > 9 ? wood[3] : (Math.floor(f === "left" ? a : _b) & 3) === 0 ? wood[1] : wood[f === "left" ? 2 : 1])),
+    box(-6, -1, 5, 9, 11, 15, (_a, _b, _z, f) => (f === "top" ? water[4] : lacquer[f === "left" ? 2 : 1])),
+    // Awning, sloping to the front.
+    { hit(A, B) { for (let z = 38; z > 26; z -= 0.5) { const a = A + z, b = B + z; if (Math.abs(a) < 21 && b > -12 && b < 15 && Math.abs(z - (36 - (b + 12) * 0.3)) < 1.2) return { z, face: "top" }; } return null; },
+      paint: (a, b) => (b > 13 ? lacquer[1] : (Math.floor((a + 21) / 6) & 1 ? plaster[4] : lacquer[2])), shades: (a, b) => Math.abs(a - 16) < 21 && b > -20 && b < 9 },
+    ...[-10, 0, 10].map((c) => box(c - 4.4, c + 4.4, 12.6, 13.2, 18, 27, (a, _b, z, f) => (f === "left" && Math.hypot(a - c, z - 23) < 2.2 ? plaster[4] : lacquer[f === "left" ? 3 : 2]))),
+    box(18, 23, 10, 15, 14, 23, (_a, _b, z, f) => (z > 21.5 || z < 15.5 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2])),
+  ];
+}

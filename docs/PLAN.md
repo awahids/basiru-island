@@ -11,7 +11,8 @@
 - [x] Weather: auto, clear, rain, snow, windy
 - [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
 - [x] Mountain with a peak, lake, waterfalls and stairs to the top; the river starts there
-- [ ] More items: bamboo, torch, garden light, lantern string, gravel, stepping stones
+- [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
+- [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
 - [ ] Sort-order debug overlay, screenshot button, export/import
@@ -65,10 +66,21 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Four sides of one question: Haru what you love, Jiro what you do well, Yuki what others need, Mika what keeps you.
 - The answer (`REASONS`) sets a long-term aim with three goals. Each brings a postcard and coins. The answer can be changed at the lantern at any time.
 - The lantern is a placed object with the fixed id -2, outside the saved island: it cannot be moved, removed or sold, and it takes the nearest free ground if something was built there.
-- Hooks for later chapters: Sayo's return, a boat to other islands, and the people's own reasons.
+- Second part (`tale.chapter`): 1 mountain top and the notebook, 2 the boat, 3 and 4 Harbor Isle, 5 and 6 Quiet Isle and Isamu, 7 reunion, 8 Sayo is home. Sayo and her brother each lit a lantern every night. He lost his sight and thought she had stopped; she thought he was still angry. Three ways to tell him change what is said later.
+- `talkScene` decides who has something to say; `isHere` keeps Sayo away until the second lantern burns. Postcards wait during chapters 5 to 7.
+- Hooks for later: Ren's song, Goro's blank corner of the chart, what the brother and sister do with the evenings.
 
 ## Music
 `music.ts` is pure: bar number + mood (hour, season, rain) in, notes out. Bright five-note scale by day in spring and summer, darker one at night, in autumn and winter. `Sound.score` keeps one bar ahead of the clock.
+
+## Sea and boat
+- The first island is made on a 128x128 map (object numbers depend on it) and then laid into a 192x192 sea by `archipelago`. Saves name their map size, so old ones are read and moved over.
+- Sailing swaps the villager's ground for `makeSea`, which knows salt water with room for the hull. Everything else (keys, planning, camera, fishing) stays the same.
+- At sea the last pier is saved as the position, because that is where the boat will be.
+
+## Sky and sound
+- Seasons follow each other every 8 minutes of play unless one is picked by hand. Lightning comes while it pours; the flash brightens the palette, the bolt is a self-lit sprite, thunder is later and duller the farther it is. No flash with reduced motion.
+- `listenAround` measures the way to salt and running water twice a second; `Sound.ambient` turns that into waves and stream, and lets birds call by hour, season and rain.
 
 ## Files
 - `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `works` (bridge, mill, lilies), `critters`, `fish`, `rewards`, `grass`, and `registry` (every object)

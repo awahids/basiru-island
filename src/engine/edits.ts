@@ -1,5 +1,5 @@
 import { ITEMS } from "../art/registry";
-import { onMountain, PEAK, type Prop, type Tile, type World } from "./world";
+import { onMountain, PEAK, SIZE, type Prop, type Tile, type World } from "./world";
 
 /** One reversible change. A command is a list of them: one click, stroke or drag. */
 export type Edit =
@@ -60,12 +60,12 @@ export function load(w: World): "none" | "loaded" | "damaged" {
   try { text = localStorage.getItem(KEY); } catch { return "none"; }
   if (!text) return "none";
   try {
-    const d = JSON.parse(text) as Save, n = w.size * w.size;
-    const ok = d.version === 1 && d.size === w.size && Array.isArray(d.tiles) && Array.isArray(d.props)
+    const d = JSON.parse(text) as Save, n = d.size * d.size;
+    const ok = d.version === 1 && (d.size === w.size || d.size === SIZE) && Array.isArray(d.tiles) && Array.isArray(d.props)
       && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 7) && whole(t[2], 0, PEAK) && whole(t[3], 0, 1))
-      && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, w.size));
+      && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, d.size));
     if (!ok) return "damaged";
-    for (const [k, mat, level, fresh] of d.tiles) if (d.peak || !onMountain(k % w.size, Math.floor(k / w.size))) setTile(w, k, { mat, level, fresh });
+    for (const [q, mat, level, fresh] of d.tiles) if (d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
     for (const p of d.props) if (typeof p === "number") w.props.delete(p); else w.props.set(p.id, d.peak || !onMountain(p.a, p.b) ? p : { ...p, ...freeGround(w, p) });
     return "loaded";
   } catch { return "damaged"; }

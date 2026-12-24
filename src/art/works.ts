@@ -1,8 +1,8 @@
 import { box, decal, gableRoof, type Solid } from "./iso";
 import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
-import type { Sprite } from "./iso";
-import { R } from "./palette";
+import { render, type Sprite } from "./iso";
+import { R, step } from "./palette";
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 
@@ -143,4 +143,50 @@ export function crestSolids(): Solid[] {
       return q.edge < 0.09 ? R.stone[left ? 1 : 0] : (q.id < 0.2 ? R.roof : R.stone)[(left ? 3 : 1) - (q.id > 0.72 ? 1 : 0)];
     },
   }];
+}
+
+// --- pier: runs along a, land end at -a -------------------------------------------------------------
+export const PIER = { long: 96, wide: 26, deck: 5 };
+export function pierSolids(part: "floor" | "near" | "whole"): Solid[] {
+  const L = PIER.long / 2, W = PIER.wide / 2, { wood, bark, sand } = R;
+  const post = (a: number, b: number, tall: number) => [
+    box(a - 2, a + 2, b - 2, b + 2, -6, tall, (_a, _b, z, f) => (f === "top" ? wood[4] : z < 1 ? bark[f === "left" ? 1 : 0] : wood[f === "left" ? 2 : 1])),
+    box(a - 2.5, a + 2.5, b - 2.5, b + 2.5, tall - 5, tall - 3, (_a, _b, _z, f) => sand[f === "left" ? 2 : 1]),
+  ];
+  const at = [-L + 20, 0, L - 5], floor = [
+    ...at.flatMap((a) => [box(a - 1.6, a + 1.6, W - 4, W - 1, -6, 2, (_a, _b, _z, f) => bark[f === "left" ? 2 : 1])]),
+    box(-L, L, -W, W, 2, PIER.deck, (a, _b, _z, f) => (f !== "top" ? wood[f === "left" ? 1 : 0] : mod(Math.floor(a + 200), 6) === 0 ? wood[1] : cell(a, 0, 6, 9, 89).id > 0.55 ? wood[3] : wood[4])),
+    ...at.flatMap((a) => post(a, -W + 2, 13)),
+  ], near = at.flatMap((a) => post(a, W - 2, 13));
+  return part === "near" ? near : part === "floor" ? floor : [...floor, ...near];
+}
+
+// --- the boat: a cedar hull with a patched sail, in eight directions ---------------------------------
+export function boatSprite(dir: number, eight: number): Sprite {
+  const t = (dir / eight) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), { wood, bark, plaster, lacquer, paper } = R, L = 25;
+  /** Color of the boat at a point: l toward the bow, w to starboard. 0 is air. */
+  const matter = (l: number, w: number, z: number): number => {
+    const u = l / L, half = 9.5 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6)), rim = 7 + 6 * Math.max(0, u - 0.2) ** 1.5 + 3 * Math.max(0, -u - 0.4);
+    const side = Math.abs(w), hull = half * (0.72 + 0.28 * Math.min(1, z / 7));
+    if (z >= -2 && z <= rim && side < hull && Math.abs(u) < 1) {
+      if (side > hull - 1.9 || Math.abs(u) > 0.9) return z > rim - 1.4 ? wood[4] : z < 1.5 ? bark[1] : lacquer[2] && z > rim - 3.2 ? lacquer[2] : wood[2];
+      if (z < 2.5) return mod(Math.floor(l + 90), 6) < 1 ? wood[1] : wood[3];
+      if (z < 5 && (Math.abs(l + 13) < 2.4 || Math.abs(l - 12) < 2)) return wood[4];
+    }
+    if (Math.hypot(l - 6, w) < 1.1 && z > 2 && z < 50) return wood[1];
+    // The sail bellies toward the bow.
+    if (z > 15 && z < 46) { const reach = 12.5 - (z - 15) * 0.1, belly = 6 + 3.4 * (1 - (w / reach) ** 2); if (side < reach && Math.abs(l - belly) < 0.9) return z > 44.6 || z < 16.4 ? wood[2] : Math.hypot(w, z - 31) < 5 ? lacquer[2] : mod(Math.floor(z), 8) === 0 ? plaster[2] : plaster[4]; }
+    if (Math.hypot(l + 21, w) < 1.6 && z > 7 && z < 15) return z > 13.6 ? bark[1] : paper[2];
+    return 0;
+  };
+  const inside = (a: number, b: number, z: number) => matter(a * c + b * s, b * c - a * s, z);
+  return render([{
+    hit(A, B) { for (let z = 50; z > -2; z -= 0.5) if (inside(A + z, B + z, z)) return { z, face: "left" }; return null; },
+    paint(a, b, z) {
+      const col = inside(a, b, z);
+      // Which way does the surface look? Lit from the top left, like everything else.
+      if (!inside(a, b, z + 1)) return col;
+      return inside(a, b + 1.2, z) ? step(col, -1) : col;
+    },
+  }], 84, 92, 42, 64);
 }

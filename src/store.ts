@@ -20,6 +20,8 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   next(choice?: string): void; skip(): void; read(id: SceneId): void;
   /** Things the player added, for the long-term aim. */
   placed(): number;
+  /** What fish fetches here, compared with home. */
+  rate(): number;
   newStory(): void;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
   measure(): Promise<{ fps: number; slow: number; via: string; size: string }>;
@@ -29,7 +31,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   buy(item: ItemId): boolean;
 };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 
@@ -39,6 +41,8 @@ type State = {
   passing: boolean;
   season: Season;
   weather: Weather;
+  /** Seasons follow each other by themselves. */
+  autoSeason: boolean;
   /** Integer screen pixels per art pixel (before device pixel ratio). */
   zoom: number;
   ready: boolean;
@@ -71,18 +75,18 @@ const heard = () => { try { return localStorage.getItem(SOUND) !== "off"; } catc
 export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND, on ? "on" : "off"); } catch { /* not kept */ } };
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
-type Kept = Pick<State, "hour" | "passing" | "season" | "weather" | "zoom" | "music" | "light"> & { spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", weather: "auto", zoom: MIN_ZOOM, music: true, light: null, spot: null };
+type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", zoom: MIN_ZOOM, music: true, light: null, spot: null };
 export function recall(): Kept {
   try {
     const k = { ...NEW, ...(JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept>) };
     const ok = Number.isFinite(k.hour) && k.hour >= 0 && k.hour < 24 && ["spring", "summer", "autumn", "winter"].includes(k.season) && ["auto", "clear", "rain", "snow", "windy"].includes(k.weather)
-      && Number.isInteger(k.zoom) && k.zoom >= MIN_ZOOM && k.zoom <= MAX_ZOOM && [k.passing, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
+      && Number.isInteger(k.zoom) && k.zoom >= MIN_ZOOM && k.zoom <= MAX_ZOOM && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
     return ok ? k : NEW;
   } catch { return NEW; }
 }
 export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* not kept */ } };
-const { spot: _spot, ...kept } = recall();
+const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,

@@ -5,13 +5,23 @@ import { freshTale, REASON_IDS, type Tale } from "./tale";
 
 /** The people of the village. `who` picks the outfit; `home` is where they potter about, in tiles. */
 export const PEOPLE = {
-  yuki: { name: "Yuki", who: 4, home: { a: 51.4, b: 49.6 } },
-  jiro: { name: "Old Jiro", who: 2, home: { a: 61.6, b: 55.8 } },
-  haru: { name: "Haru", who: 1, home: { a: 56.5, b: 73.2 } },
-  mika: { name: "Mika", who: 3, home: { a: 77, b: 82 } },
+  yuki: { name: "Yuki", role: "shrine keeper", who: 4, home: { a: 51.4, b: 49.6 } },
+  jiro: { name: "Old Jiro", role: "retired fisherman", who: 2, home: { a: 61.6, b: 55.8 } },
+  haru: { name: "Haru", role: "gardener", who: 1, home: { a: 56.5, b: 73.2 } },
+  mika: { name: "Mika", role: "rice farmer", who: 3, home: { a: 77, b: 82 } },
+  kenji: { name: "Kenji", role: "boat builder", who: 5, home: { a: 43.8, b: 108.8 } },
+  nami: { name: "Nami", role: "noodle cook", who: 6, home: { a: 80.4, b: 159.6 } },
+  goro: { name: "Goro", role: "innkeeper and mapmaker", who: 7, home: { a: 72.4, b: 159.6 } },
+  ren: { name: "Ren", role: "travelling musician", who: 8, home: { a: 86.4, b: 161 } },
+  isamu: { name: "Isamu", role: "lantern keeper", who: 9, home: { a: 149.6, b: 130.6 } },
+  sayo: { name: "Sayo", role: "your grandmother", who: 10, home: { a: 47.2, b: 48.8 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
+/** The four who hold the lights of the first lantern. */
+export const KEEPERS: PersonId[] = ["yuki", "jiro", "haru", "mika"];
+/** Not cheap: about a month of favours. */
+export const BOAT_PRICE = 500;
 
 export type Need =
   | { kind: "fish"; fish: FishId | "any"; n: number }
@@ -45,6 +55,32 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "rice", n: 12 }, coins: 45, ask: "We're making rice cakes for everyone. Twelve bundles of rice, if you can.", thanks: "The first one is yours." },
     { need: { kind: "fish", fish: "tai", n: 1 }, coins: 50, ask: "My sister is getting married! A red sea bream brings luck. They bite by day, in the sea.", thanks: "What a beauty. She will be so happy." },
   ],
+  kenji: [
+    { need: { kind: "fish", fish: "aji", n: 2 }, coins: 26, ask: "I've glue on both hands and nothing in my stomach. Two horse mackerel, if you're out there anyway.", thanks: "Straight from the boat I built. Tastes better." },
+    { need: { kind: "near", item: "paperLantern", n: 2 }, coins: 26, ask: "Two paper lanterns by my workplace, so that late boats can find the pier.", thanks: "Now even my cousin could land here." },
+    { need: { kind: "fish", fish: "ika", n: 1 }, coins: 40, ask: "A squid. The ink is for drawing plans. The rest is for me.", thanks: "The next boat will be drawn in this." },
+  ],
+  nami: [
+    { need: { kind: "fish", fish: "any", n: 3 }, coins: 30, ask: "The pot's on and the fish isn't in it. Any three will do. The broth forgives everything.", thanks: "In they go. Sit down, you're thin." },
+    { need: { kind: "rice", n: 8 }, coins: 40, ask: "I ran out of rice in front of a customer. Eight bundles, quickly, before he tells anyone.", thanks: "This never happened." },
+    { need: { kind: "fish", fish: "tai", n: 1 }, coins: 55, ask: "Someone is coming to propose at table two. I want a red sea bream on it. By day, in the sea.", thanks: "She said yes. Then she asked for seconds." },
+  ],
+  goro: [
+    { need: { kind: "near", item: "flowers", n: 3 }, coins: 28, ask: "Guests say the inn looks severe. Three flower patches out front. Nothing cheerful, just flowers.", thanks: "A guest smiled at them. I pretended not to see." },
+    { need: { kind: "near", item: "bench", n: 1 }, coins: 24, ask: "People stand about waiting for the boat. One more bench would make it look intentional.", thanks: "Now they sit about. Much better." },
+    { need: { kind: "fish", fish: "fugu", n: 1 }, coins: 70, ask: "A pufferfish. I have the licence. I've had it for thirty years and never dared.", thanks: "I shall frame it instead." },
+  ],
+  ren: [
+    { need: { kind: "fish", fish: "ika", n: 1 }, coins: 36, ask: "I'm writing a song about a squid, but I've never met one. Bring me one from the sea?", thanks: "He's quieter than I imagined. That changes the second verse." },
+    { need: { kind: "near", item: "sakura", n: 2 }, coins: 34, ask: "I only play under blossom. Two sakura near here and you'll have a concert.", thanks: "Listen. No, listen. That was the wind, but it was in tune." },
+    { need: { kind: "rice", n: 5 }, coins: 26, ask: "Songs don't fill you up. I've checked. Five bundles of rice?", thanks: "You are now in the chorus." },
+  ],
+  isamu: [
+    { need: { kind: "rice", n: 6 }, coins: 30, ask: "Is that field by the river still there? Bring me six bundles of its rice. I'd know the smell anywhere.", thanks: "There it is. Mud and sun. That's home." },
+    { need: { kind: "fish", fish: "ayu", n: 1 }, coins: 30, ask: "We used to catch ayu under the bridge, my sister and I. One would do. From the river, by day.", thanks: "She always let the small ones go. She thought I didn't notice." },
+    { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 32, ask: "Put two stone lanterns by my path. Not for me. For whoever comes looking for me.", thanks: "I counted the steps. They're in the right place." },
+  ],
+  sayo: [],
 };
 /** After the written requests each person keeps asking for small things. */
 export function requestOf(id: PersonId, stage: number): Request {
@@ -69,6 +105,8 @@ export type Story = {
   /** Kinds caught at least once. */
   seen: FishId[];
   owned: ItemId[];
+  /** The boat, once it is paid for, and the pier it waits at. */
+  boat: boolean; pier: number;
   did: { bell: number; feed: number };
   /** `mark` is the count of `did` when a request was taken. */
   people: Record<PersonId, { stage: number; taken: boolean; mark: number }>;
@@ -76,7 +114,7 @@ export type Story = {
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -103,7 +141,8 @@ export function finish(s: Story, id: PersonId): Story {
   return { ...s, fish, rice: s.rice - (need.kind === "rice" ? need.n : 0), coins: s.coins + coins, people: { ...s.people, [id]: { stage: p.stage + 1, taken: false, mark: 0 } } };
 }
 /** Sell what no open request needs. */
-export function sale(s: Story): { story: Story; earned: number; count: number } {
+/** `rate`: what the market here pays for fish, compared with home. */
+export function sale(s: Story, rate = 1): { story: Story; earned: number; count: number } {
   const keep = each(FISH_IDS, () => 0);
   let rice = 0, any = 0, earned = 0, count = 0;
   for (const id of PERSON_IDS) if (s.people[id].taken) {
@@ -115,7 +154,7 @@ export function sale(s: Story): { story: Story; earned: number; count: number } 
     let spare = Math.max(0, fish[f] - keep[f]);
     const held = Math.min(spare, any);
     any -= held; spare -= held;
-    fish[f] -= spare; earned += spare * FISH[f].value; count += spare;
+    fish[f] -= spare; earned += Math.round(spare * FISH[f].value * rate); count += spare;
   }
   const grain = Math.max(0, s.rice - rice);
   return { story: { ...s, fish, rice: s.rice - grain, coins: s.coins + earned + grain * 2 }, earned: earned + grain * 2, count: count + grain };
@@ -138,14 +177,22 @@ export function saveStory(s: Story): void {
 }
 const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7;
 const goodTale = (t: Tale): boolean => [0, 1, 2, 3, 4].includes(t.step) && t.lights.every((p) => PERSON_IDS.includes(p)) && new Set(t.lights).size === t.lights.length
-  && (t.step === 4 ? REASON_IDS.includes(t.reason!) : t.reason === null) && [t.base, t.tier, t.caught, t.reaped].every(count);
+  && (t.step === 4 ? REASON_IDS.includes(t.reason!) : t.reason === null) && [t.base, t.tier, t.caught, t.reaped, t.told].every(count) && count(t.chapter) && t.chapter <= 8 && (t.chapter > 0) === (t.step === 4)
+  && Array.isArray(t.keeps) && (t.word === null || ["honest", "gentle", "patient"].includes(t.word));
 export function loadStory(): Story {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Story | null;
     // Saves from before the main story existed begin it now, with everything they had.
-    if (s) s.tale ??= freshTale();
+    // The same goes for people and places added since.
+    if (s) {
+      const fresh = freshStory();
+      s.tale = { ...fresh.tale, ...s.tale };
+      s.people = { ...fresh.people, ...s.people };
+      s.boat ??= false; s.pier ??= 0;
+      if (s.tale.step === 4) s.tale.chapter ||= 1;
+    }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && goodTale(s.tale);
+      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2].includes(s.pier) && goodTale(s.tale);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }

@@ -10,8 +10,8 @@ import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
-import { accept, bite, finish, freshStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { firstWorld, Mat, onMountain, PEAK, seededWorld, START } from "../src/engine/world";
+import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
+import { firstWorld, Mat, onMountain, PEAK, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -75,7 +75,7 @@ assert.equal(digest, DIGEST, "seeded object numbers changed: old saves would bre
   assert(!m.mat[at(66, 17)] && m.level[at(66, 17)] === PEAK - 1, "the spring is near the top");
   for (const q of seen) for (const d of [1, -1, n, -n]) if (!m.mat[q + d] && m.level[q + d] <= m.level[q]) seen.add(q + d);
   assert([...seen].some((q) => !m.fresh[q]), "the river reaches the sea");
-  store.set("pixel-island", JSON.stringify({ version: 1, size: n, tiles: [[at(62, 20), 1, 0, 0]], props: [{ id: 1000005, item: "maple", a: 62, b: 20, variant: 0, facing: 0 }, ...[66, 60, 70].map((a, i) => ({ id: 1000006 + i, item: "farmhouse", a, b: 30, variant: 0, facing: 0 }))] }));
+  store.set("pixel-island", JSON.stringify({ version: 1, size: SIZE, tiles: [[20 * SIZE + 62, 1, 0, 0]], props: [{ id: 1000005, item: "maple", a: 62, b: 20, variant: 0, facing: 0 }, ...[66, 60, 70].map((a, i) => ({ id: 1000006 + i, item: "farmhouse", a, b: 30, variant: 0, facing: 0 }))] }));
   const old = seededWorld(), level = old.level[at(62, 20)];
   assert.equal(load(old), "loaded");
   assert.equal(old.level[at(62, 20)], level); for (let id = 1000005; id < 1000009; id++) assert(old.props.has(id) && !onMountain(old.props.get(id)!.a, old.props.get(id)!.b), `item ${id} was moved off the mountain`);
@@ -100,13 +100,27 @@ assert.equal(catchable.size, FISH_IDS.length, "every fish can be caught");
 
 // The main story: every scene has words, each answer has reachable aims, and the tale only moves forward.
 for (const reason of REASON_IDS) {
-  const t = { ...freshTale(), step: 4 as const, reason, lights: [...PERSON_IDS] };
-  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...PERSON_IDS.map((p) => `light:${p}` as const)] as const) for (const p of scene(id, t)) assert(p.text.length > 10 && p.text.length < 260, id);
+  const t = { ...freshTale(), step: 4 as const, reason, lights: [...KEEPERS], chapter: 8 };
+  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...KEEPERS.map((p) => `light:${p}` as const), "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"] as const) for (const word of ["honest", "gentle", "patient"] as const) for (const p of scene(id, { ...t, word })) assert(p.text.length > 10 && p.text.length < 260, id);
   for (let tier = 0; tier < 3; tier++) assert.equal(aim({ ...st, tale: { ...t, tier, base: 5 } }, 5)!.need, REASONS[reason].goals[tier]);
   assert.equal(aim({ ...st, tale: { ...t, tier: 3 } }, 0), null);
 }
 assert(!lightReady(st, "haru"), "no lights before Yuki explains them");
 assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
+
+// A story saved before the boat, the new people and the second part goes on with everything it had.
+{
+  const { boat: _b, pier: _p, ...older } = { ...paid, coins: 77, tale: { step: 4, lights: [...KEEPERS], reason: "care", base: 1, tier: 1, caught: 2, reaped: 3 }, people: Object.fromEntries(KEEPERS.map((id) => [id, paid.people[id]])) };
+  store.set("pixel-island-story", JSON.stringify(older));
+  const now = loadStory();
+  assert.equal(now.coins, 77); assert.equal(now.tale.chapter, 1); assert.equal(now.boat, false); assert.deepEqual(now.people.nami, { stage: 0, taken: false, mark: 0 });
+}
+// Every pier can be reached by water and by land.
+{
+  const m = seededWorld(), n = m.size;
+  assert.equal(m.piers.length, 3);
+  for (const q of m.piers) assert(!m.mat[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)] && !m.fresh[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)]);
+}
 
 // Music: notes stay in the scale and in a singable range.
 for (const hour of [12, 22]) for (const season of ["spring", "winter"] as const) for (let n = 0; n < 96; n++) for (const v of bar(n, { hour, season, rain: 0 })) {

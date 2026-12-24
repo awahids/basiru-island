@@ -4,7 +4,7 @@ import type { Bitmap } from "../art/bitmap";
 import { trim } from "../art/bitmap";
 import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
-import { hint, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
+import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
 import { aim, objective, REASONS, scene, SIDES } from "../engine/tale";
 import { useStore, type Prompt } from "../store";
 import { Icon, type IconName } from "./icons";
@@ -27,7 +27,7 @@ const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels key={i
 const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><path fill="#ea954a" d="M2 0h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1v-1h-1v-5h1v-1h1z" /><path fill="#f7c878" d="M2 1h5v1h1v5h-1v1h-5v-1h-1v-5h1z" /><path fill="#a3342e" d="M3 3h3v3h-3z" /></svg>;
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
-  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"],
+  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {
@@ -52,7 +52,7 @@ export function DialogBox({ touch }: { touch: boolean }) {
     <section className="glass dialog" role="dialog" aria-label={PEOPLE[d.person].name}>
       <Face id={d.person} />
       <div>
-        <h2>{PEOPLE[d.person].name}</h2>
+        <h2>{PEOPLE[d.person].name}<small>, {PEOPLE[d.person].role}</small></h2>
         <p>{d.text}</p>
         {d.phase !== "thanks" && <p className="terms">{needText(need)} {d.have}/{d.need}<span><Coin /> {d.coins}</span></p>}
         {d.phase === "thanks" && <p className="terms"><span><Coin /> +{d.coins}</span></p>}
@@ -70,14 +70,14 @@ export function SceneCard({ touch }: { touch: boolean }) {
   const now = useStore((s) => s.scene), act = useStore((s) => s.act), tale = useStore((s) => s.story.tale), box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, [now]);
   if (!now || !act) return null;
-  const pages = scene(now.id, tale), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "sayo";
-  const who = page.from === "sayo" ? (now.id === "postcard" ? "A postcard from Grandmother" : "A letter from Grandmother Sayo") : page.from ? PEOPLE[page.from].name : null;
+  const pages = scene(now.id, tale), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "pen";
+  const who = page.from === "pen" ? (now.id === "postcard" ? (tale.chapter === 8 ? "A postcard that took the slow boat" : "A postcard from Grandmother") : "A letter from Grandmother Sayo") : page.from ? PEOPLE[page.from].name : null, role = page.from && page.from !== "pen" ? PEOPLE[page.from].role : null;
   return (
     <div className={letter ? "veil" : "veil low"}>
       <section ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={who ?? "The old lantern"} className={letter ? "scene letter" : "glass scene"}>
-        {page.from && page.from !== "sayo" && <Face id={page.from} />}
+        {page.from && page.from !== "pen" && <Face id={page.from} />}
         <div>
-          {who && <h2>{who}</h2>}
+          {who && <h2>{who}{role && <small>, {role}</small>}</h2>}
           <p aria-live="polite">{page.text}</p>
           {letter && last && <p className="signed">Sayo</p>}
           <div className={page.choices ? "answers" : "chips"}>
@@ -96,7 +96,7 @@ export function Aim({ onClick }: { onClick: () => void }) {
   // Placed things change without the story changing.
   useStore((s) => s.canUndo); useStore((s) => s.canRedo); useStore((s) => s.selected);
   if (!act || !story.tale.step) return null;
-  const a = aim(story, act.placed());
+  const a = story.tale.chapter && story.tale.chapter < 8 ? null : aim(story, act.placed());
   return <button className="glass aim" onClick={onClick} aria-label={`Journal: ${objective(story.tale)}`}>{objective(story.tale)}{a && <b> {a.have}/{a.need}</b>}</button>;
 }
 function Journal() {
@@ -105,15 +105,16 @@ function Journal() {
     <>
       <h2>Journal</h2>
       <p>{tale.reason ? <>I get up in the morning <b>{REASONS[tale.reason].say.replace(/^To/, "to")}</b>.{a ? ` ${a.have}/${a.need} ${REASONS[tale.reason].unit} since then.` : " Sayo would be proud. The days are yours now."}</> : <>{objective(tale)}.{tale.step === 2 && " Do each person two favours."}{tale.step === 3 && " It stands by the shrine, and waits for evening."}</>}</p>
-      <ul className="lights">{PERSON_IDS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{tale.lights.includes(id) ? SIDES[id] : PEOPLE[id].name}</li>)}</ul>
-      <div className="chips"><button onClick={() => act?.read("letter")}>Read the first letter</button>{tale.reason && <button onClick={() => act?.read("lit")}>The second</button>}</div>
+      {tale.reason && tale.chapter < 8 && <p>{objective(tale)}.{tale.chapter === 2 && !story.boat && ` It costs ${BOAT_PRICE} coins.`}</p>}
+      <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{tale.lights.includes(id) ? SIDES[id] : PEOPLE[id].name}</li>)}</ul>
+      <div className="chips"><button onClick={() => act?.read("letter")}>Read the first letter</button>{tale.reason && <button onClick={() => act?.read("lit")}>The second</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>The notebook</button>}</div>
     </>
   );
 }
 
 /** Coins, open requests, and what is in the bag. */
 export function Bag() {
-  const story = useStore((s) => s.story), act = useStore((s) => s.act), spare = sale(story);
+  const story = useStore((s) => s.story), act = useStore((s) => s.act), rate = act?.rate() ?? 1, spare = sale(story, rate);
   const open = PERSON_IDS.filter((id) => story.people[id].taken);
   return (
     <section className="glass panel bag" id="bag" aria-label="Bag">
@@ -130,7 +131,7 @@ export function Bag() {
       </div>
       <div className="row2">
         <p>Rice <b>{story.rice}</b></p>
-        <button onClick={act?.sell} disabled={!spare.count}>{spare.count ? <>Sell spare catch <Coin /> {spare.earned}</> : "Nothing spare to sell"}</button>
+        <button onClick={act?.sell} disabled={!spare.count}>{spare.count ? <>{rate > 1 ? "Sell at the market" : "Sell spare catch"} <Coin /> {spare.earned}</> : "Nothing spare to sell"}</button>
       </div>
     </section>
   );

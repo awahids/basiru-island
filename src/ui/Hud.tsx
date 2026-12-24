@@ -47,7 +47,7 @@ function TimeSlider() {
 }
 
 function SkyPanel() {
-  const season = useStore((s) => s.season), passing = useStore((s) => s.passing), weather = useStore((s) => s.weather), set = useStore((s) => s.set);
+  const season = useStore((s) => s.season), auto = useStore((s) => s.autoSeason), passing = useStore((s) => s.passing), weather = useStore((s) => s.weather), set = useStore((s) => s.set);
   return (
     <section className="glass panel" id="sky" aria-label="Time, weather and season">
       <TimeSlider />
@@ -67,7 +67,8 @@ function SkyPanel() {
       <div className="row">
         <span id="season">Season</span>
         <div className="chips" role="group" aria-labelledby="season">
-          {SEASONS.map((s) => <button key={s} aria-pressed={s === season} onClick={() => set({ season: s })}>{s}</button>)}
+          <button aria-pressed={auto} onClick={() => set({ autoSeason: !auto })}>auto</button>
+          {SEASONS.map((s) => <button key={s} aria-pressed={s === season} onClick={() => set({ season: s, autoSeason: false })}>{s}</button>)}
         </div>
       </div>
     </section>

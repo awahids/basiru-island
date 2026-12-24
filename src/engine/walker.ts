@@ -25,7 +25,7 @@ export class Walker {
   way: { a: number; b: number }[] = [];
   private stuck = 0;
 
-  constructor(private readonly ground: Ground, public a: number, public b: number) { this.settle(); }
+  constructor(public ground: Ground, public a: number, public b: number) { this.settle(); }
 
   /** Stand on the nearest free spot, for example after the ground under us changed. */
   settle(): void {
