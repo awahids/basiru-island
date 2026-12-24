@@ -1,0 +1,32 @@
+{
+  "name": "pixel-island",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "check": "tsx scripts/check.ts",
+    "standalone": "node scripts/standalone.mjs",
+    "shots": "tsx scripts/shots.mts"
+  },
+  "dependencies": {
+    "@fontsource/jersey-10": "^5.3.1",
+    "next": "^16.5.3",
+    "pixi.js": "^8.24.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@tweakpane/core": "^2.0.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "tweakpane": "^4.0.5",
+    "typescript": "^7.1.2"
+  }
+}
