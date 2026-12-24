@@ -1,51 +1,158 @@
 import type { ItemId } from "../art/registry";
+import { fbm, hash, noise } from "../art/noise";
 
-export const enum Mat { Water, Sand, Grass, Path, Plaza }
+export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy }
 export type Stairs = { a: number; b: number; width: number; steps: number };
-export type Prop = { item: ItemId; a: number; b: number; variant: number };
+/** a, b are tile coordinates. */
+export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
+export type Tile = { mat: number; level: number; fresh: number };
 
-/** Plain-data world: this is what later phases save, edit and undo. a, b are tile coordinates. */
+/** Plain data. Tiles are samples; the terrain draws smooth outlines between them. */
 export type World = {
-  version: 1;
   size: number;
-  mat: number[];
-  level: number[];
+  mat: Uint8Array; level: Uint8Array;
+  /** 1 = river or pond water: no surf, darker, flowing. */
+  fresh: Uint8Array;
   stairs: Stairs[];
-  props: Prop[];
+  /** Tile a of the walk through the shrine plaza. */
+  walk: number;
+  props: Map<number, Prop>;
 };
+export const MAX_LEVEL = 3;
+export const SIZE = 128;
+/** The shrine terrace: everything near it is composed by hand. */
+const HOME = { a: 50, b: 46 };
+export const START = { a: HOME.a + 0.5, b: HOME.b + 2 };
 
-/** The 24x24 vertical-slice patch: a shrine terrace in a cedar grove, with one flight of steps down to the beach. */
-export function sliceWorld(): World {
-  const size = 24, mat: number[] = [], level: number[] = [];
-  const ell = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) =>
-    ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2 < 1;
-  for (let j = 0; j < size; j++)
-    for (let i = 0; i < size; i++) {
-      const a = i + 0.5, b = j + 0.5;
-      const terrace = ell(a, b, 9.4, 7.2, 6.6, 5.6) || ell(a, b, 14, 7.6, 3.8, 3.6) || (a > 4 && a < 15 && b > 3 && b < 12);
-      const grass = terrace || ell(a, b, 10.6, 9.8, 8.8, 7.8) || ell(a, b, 9, 14, 6.6, 4.8) || ell(a, b, 16.4, 11.4, 4.4, 5);
-      const sand = grass || ell(a, b, 11, 10.6, 10.6, 10) || ell(a, b, 11.5, 17, 6.8, 5) || ell(a, b, 18.6, 13, 3.8, 5.2);
-      const plaza = a > 4.6 && a < 12.6 && b > 9 && b < 11.4 && !(a < 5.4 && b < 9.6) || (a > 8 && a < 10 && b > 9 && b < 12);
-      const path = (i === 8 || i === 9) && b > 12 && b < 18;
-      mat.push(plaza ? Mat.Plaza : path ? Mat.Path : grass ? Mat.Grass : sand ? Mat.Sand : Mat.Water);
-      level.push(terrace ? 1 : 0);
+type Point = readonly [number, number];
+/** Catmull-Rom through the points, sampled finely. */
+function curve(points: Point[]): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const p = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
+    for (let t = 0; t < 1; t += 0.04) {
+      const f = (k: 0 | 1) => 0.5 * (2 * p[1][k] + (p[2][k] - p[0][k]) * t + (2 * p[0][k] - 5 * p[1][k] + 4 * p[2][k] - p[3][k]) * t * t + (3 * p[1][k] - p[0][k] - 3 * p[2][k] + p[3][k]) * t ** 3);
+      out.push([f(0), f(1)]);
     }
-  const p = (item: ItemId, a: number, b: number, variant = 0): Prop => ({ item, a, b, variant });
-  return {
-    version: 1, size, mat, level,
-    stairs: [{ a: 9, b: 11.9, width: 1.25, steps: 5 }],
-    props: [
-      p("shrine", 9, 7.4), p("sakura", 14.4, 8.4),
-      p("cedar", 4.2, 5.4, 2), p("cedar", 5.6, 4.2, 0), p("cedar", 7.2, 3.5, 2), p("cedar", 8.9, 3.1, 1), p("cedar", 10.6, 3.2, 2),
-      p("cedar", 12.3, 3.9, 0), p("cedar", 13.9, 4.7, 2), p("cedar", 4, 7.6, 1), p("cedar", 5.5, 6, 1), p("cedar", 12.6, 5.4, 1), p("cedar", 15.4, 5.2, 1), p("cedar", 6.6, 5, 0), p("cedar", 11.4, 4.6, 1), p("cedar", 3.6, 9, 0), p("cedar", 16.2, 6.8, 0),
-      p("pine", 16.6, 13.2, 0), p("pine", 5.2, 14.6, 1),
-      p("stoneLantern", 6.4, 10.7), p("stoneLantern", 11.6, 10.7),
-      p("bush", 16.8, 8.6, 1), p("bush", 4.8, 9, 0), p("bush", 13.6, 13.2, 2), p("bush", 4, 12.6, 1), p("bush", 18.2, 10.6, 0), p("bush", 11.6, 16.4, 0),
-      p("rocks", 12.4, 14.6, 0), p("rocks", 17.8, 15.8, 1), p("rocks", 6.6, 18, 2), p("rocks", 15.8, 10.4, 2), p("rocks", 3, 12, 0),
-      p("flowers", 11.6, 13.2, 0), p("flowers", 7, 13.4, 1), p("flowers", 13.2, 10.6, 2), p("flowers", 14.8, 14.4, 1), p("flowers", 5, 11, 0), p("flowers", 6.6, 15.8, 0), p("flowers", 17.6, 12.4, 2),
-    ],
-  };
+  }
+  return out;
 }
 
-export const tileAt = (grid: number[], size: number, i: number, j: number): number =>
-  i < 0 || j < 0 || i >= size || j >= size ? 0 : grid[j * size + i];
+export function seededWorld(): World {
+  const n = SIZE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n);
+  const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, (x - a) ** 2 + (y - b) ** 2); return Math.sqrt(d); };
+  const inEll = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) => ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2;
+
+  // Hand-placed lines: the stream runs from the north hills past the paddies to the sea; paths join the places.
+  const stream = curve([[76, 14], [73, 26], [79, 37], [75, 49], [80, 60], [92, 68], [99, 80], [112, 90], [124, 98]]);
+  const paths = [
+    curve([[HOME.a, HOME.b + 5.5], [HOME.a, HOME.b + 12], [47, 66], [51, 76], [47, 88], [44, 101], [46, 114]]),
+    curve([[50, 73], [60, 71], [68, 74], [74, 82], [84, 88], [92, 98]]),
+    curve([[49, 82], [38, 80], [28, 74], [20, 66]]),
+  ];
+  const paddies: [number, number, number, number][] = [[58, 78, 10, 12], [69, 88, 10, 12], [57, 92, 10, 8], [82, 72, 8, 9], [70, 64, 7, 6]];
+  const inPaddy = (a: number, b: number, m = 0) => paddies.some(([x, y, w, h]) => a > x - m && a < x + w + m && b > y - m && b < y + h + m);
+
+  const at = (i: number, j: number) => j * n + i;
+  const hills = new Float32Array(n * n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const a = i + 0.5, b = j + 0.5, k = at(i, j);
+      const wa = a + (fbm(a / 17, b / 17, 201) - 0.5) * 17, wb = b + (fbm(a / 17, b / 17, 202) - 0.5) * 17;
+      const coast = Math.min(Math.sqrt(inEll(wa, wb, 62, 62, 55, 53)), Math.sqrt(inEll(wa, wb, 96, 84, 24, 26)), Math.sqrt(inEll(wa, wb, 34, 96, 22, 22)));
+      mat[k] = coast < 0.9 + (fbm(a / 12, b / 12, 203) - 0.5) * 0.12 ? Mat.Grass : coast < 1 ? Mat.Sand : Mat.Water;
+      // Hills rise to the north, away from coast, stream and fields.
+      const calm = Math.min(1, away(stream, a, b) / 9, away(paths[0], a, b) / 8, away(paths[1], a, b) / 8, away(paths[2], a, b) / 7);
+      hills[k] = inPaddy(a, b, 4) ? 0 : (fbm(a / 24, b / 24, 205) * 1.5 + (62 - (a + b) / 2) / 70) * Math.min(1, (0.86 - coast) * 4) * Math.max(0, calm);
+    }
+  for (let k = 0; k < n * n; k++) level[k] = mat[k] !== Mat.Grass ? 0 : hills[k] > 1.22 ? 3 : hills[k] > 0.92 ? 2 : hills[k] > 0.6 ? 1 : 0;
+  // The shrine terrace replaces the noise around it.
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const a = i + 0.5 - HOME.a, b = j + 0.5 - HOME.b, k = at(i, j);
+      if (a * a / 330 + (b - 1) * (b - 1) / 240 > 1) continue;
+      mat[k] = Mat.Grass;
+      level[k] = a > -8 && a < 9 && b > -8 && b < 4.6 || inEll(a, b, 0.4, -1.2, 9.6, 7.4) < 1 ? 1 : 0;
+    }
+  // Majority smoothing: no 1-tile specks, no thin terraces.
+  for (let round = 0; round < 3; round++) {
+    const src = level.slice();
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
+      const votes = [0, 0, 0, 0];
+      for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) votes[src[at(i + x, j + y)]]++;
+      const best = votes.indexOf(Math.max(...votes));
+      if (votes[best] >= 5) level[at(i, j)] = best;
+    }
+  }
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const a = i + 0.5, b = j + 0.5, k = at(i, j), ra = a - HOME.a, rb = b - HOME.b;
+      const wet = Math.min(away(stream, a, b) / (1.7 + noise(a / 7, b / 7, 207) * 0.9), Math.sqrt(inEll(a, b, 66, 52, 4.6, 3.4)));
+      if (wet < 1) { if (mat[k] !== Mat.Water) { mat[k] = Mat.Water; fresh[k] = 1; } level[k] = 0; }
+      else if (mat[k] === Mat.Grass && level[k] === 0 && inPaddy(a, b) && wet > 1.7) mat[k] = Mat.Paddy;
+      else if (mat[k] !== Mat.Water && level[k] === 0 && paths.some((p) => away(p, a, b) < 1.05)) mat[k] = Mat.Path;
+      if ((ra > -4.4 && ra < 3.6 && rb > 1.2 && rb < 3.6) || (Math.abs(ra) < 1 && rb > 1 && rb < 5)) mat[k] = Mat.Plaza;
+    }
+
+  const props = new Map<number, Prop>(), taken: { a: number; b: number; r: number }[][] = Array.from({ length: n * n }, () => []);
+  const free = (a: number, b: number, r: number) => {
+    for (let j = Math.floor(b - 4); j <= b + 4; j++) for (let i = Math.floor(a - 4); i <= a + 4; i++)
+      if (i >= 0 && j >= 0 && i < n && j < n && taken[at(i, j)].some((t) => Math.hypot(t.a - a, t.b - b) < t.r + r)) return false;
+    return true;
+  };
+  const put = (item: ItemId, a: number, b: number, variant = 0, facing = 0, r = 0.5) => {
+    const id = props.size;
+    props.set(id, { id, item, a, b, variant, facing });
+    taken[at(Math.floor(a), Math.floor(b))].push({ a, b, r });
+  };
+  const near = (item: ItemId, a: number, b: number, variant = 0, facing = 0, r = 0.5) => put(item, HOME.a + a, HOME.b + b, variant, facing, r);
+  // --- shrine grove
+  near("shrine", 0, -0.5, 0, 0, 2.6);
+  near("sakura", 5.5, 0.5);
+  for (const [a, b, v] of [[-4.8, -2.4, 2], [-3.4, -3.7, 0], [-1.8, -4.4, 2], [-0.1, -4.8, 1], [1.6, -4.7, 2], [3.3, -4, 0], [4.9, -3.2, 2], [-5, -0.3, 1], [-3.5, -1.9, 1], [3.6, -2.5, 1], [6.4, -2.7, 1], [-5.4, 1.1, 0], [7.2, -1.1, 0]] as const) near("cedar", a, b, v);
+  near("stoneLantern", -2.7, 2.7); near("stoneLantern", 2.5, 2.7); near("banner", -3.9, 3, 0, 0); near("banner", 3.4, 3, 0, 0);
+  near("torii", 0, 9.4, 0, 0, 1.2); near("torii", -0.6, 12.4, 0, 0, 1.2); near("torii", -1.5, 15.4, 0, 0, 1.2);
+  near("stoneLantern", -2, 6.6); near("stoneLantern", 2, 6.6);
+  near("pine", 7.6, 5.7, 0); near("pine", -4, 6.9, 1);
+  near("flowers", 2.6, 5.6, 0); near("flowers", -1.9, 5.4, 1); near("rocks", 4.6, 7); near("bush", 6, 6.6, 2); near("bush", -4.8, 2.4, 0);
+  // --- farm village by the paddies
+  const home = (item: ItemId, a: number, b: number, variant: number, facing: number) => put(item, a, b, variant, facing, 2.8);
+  home("farmhouse", 55, 70.5, 1, 0); home("kura", 62.5, 67, 0, 0); home("farmhouse", 41.5, 73, 0, 1); home("farmhouse", 78.5, 78.5, 1, 1); home("kura", 41, 84.5, 1, 1); home("farmhouse", 53.5, 85, 0, 1); home("farmhouse", 24, 78, 1, 0);
+  for (const [a, b, f] of [[52.5, 74.5, 0], [44.5, 77, 1], [62, 73.5, 0], [46.2, 92, 1], [74.5, 85, 0], [31.5, 79.5, 0], [66.5, 76, 0]] as const) put("paperLantern", a, b, 0, f);
+  put("bench", 58.5, 73, 0, 0, 1); put("bench", 63.5, 55, 0, 0, 1); put("bench", 48.5, 99, 0, 1, 1);
+  for (let i = 0; i < 4; i++) put("fence", 58.5 + i * 2, 76.9, 0, 0, 0.9);
+  for (let i = 0; i < 3; i++) put("fence", 45, 69 + i * 2, 0, 1, 0.9);
+
+  // --- woods and meadows: one try per jittered cell, thinned by what the place should feel like
+  const open = (a: number, b: number, r: number) => {
+    const i = Math.floor(a), j = Math.floor(b), l = level[at(i, j)];
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const k = at(i + x, j + y);
+      if (mat[k] !== Mat.Grass || level[k] !== l) return false;
+    }
+    // Ground that rises just in front would hide the foot of the object.
+    return level[at(i + 1, j + 1)] <= l && level[at(i + 2, j + 2)] <= l;
+  };
+  const wander = (step: number, seed: number, pick: (a: number, b: number, h: number, i: number, j: number) => [ItemId, number, number] | null, room = 1) => {
+    for (let j = 1; j < (n - 4) / step; j++) for (let i = 1; i < (n - 4) / step; i++) {
+      const a = (i + 0.15 + hash(i, j, seed) * 0.7) * step, b = (j + 0.15 + hash(i, j, seed + 1) * 0.7) * step;
+      const got = pick(a, b, hash(i, j, seed + 2), i, j);
+      if (got && open(a, b, room) && free(a, b, got[2])) put(got[0], Math.round(a * 4) / 4, Math.round(b * 4) / 4, got[1], 0, got[2]);
+    }
+  };
+  const woods = (a: number, b: number) => fbm(a / 15, b / 15, 301) + level[at(Math.floor(a), Math.floor(b))] * 0.09 - (a + b - 100) / 900;
+  const blossom = (a: number, b: number) => fbm(a / 11, b / 11, 302) + Math.max(0, 0.16 - Math.abs(away(stream, a, b) - 5) * 0.03);
+  const clear = (a: number, b: number, d = 2.6) => paths.every((p) => away(p, a, b) > d);
+  const v = (i: number, j: number, k: number) => Math.floor(hash(i, j, 310) * k);
+  wander(1.35, 320, (a, b, h, i, j) => {
+    const w = woods(a, b);
+    return clear(a, b) && w > 0.53 && h < (w - 0.47) * 5.5 ? ["cedar", v(i, j, 3), 0.42] : null;
+  });
+  wander(2.9, 330, (a, b, h, i, j) => (clear(a, b, 4.4) && blossom(a, b) > 0.55 && h < 0.5 && woods(a, b) < 0.5 ? ["sakura", v(i, j, 2), 1.3] : null));
+  wander(2.3, 340, (a, b, h, i, j) => (clear(a, b, 4) && h < 0.13 + Math.max(0, woods(a, b) - 0.44) ? ["pine", v(i, j, 2), 0.9] : null));
+  wander(1.9, 350, (_a, _b, h, i, j) => (h < 0.26 ? ["bush", v(i, j, 3), 0.55] : null), 0);
+  wander(2.2, 360, (a, b, h, i, j) => (h < 0.75 * Math.max(0, noise(a / 8, b / 8, 303) - 0.3) ? ["flowers", Math.floor(noise(a / 14, b / 14, 304) * 2.99), 0.5] : null), 0);
+  wander(3.4, 370, (_a, _b, h, i, j) => (h < 0.24 ? ["rocks", v(i, j, 3), 0.7] : null), 0);
+
+  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5 }], walk: HOME.a, props };
+}

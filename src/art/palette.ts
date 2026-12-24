@@ -13,12 +13,14 @@ const RAMP_HEX = {
   slab: ["#6f5c7c", "#b0969f", "#c9afa6", "#dfc5b4", "#f4e3c9"],
   roof: ["#292645", "#3b3a5e", "#51527a", "#6f7398", "#a2a9c0"],
   stone: ["#363650", "#58576f", "#85838f", "#b0aca6", "#d9d2bd"],
-  sand: ["#a87658", "#d2a273", "#eccb95", "#f8e3b2"],
+  sand: ["#a2604a", "#d2a273", "#eccb95", "#f8e3b2"],
   water: ["#1a4664", "#266f82", "#368c93", "#58b0a3", "#8fd0c0", "#cdeedd"],
   lacquer: ["#5a2434", "#8d2a30", "#c43a30", "#ea6c48"],
   paper: ["#ea954a", "#f7c878", "#ffe9a6", "#fff5e0"],
+  /** Flooded field: water dark, water light, seedling dark, seedling light. */
+  paddy: ["#35606c", "#4b7a80", "#2f5648", "#6f9a5c"],
   // Season swaps for grass.
-  summer: ["#1c3a46", "#254c42", "#386539", "#527a39", "#7c9e48"],
+  summer: ["#1c3a46", "#254c42", "#386539", "#527a39", "#77964a"],
   dry: ["#373a3c", "#52543a", "#706f3a", "#958842", "#bfa958"],
   snow: ["#4d4c66", "#777a92", "#a4a9b9", "#ccd0d8", "#f0eff0"],
 } as const;
@@ -51,7 +53,6 @@ for (const ramp of Object.values(R).reverse())
 DARK[R.sand[0]] = R.earth[1];
 DARK[R.grass[0]] = R.foliage[0];
 DARK[R.slab[0]] = R.stone[0];
-DARK[R.water[0]] = R.conifer[0];
 
 /** Move `n` steps along the ramp: negative is darker. */
 export function step(c: number, n: number): number {
@@ -70,7 +71,7 @@ const swap = (...pairs: [number[], number[]][]): RampMap => {
 };
 export const SEASON_MAPS: Record<Season, RampMap> = {
   spring: swap(),
-  summer: swap([R.grass, R.summer], [R.sakura, R.foliage]),
-  autumn: swap([R.grass, R.dry], [R.sakura, R.maple]),
-  winter: swap([R.grass, R.snow]),
+  summer: swap([R.grass, R.summer], [R.sakura, R.foliage], [R.paddy, [R.grass[1], R.foliage[2], R.grass[2], R.grass[4]]]),
+  autumn: swap([R.grass, R.dry], [R.sakura, R.maple], [R.paddy, [R.earth[1], R.earth[2], R.wood[3], R.maple[4]]]),
+  winter: swap([R.grass, R.snow], [R.paddy, [R.snow[1], R.snow[2], R.bark[2], R.snow[3]]]),
 };

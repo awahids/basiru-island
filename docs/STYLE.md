@@ -20,7 +20,7 @@ Source of truth for the look. If code and this file disagree, fix one of them. T
 - +a runs down-right, +b runs down-left. Isometric lines step exactly 2 px across per 1 px down.
 
 ## Palette (`src/art/palette.ts`)
-- 78 colors in ramps of 4–6 steps. `npm run check` fails outside 64–80. Neighbouring materials share end steps.
+- 80 colors in ramps of 4–6 steps. `npm run check` fails outside 64–80. Neighbouring materials share end steps.
 - Shadows lean blue or purple, highlights lean yellow. Nothing is pure black.
 - Generators write palette **indices**. Shading means moving along a ramp with `step(color, ±n)`, never multiplying RGB.
 - Seasons swap ramps: sakura → foliage → maple → bare branches; grass → summer → dry → snow. The conifer ramp never swaps; in winter it carries snow.

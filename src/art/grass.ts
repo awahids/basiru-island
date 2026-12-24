@@ -32,3 +32,13 @@ export function petalSprite(frame: number): Sprite {
   for (const [x, y, c] of shapes[frame]) bmp.set(x, y, c);
   return { bmp, ax: 2, ay: 2 };
 }
+
+/** Dust kicked up by something landing. */
+export function puffSprite(frame: number): Sprite {
+  const bmp = new Bitmap(9, 9), r = [2.2, 3.2, 3.4, 2.6][frame];
+  for (let y = 0; y < 9; y++) for (let x = 0; x < 9; x++) {
+    const d = Math.hypot(x - 4, (y - 4) * 1.2);
+    if (d < r && !(frame > 1 && (x + y) % 2) && !(frame === 3 && d < 1.4)) bmp.set(x, y, R.plaster[x + y < 7 ? 4 : 3]);
+  }
+  return { bmp, ax: 4, ay: 4 };
+}

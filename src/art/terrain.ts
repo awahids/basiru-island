@@ -1,4 +1,4 @@
-import { Mat, tileAt, type World } from "../engine/world";
+import { Mat, MAX_LEVEL, type World } from "../engine/world";
 import { Bitmap, cleanup } from "./bitmap";
 import { LEVEL, SUN, TILE } from "./iso";
 import { bayer, cell, fbm, hash, noise } from "./noise";
@@ -6,43 +6,32 @@ import { R, step } from "./palette";
 
 /** Heightfield samples per ground unit. 2 keeps organic edges free of 2 px stair-steps. */
 const G = 2;
-/** Water around the patch, in units, so the shore can fade to deep sea. */
-const PAD = 64;
+/** Field pages cover 4x4 tiles. */
+const FT = 4, FU = FT * TILE, FN = FU * G;
+/** Shore pages cover 8x8 tiles. */
+const WT = 8, WU = WT * TILE;
+/** Shore distances are exact up to this many units; beyond it is open sea. */
+const REACH = 85;
+const STONE = 9;
+/** Terrain is baked in square pieces of the screen plane, so culling and caching are trivial. */
+export const CHUNK = 256;
+/** Extra rim around a piece, so edges, cleanup and contact lines see their neighbours. */
+const RIM = 10;
 
-export type TerrainBake = {
-  bmp: Bitmap;
-  /** Per pixel: 1 where the terrace throws its shadow. Same flag the object shadow sprites set. */
-  shade: Uint8Array;
-  /** World pixel of the bitmap's top-left corner. */
-  x0: number; y0: number;
-  /** Per pixel: distance to shore in units (0 on land, 255 = open sea). */
+export const enum Kind { Water, Sand, Grass, Path, Plaza, Paddy, Cliff, Stone }
+export type TuftSpot = { x: number; y: number; a: number; b: number; key: number };
+export type ChunkBake = {
+  /** RGBA: palette index, shade flag, 0, opaque where there is land. */
+  ground: Uint8Array;
+  /** RGBA: distance to land x3, fresh water flag. */
   shore: Uint8Array;
-  /** Per pixel visible ground point, for placing things only where the ground can be seen. */
-  groundA: Float32Array; groundB: Float32Array; kind: Uint8Array;
-  height(a: number, b: number): number;
-  mat(a: number, b: number): number;
+  tufts: TuftSpot[];
 };
-export const enum Kind { Water, Sand, Grass, Path, Plaza, Cliff, Stone }
+type Field = { H: Uint8Array; M: Uint8Array };
+type Shore = { land: Float32Array; water: Float32Array } | null;
 
-/**
- * Marching squares over tile data: tiles are samples, the outline is the 0.5 contour of their
- * (quadratic B-spline) interpolation. A world-space wobble makes it look hand drawn, and because the
- * wobble never depends on the tile or chunk there is no seam to hide.
- */
-function field(a: number, b: number, inside: (i: number, j: number) => number): number {
-  const x = a / TILE, y = b / TILE, i = Math.floor(x), j = Math.floor(y);
-  // Most tiles sit inside one material: nothing to interpolate.
-  const first = inside(i, j);
-  let same = true;
-  for (let q = -1; q < 2 && same; q++) for (let p = -1; p < 2; p++) if (inside(i + p, j + q) !== first) { same = false; break; }
-  if (same) return first ? 2 : -1;
-  const u = x - i - 0.5, v = y - j - 0.5;
-  const wx = [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2];
-  const wy = [0.5 * (0.5 - v) ** 2, 0.75 - v * v, 0.5 * (0.5 + v) ** 2];
-  let s = 0;
-  for (let q = 0; q < 3; q++) for (let p = 0; p < 3; p++) s += wx[p] * wy[q] * inside(i + p - 1, j + q - 1);
-  return s;
-}
+/** Quadratic B-spline weights of three neighbouring tiles, for a position inside the middle one. */
+const spline = (t: number): [number, number, number] => [0.5 * (0.5 - t) ** 2, 0.75 - t * t, 0.5 * (0.5 + t) ** 2];
 
 /** Exact Euclidean distance to the nearest set cell (Felzenszwalb), in cells. */
 export function distance(set: Uint8Array, w: number, h: number): Float32Array {
@@ -70,141 +59,293 @@ export function distance(set: Uint8Array, w: number, h: number): Float32Array {
   return out.map(Math.sqrt);
 }
 
-export function bakeTerrain(world: World): TerrainBake {
-  const { size } = world, span = size * TILE, n = (span + PAD * 2) * G;
-  const H = new Float32Array(n * n), M = new Uint8Array(n * n);
-  const atLeast = (m: number) => (i: number, j: number) => (tileAt(world.mat, size, i, j) >= m ? 1 : 0);
-  const atSand = atLeast(Mat.Sand), atGrass = atLeast(Mat.Grass);
-  const isPath = (i: number, j: number) => (tileAt(world.mat, size, i, j) === Mat.Path ? 1 : 0);
-  const isPlaza = (i: number, j: number) => (tileAt(world.mat, size, i, j) === Mat.Plaza ? 1 : 0);
-  const maxLevel = Math.max(...world.level);
+export class Terrain {
+  private readonly n: number;
+  /** Pages reach one page past the world on every side. */
+  private readonly pages: number;
+  private readonly shorePages: number;
+  private readonly fields: (Field | undefined)[];
+  private readonly shores: (Shore | undefined)[];
 
-  for (let gy = 0; gy < n; gy++)
-    for (let gx = 0; gx < n; gx++) {
-      const a = gx / G - PAD, b = gy / G - PAD, i = gy * n + gx;
-      if (a < 0 || b < 0 || a >= span || b >= span) continue;
-      const beach = field(a, b, atSand);
-      if (beach < 0) continue;
-      const soft = fbm(a / 26, b / 26, 11) - 0.5, crisp = noise(a / 5, b / 5, 12) - 0.5;
-      if (beach + soft * 0.7 < 0.5) continue;
-      M[i] = Mat.Sand;
-      if (field(a, b, atGrass) + soft * 0.5 + crisp * 0.16 >= 0.5) M[i] = Mat.Grass;
-      if (field(a, b, isPath) + soft * 0.16 + crisp * 0.2 >= 0.5) M[i] = Mat.Path;
-      if (field(a, b, isPlaza) + soft * 0.12 >= 0.5) M[i] = Mat.Plaza;
-      for (let l = maxLevel; l > 0; l--)
-        if (field(a, b, (p, q) => (tileAt(world.level, size, p, q) >= l ? 1 : 0)) + soft * 0.24 + crisp * 0.05 >= 0.5) { H[i] = l * LEVEL; break; }
-    }
-  // Stairs: a stone ramp of steps with low side walls, cut into a cliff facing +b.
-  const STONE = 9;
-  for (const s of world.stairs) {
-    const ca = s.a * TILE, hw = (s.width * TILE) / 2, b0 = s.b * TILE, tread = 4, rise = LEVEL / s.steps;
-    for (let gy = 0; gy < n; gy++)
-      for (let gx = 0; gx < n; gx++) {
-        const a = gx / G - PAD, b = gy / G - PAD, side = Math.abs(a - ca);
-        if (side > hw + 3 || b < b0 - 8 || b >= b0 + tread * s.steps) continue;
-        const k = Math.floor((b - b0) / tread) + 1, i = gy * n + gx;
-        const wall = side > hw;
-        if (b < b0) { if (H[i] >= LEVEL && b < b0 - 3) continue; H[i] = wall ? LEVEL + 2 : LEVEL; }
-        else H[i] = Math.max(0, Math.round(LEVEL - k * rise)) + (wall ? 4 : 0);
-        M[i] = STONE;
-      }
+  constructor(readonly world: World) {
+    this.n = world.size;
+    this.pages = world.size / FT + 4;
+    this.fields = new Array(this.pages ** 2);
+    this.shorePages = world.size / WT + 2;
+    this.shores = new Array(this.shorePages ** 2);
   }
 
-  const dWater = distance(M.map((m) => (m === Mat.Water ? 1 : 0)), n, n);
-  const dLand = distance(M.map((m) => (m === Mat.Water ? 0 : 1)), n, n);
-  const at = (a: number, b: number) => {
-    const x = Math.floor((a + PAD) * G), y = Math.floor((b + PAD) * G);
-    return x < 0 || y < 0 || x >= n || y >= n ? -1 : y * n + x;
-  };
-  const height = (a: number, b: number) => { const i = at(a, b); return i < 0 ? 0 : H[i]; };
-  const mat = (a: number, b: number) => { const i = at(a, b); return i < 0 ? 0 : M[i]; };
-
-  const x0 = -(span + PAD), y0 = -PAD - LEVEL * maxLevel, w = (span + PAD) * 2, h = span + PAD * 2 + LEVEL * maxLevel;
-  const bmp = new Bitmap(w, h), kind = new Uint8Array(w * h), shore = new Uint8Array(w * h).fill(255);
-  const groundA = new Float32Array(w * h), groundB = new Float32Array(w * h), depthBelow = new Float32Array(w * h);
-  const lit = new Uint8Array(w * h);
-
-  // Pass 1: what does each pixel see?
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const X = x + x0 + 0.5, Y = y + y0 + 0.5, i = y * w + x;
-      let z = maxLevel * LEVEL + 6, a = 0, b = 0, hh = 0;
-      for (; z >= 0; z -= 0.5) {
-        a = Y + z + X / 2; b = Y + z - X / 2; hh = height(a, b);
-        if (hh >= z) break;
-      }
-      z = Math.max(z, 0);
-      const g = at(a, b), m = g < 0 ? Mat.Water : M[g];
-      groundA[i] = a; groundB[i] = b;
-      if (m === Mat.Water) { shore[i] = g < 0 ? 255 : Math.min(255, Math.round((dLand[g] / G) * 3)); continue; }
-      const face = hh - z >= 1;
-      kind[i] = m === STONE ? Kind.Stone : face ? Kind.Cliff : m;
-      depthBelow[i] = face ? hh - z : 0;
-      if (face) {
-        // Which way does the wall look? Compare the drop on both sides, slightly widened to ignore wobble.
-        let na = 0, nb = 0;
-        for (const d of [4, 8, 13]) { na += height(a - d, b) - height(a + d, b); nb += height(a, b - d) - height(a, b + d); }
-        const k = Math.hypot(na, nb) || 1;
-        lit[i] = nb / k > 0.82 ? 2 : nb > na ? 1 : 0;
-      }
-    }
-
-  // Small wobbles must not flip a sliver of wall to another light value: take the majority along the row.
-  const rawLit = lit.slice();
-  for (let i = 0; i < lit.length; i++) {
-    if (!depthBelow[i]) continue;
-    const votes = [0, 0, 0];
-    for (let d = -9; d <= 9; d++) if (depthBelow[i + d]) votes[rawLit[i + d]]++;
-    lit[i] = votes.indexOf(Math.max(...votes));
+  private tile(grid: Uint8Array, i: number, j: number): number {
+    return i < 0 || j < 0 || i >= this.n || j >= this.n ? 0 : grid[j * this.n + i];
+  }
+  private page(a: number, b: number): number {
+    const i = Math.floor(a / FU) + 2, j = Math.floor(b / FU) + 2;
+    return i < 0 || j < 0 || i >= this.pages || j >= this.pages ? -1 : j * this.pages + i;
   }
 
-  // Pass 2: color.
-  const K = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : kind[y * w + x]);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x, k = kind[i];
-      if (k === Kind.Water) continue;
-      const a = groundA[i], b = groundB[i], X = x + x0, z = depthBelow[i], Y = Math.round((a + b) / 2);
-      if (k === Kind.Cliff) bmp.px[i] = cliff(X, z, lit[i]);
-      else if (k === Kind.Stone) bmp.px[i] = stairs(a, b, z, lit[i]);
-      else if (k === Kind.Sand) bmp.px[i] = sand(X, Y, dWater[at(a, b)] / G);
-      else if (k === Kind.Path) bmp.px[i] = path(X, Y);
-      else if (k === Kind.Plaza) bmp.px[i] = plaza(a, b);
-      else bmp.px[i] = grass(X, Y);
-    }
-  const drawn = bmp.px.slice();
-  cleanup(bmp);
-  // The coastline belongs to pass 1: cleanup may recolor land but not add or remove any.
-  drawn.forEach((c, i) => { if (!c !== !bmp.px[i]) bmp.px[i] = c; });
+  // --- heightfield and material, sampled lazily ---------------------------------------------------
 
-  // Pass 3: edges, contact lines and cast shadows.
-  const src = bmp.px.slice(), shade = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const i = y * w + x, k = kind[i];
-      if (k === Kind.Water) continue;
-      let c = src[i], down = 0;
-      const a = groundA[i], b = groundB[i];
-      const above = K(x, y - 1), below = K(x, y + 1);
-      const soft = (q: number) => q === Kind.Sand || q === Kind.Path || q === Kind.Plaza;
-      if (k === Kind.Grass) {
-        if (soft(below)) c = R.grass[1];
-        else if (soft(K(x, y + 2))) c = R.grass[2];
-        else if (soft(above) || soft(K(x - 1, y))) c = R.grass[4];
-        else if (below === Kind.Cliff) c = R.grass[4];
+  private fieldAt(k: number): Field {
+    return (this.fields[k] ??= this.sample((k % this.pages) - 2, Math.floor(k / this.pages) - 2));
+  }
+  private sample(pi: number, pj: number): Field {
+    const { mat, level, stairs } = this.world, H = new Uint8Array(FN * FN), M = new Uint8Array(FN * FN), cells = TILE * G;
+    const m = (i: number, j: number) => this.tile(mat, i, j), l = (i: number, j: number) => this.tile(level, i, j);
+    for (let tj = 0; tj < FT; tj++)
+      for (let ti = 0; ti < FT; ti++) {
+        const i = pi * FT + ti, j = pj * FT + tj, m0 = m(i, j), l0 = l(i, j);
+        const near: { m: number; l: number }[] = [];
+        for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) near.push({ m: m(i + p, j + q), l: l(i + p, j + q) });
+        const calm = near.every((t) => t.m === m0 && t.l === l0);
+        for (let y = tj * cells; y < (tj + 1) * cells; y++) {
+          // Most tiles sit inside one material: nothing to interpolate.
+          if (calm) { const o = y * FN + ti * cells; M.fill(m0, o, o + cells); if (l0) H.fill(l0 * LEVEL, o, o + cells); continue; }
+          for (let x = ti * cells; x < (ti + 1) * cells; x++) {
+            const a = pi * FU + x / G, b = pj * FU + y / G, o = y * FN + x;
+            // Marching squares over tile data: tiles are samples, an outline is the 0.5 contour of their
+            // B-spline interpolation. The world-space wobble makes it look hand drawn, and because it never
+            // depends on the tile or the page there is no seam to hide.
+            const wx = spline((x - ti * cells) / cells - 0.5), wy = spline((y - tj * cells) / cells - 0.5);
+            let dry = 0, green = 0, pathy = 0, paved = 0, farmed = 0, l1 = 0, l2 = 0, l3 = 0;
+            for (let k = 0; k < 9; k++) {
+              const t = near[k], f = wx[k % 3] * wy[(k / 3) | 0];
+              if (t.m >= Mat.Sand) dry += f;
+              if (t.m >= Mat.Grass) green += f;
+              if (t.m === Mat.Path) pathy += f; else if (t.m === Mat.Plaza) paved += f; else if (t.m === Mat.Paddy) farmed += f;
+              if (t.l > 0) l1 += f;
+              if (t.l > 1) l2 += f;
+              if (t.l > 2) l3 += f;
+            }
+            const soft = fbm(a / 26, b / 26, 11) - 0.5, crisp = noise(a / 5, b / 5, 12) - 0.5;
+            if (dry + soft * 0.7 * (dry < 1 ? 1 : 0) < 0.5) continue;
+            let v = green < 1 && green + soft * 0.5 + crisp * 0.16 < 0.5 ? Mat.Sand : Mat.Grass;
+            if (farmed + crisp * 0.06 >= 0.5 && v === Mat.Grass) v = Mat.Paddy;
+            if (pathy + soft * 0.16 + crisp * 0.2 >= 0.5) v = Mat.Path;
+            if (paved + soft * 0.12 >= 0.5) v = Mat.Plaza;
+            M[o] = v;
+            const lift = soft * 0.24 + crisp * 0.05;
+            H[o] = l3 + lift >= 0.5 ? 3 * LEVEL : l2 + lift >= 0.5 ? 2 * LEVEL : l1 + lift >= 0.5 ? LEVEL : 0;
+          }
+        }
       }
-      if (soft(k) && above === Kind.Grass) down = 1;
-      if ((k === Kind.Grass || soft(k)) && (above === Kind.Cliff || K(x, y - 2) === Kind.Cliff)) down = 2;
-      if (k !== Kind.Cliff && k !== Kind.Stone) {
-        // Shadow the terrace throws on lower ground.
-        const here = height(a, b);
-        let dark = false;
-        for (let t = 2; t <= LEVEL - 2 && !dark; t += 1) dark = height(a - SUN.a * t, b - SUN.b * t) >= here + t + 1;
-        if (dark) shade[i] = 1;
-      }
-      bmp.px[i] = down ? step(c, -down) : c;
+    // Stairs: stone steps with low side walls, cut into a cliff facing +b.
+    for (const s of stairs) {
+      const ca = s.a * TILE, hw = (s.width * TILE) / 2, b0 = s.b * TILE, tread = 4, rise = LEVEL / s.steps, base = l(Math.floor(s.a), Math.floor(s.b + 1.6)) * LEVEL;
+      if (ca + 24 < pi * FU || ca - 24 > (pi + 1) * FU || b0 + 40 < pj * FU || b0 - 24 > (pj + 1) * FU) continue;
+      for (let y = 0; y < FN; y++)
+        for (let x = 0; x < FN; x++) {
+          const a = pi * FU + x / G, b = pj * FU + y / G, side = Math.abs(a - ca), o = y * FN + x, up = base + LEVEL;
+          if (side > hw + 3 || b < b0 - 8 || b >= b0 + tread * s.steps) continue;
+          const wall = side > hw;
+          if (b < b0) { if (H[o] >= up && b < b0 - 3) continue; H[o] = wall ? up + 2 : up; }
+          else H[o] = Math.max(base, Math.round(up - (Math.floor((b - b0) / tread) + 1) * rise)) + (wall ? 4 : 0);
+          M[o] = STONE;
+        }
     }
-  return { bmp, shade, x0, y0, shore, groundA, groundB, kind, height, mat };
+    return { H, M };
+  }
+  private read(a: number, b: number, what: "H" | "M"): number {
+    const k = this.page(a, b);
+    if (k < 0) return 0;
+    return this.fieldAt(k)[what][(Math.floor(b * G) & (FN - 1)) * FN + (Math.floor(a * G) & (FN - 1))];
+  }
+  height(a: number, b: number): number { return this.read(a, b, "H"); }
+  mat(a: number, b: number): number { return this.read(a, b, "M"); }
+
+  // --- distance to the waterline --------------------------------------------------------------------
+
+  private shoreAt(k: number): Shore {
+    const known = this.shores[k];
+    if (known !== undefined) return known;
+    const pi = (k % this.shorePages) - 1, pj = Math.floor(k / this.shorePages) - 1, far = 6;
+    let wet = false, dry = false;
+    for (let j = pj * WT - far; j < (pj + 1) * WT + far && !(wet && dry); j++) for (let i = pi * WT - far; i < (pi + 1) * WT + far; i++) if (this.tile(this.world.mat, i, j)) dry = true; else wet = true;
+    if (!(wet && dry)) return (this.shores[k] = null);
+    const pad = REACH + 3, w = WU + 1 + pad * 2, land = new Uint8Array(w * w);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) land[y * w + x] = this.mat(pi * WU + x - pad, pj * WU + y - pad) ? 1 : 0;
+    const crop = (d: Float32Array) => {
+      const out = new Float32Array((WU + 1) ** 2);
+      for (let y = 0; y <= WU; y++) out.set(d.subarray((y + pad) * w + pad, (y + pad) * w + pad + WU + 1), y * (WU + 1));
+      return out;
+    };
+    return (this.shores[k] = { land: crop(distance(land, w, w)), water: crop(distance(land.map((v) => 1 - v), w, w)) });
+  }
+  /** Units to the nearest land (seen from water) or water (seen from land). */
+  private toShore(a: number, b: number, what: "land" | "water"): number {
+    const p = Math.floor(a / WU) + 1, q = Math.floor(b / WU) + 1;
+    const s = p < 0 || q < 0 || p >= this.shorePages || q >= this.shorePages ? null : this.shoreAt(q * this.shorePages + p);
+    if (!s) return REACH;
+    const x = a - (p - 1) * WU, y = b - (q - 1) * WU, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, d = s[what], w = WU + 1, o = j * w + i;
+    return (d[o] * (1 - u) + d[o + 1] * u) * (1 - v) + (d[o + w] * (1 - u) + d[o + w + 1] * u) * v;
+  }
+  private freshAt(a: number, b: number): number {
+    const i = Math.floor(a / TILE), j = Math.floor(b / TILE);
+    if (!this.tile(this.world.mat, i, j)) return this.tile(this.world.fresh, i, j);
+    for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (this.tile(this.world.fresh, i + p, j + q)) return 1;
+    return 0;
+  }
+
+  // --- editing ----------------------------------------------------------------------------------------
+
+  /** Forget cached samples around a changed tile. `shore`: the waterline may have moved. */
+  touch(i: number, j: number, shore: boolean): void {
+    const drop = (cache: unknown[], tiles: number, rim: number, across: number, r: number) => {
+      for (let y = Math.floor((j - r) / tiles); y <= Math.floor((j + r) / tiles); y++) for (let x = Math.floor((i - r) / tiles); x <= Math.floor((i + r) / tiles); x++)
+        if (x >= -rim && y >= -rim && x < across - rim && y < across - rim) cache[(y + rim) * across + x + rim] = undefined;
+    };
+    drop(this.fields, FT, 2, this.pages, 1);
+    if (shore) drop(this.shores, WT, 1, this.shorePages, 7);
+  }
+
+  // --- what is where on screen ------------------------------------------------------------------------
+
+  /** Ground point seen at a world pixel. */
+  pick(X: number, Y: number): { a: number; b: number; h: number } {
+    for (let z = MAX_LEVEL * LEVEL + 6; z >= 0; z -= 0.5) {
+      const a = Y + z + X / 2, b = Y + z - X / 2, h = this.height(a, b);
+      if (h >= z) return { a, b, h };
+    }
+    return { a: Y + X / 2, b: Y - X / 2, h: 0 };
+  }
+
+  /** Lowest and highest level this block of pixels could see. If equal, no ray needs casting. */
+  private levels(X: number, Y: number, r: number): [number, number] {
+    let lo = 9, hi = 0;
+    for (let z = 0; z <= MAX_LEVEL * LEVEL + 24; z += 8) {
+      const i0 = Math.floor((Y + z + X / 2 - r) / TILE) - 1, i1 = Math.floor((Y + z + X / 2 + r) / TILE) + 1;
+      const j0 = Math.floor((Y + z - X / 2 - r) / TILE) - 1, j1 = Math.floor((Y + z - X / 2 + r) / TILE) + 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const l = this.tile(this.world.level, i, j);
+        if (l < lo) lo = l;
+        if (l > hi) hi = l;
+      }
+    }
+    return [lo, hi];
+  }
+
+  /** Nothing but open sea in this piece. */
+  isOpenSea(cx: number, cy: number): boolean {
+    for (let y = -16; y <= CHUNK + 80; y += 12) for (let x = -16; x <= CHUNK + 16; x += 12) {
+      const X = cx * CHUNK + x, Y = cy * CHUNK + y, i = Math.floor((Y + X / 2) / TILE), j = Math.floor((Y - X / 2) / TILE);
+      for (const [p, q] of [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [4, -4], [-4, 4]]) if (this.tile(this.world.mat, i + p, j + q)) return false;
+    }
+    return true;
+  }
+
+  /** Draw one piece. Yields often, so the caller can spread the work over frames. */
+  *bake(cx: number, cy: number): Generator<void, ChunkBake> {
+    const w = CHUNK + RIM * 2, h = w, x0 = cx * CHUNK - RIM, y0 = cy * CHUNK - RIM, walk = this.world.walk * TILE;
+    const bmp = new Bitmap(w, h), kind = new Uint8Array(w * h), dist = new Uint8Array(w * h).fill(255), fresh = new Uint8Array(w * h);
+    const A = new Float32Array(w * h), B = new Float32Array(w * h), below = new Float32Array(w * h), lit = new Uint8Array(w * h);
+    /** Highest ground nearby, 0 where all is flat. */
+    const top = new Uint8Array(w * h);
+
+    // Pass 1: what does each pixel see?
+    const S = 12;
+    for (let by = 0; by < h; by += S) {
+      for (let bx = 0; bx < w; bx += S) {
+        const [lo, hi] = this.levels(bx + x0 + S / 2, by + y0 + S / 2, S);
+        for (let y = by; y < Math.min(h, by + S); y++)
+          for (let x = bx; x < Math.min(w, bx + S); x++) {
+            const X = x + x0 + 0.5, Y = y + y0 + 0.5, i = y * w + x;
+            let z = lo * LEVEL, a = Y + z + X / 2, b = Y + z - X / 2, hh = z;
+            if (lo !== hi) {
+              for (z = hi * LEVEL + 6; z >= 0; z -= 0.5) {
+                a = Y + z + X / 2; b = Y + z - X / 2; hh = this.height(a, b);
+                if (hh >= z) break;
+              }
+              z = Math.max(z, 0);
+              top[i] = hi * LEVEL;
+            }
+            const m = this.mat(a, b);
+            A[i] = a; B[i] = b;
+            if (m === Mat.Water) {
+              const d = this.toShore(a, b, "land");
+              dist[i] = Math.min(255, Math.round(d * 3));
+              if (d < REACH) fresh[i] = this.freshAt(a, b);
+              continue;
+            }
+            const face = hh - z >= 1;
+            kind[i] = m === STONE ? Kind.Stone : face ? Kind.Cliff : m;
+            if (!face) continue;
+            below[i] = hh - z;
+            // Which way does the wall look? Compare the drop on both sides, widened to ignore wobble.
+            let na = 0, nb = 0;
+            for (const d of [4, 8, 13]) { na += this.height(a - d, b) - this.height(a + d, b); nb += this.height(a, b - d) - this.height(a, b + d); }
+            lit[i] = nb / (Math.hypot(na, nb) || 1) > 0.82 ? 2 : nb > na ? 1 : 0;
+          }
+      }
+      yield;
+    }
+    // Small wobbles must not flip a sliver of wall to another light value: take the majority along the row.
+    const rawLit = lit.slice();
+    for (let i = 0; i < lit.length; i++) {
+      if (!below[i]) continue;
+      const votes = [0, 0, 0];
+      for (let d = -9; d <= 9; d++) if (below[i + d]) votes[rawLit[i + d]]++;
+      lit[i] = votes.indexOf(Math.max(...votes));
+    }
+
+    // Pass 2: color.
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, k = kind[i], a = A[i], b = B[i], X = x + x0, Y = Math.round((a + b) / 2);
+        if (k === Kind.Grass) bmp.px[i] = grass(X, Y);
+        else if (k === Kind.Sand) bmp.px[i] = sand(X, Y, this.toShore(a, b, "water"));
+        else if (k === Kind.Path) bmp.px[i] = path(X, Y);
+        else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y);
+        else if (k === Kind.Plaza) bmp.px[i] = plaza(a, b, walk);
+        else if (k === Kind.Cliff) bmp.px[i] = cliff(X, below[i], lit[i]);
+        else if (k === Kind.Stone) bmp.px[i] = stairs(a, b, below[i], lit[i]);
+      }
+      if (y % 24 === 0) yield;
+    }
+    const drawn = bmp.px.slice();
+    cleanup(bmp);
+    // The coastline belongs to pass 1: cleanup may recolor land but not add or remove any.
+    drawn.forEach((c, i) => { if (!c !== !bmp.px[i]) bmp.px[i] = c; });
+    yield;
+
+    // Pass 3: edges, contact lines and the terraces' own shadow.
+    const src = bmp.px, ground = new Uint8Array(CHUNK * CHUNK * 4), shore = new Uint8Array(CHUNK * CHUNK * 4), K = (x: number, y: number) => kind[y * w + x];
+    const soft = (q: number) => q === Kind.Sand || (q >= Kind.Path && q <= Kind.Paddy);
+    for (let y = RIM; y < h - RIM; y++)
+      for (let x = RIM; x < w - RIM; x++) {
+        const i = y * w + x, k = kind[i], o = ((y - RIM) * CHUNK + x - RIM) * 4;
+        shore[o] = dist[i]; shore[o + 1] = fresh[i] * 255; shore[o + 3] = 255;
+        if (k === Kind.Water) continue;
+        let c = src[i], down = 0;
+        const above = K(x, y - 1), under = K(x, y + 1);
+        if (k === Kind.Grass) {
+          if (soft(under)) c = R.grass[1];
+          else if (under === Kind.Water) c = R.earth[1];
+          else if (K(x, y + 2) === Kind.Water) c = R.grass[1];
+          else if (soft(K(x, y + 2))) c = R.grass[2];
+          else if (soft(above) || soft(K(x - 1, y)) || under === Kind.Cliff) c = R.grass[4];
+        }
+        if (soft(k) && above === Kind.Grass) down = 1;
+        if ((k === Kind.Grass || soft(k)) && (above === Kind.Cliff || K(x, y - 2) === Kind.Cliff)) down = 2;
+        ground[o] = down ? step(c, -down) : c;
+        ground[o + 3] = 255;
+        if (!top[i] || k === Kind.Cliff || k === Kind.Stone) continue;
+        const here = this.height(A[i], B[i]);
+        for (let t = 2; t < top[i] - here; t += 1) if (this.height(A[i] - SUN.a * t, B[i] - SUN.b * t) >= here + t + 1) { ground[o + 1] = 64; break; }
+      }
+    yield;
+
+    const tufts: TuftSpot[] = [];
+    for (let gy = Math.floor(cy * CHUNK / 5); gy <= (cy + 1) * CHUNK / 5; gy++)
+      for (let gx = Math.floor(cx * CHUNK / 8); gx <= (cx + 1) * CHUNK / 8; gx++) {
+        const X = gx * 8 + Math.floor(hash(gx, gy, 101) * 7), Y = gy * 5 + Math.floor(hash(gx, gy, 102) * 4), x = X - x0, y = Y - y0, i = y * w + x;
+        if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM || kind[i] !== Kind.Grass || kind[i + 3] !== Kind.Grass || kind[i - 3] !== Kind.Grass) continue;
+        const a = A[i], b = B[i];
+        // Meadows: tufts gather in patches and thin out between them.
+        if (hash(gx, gy, 103) > (fbm(a / 30, b / 30, 104) - 0.44) * 2.6 || [3, 6, 9].some((d) => K(x, y - d) === Kind.Cliff)) continue;
+        const flower = noise(a / 20, b / 20, 105) > 0.66 && hash(gx, gy, 106) > 0.5;
+        tufts.push({ x: X, y: Y, a, b, key: flower ? 5 : Math.floor(hash(gx, gy, 107) * 5) });
+      }
+    return { ground, shore, tufts };
+  }
 }
 
 // --- materials: world-space functions, so nothing repeats per tile -----------------------------
@@ -225,9 +366,9 @@ function grass(X: number, Y: number): number {
 }
 
 /** Pale slabs laid along the ground axes, with a darker walk leading from the steps to the shrine. */
-function plaza(a: number, b: number): number {
-  const walk = Math.abs(a - 9 * TILE) < 11, w = walk ? 11 : 16, h = walk ? 8 : 6;
-  const row = Math.floor(b / h), u = a + (walk ? 11 - 9 * TILE : (row % 3) * 5.3), col = Math.floor(u / w), id = hash(col, row, walk ? 57 : 56);
+function plaza(a: number, b: number, axis: number): number {
+  const walk = Math.abs(a - axis) < 11, w = walk ? 11 : 16, h = walk ? 8 : 6;
+  const row = Math.floor(b / h), u = a + (walk ? 11 - axis : (row % 3) * 5.3), col = Math.floor(u / w), id = hash(col, row, walk ? 57 : 56);
   const fa = u - col * w, fb = b - row * h;
   if (fa < 0.9 || fb < 0.9) return walk ? R.stone[1] : R.slab[1];
   if (walk) return id > 0.6 ? R.stone[3] : id > 0.25 ? R.slab[2] : R.stone[2];
@@ -244,6 +385,17 @@ function sand(X: number, Y: number, toWater: number): number {
   if (r < 0.2 && w === (u < 2 || u > 6 ? 1 : 0) && u >= 0 && u <= 8) return R.sand[1]; // wind ripple
   if (r > 0.93 && u >= 1 && u <= 3 && w >= 0 && w <= 1) return w ? R.stone[2] : R.stone[3]; // pebble
   return v > 0.56 ? R.sand[3] : R.sand[2];
+}
+
+/** Rice paddy: 5x4-tile parcels with grass dikes, seedlings in rows. Its colors follow the season. */
+function paddy(a: number, b: number, X: number, Y: number): number {
+  const pw = 5 * TILE, ph = 4 * TILE, u = a - Math.floor(a / pw) * pw, v = b - Math.floor(b / ph) * ph;
+  if (u < 3.4 || v < 3.4) return R.grass[u < 1 || v < 1 ? 2 : (u < 3.4 && u > 2.4) || (v < 3.4 && v > 2.4) ? 4 : 3];
+  if (u < 4.8 || v < 4.8) return R.paddy[2];
+  const row = Math.floor(v / 5), along = u + hash(row, 0, 141) * 4, plant = Math.floor(along / 4);
+  if (v - row * 5 < 2.1 && along - plant * 4 < 2.2 && hash(plant, row, 142) > 0.08) return R.paddy[v - row * 5 < 1.1 ? 3 : 2];
+  const q = cell(X, Y, 15, 4, 143);
+  return R.paddy[fbm(q.x / 40, q.y / 16, 144) > 0.5 ? 1 : 0];
 }
 
 function path(X: number, Y: number): number {
@@ -270,4 +422,15 @@ function cliff(X: number, z: number, lit: number): number {
 function stairs(a: number, b: number, z: number, lit: number): number {
   if (z >= 1) return lit === 0 ? R.stone[0] : R.stone[z < 2 ? 2 : 1];
   return hash(Math.floor(a / 7), Math.floor(b / 4), 71) > 0.75 ? R.stone[3] : R.stone[4];
+}
+
+/** One color of a ground material, for thumbnails. */
+export function groundTile(kind: string, a: number, b: number): number {
+  const X = Math.floor(a - b), Y = Math.floor((a + b) / 2);
+  if (kind === "path") return path(X, Y);
+  if (kind === "plaza") return plaza(a, b, -999);
+  if (kind === "sand") return sand(X, Y, 50);
+  if (kind === "paddy") return paddy(a - 2, b - 6, X, Y);
+  if (kind === "water") return R.water[cell(X, Y, 9, 3, 7).id > 0.72 ? 3 : 2];
+  return grass(X, Y);
 }

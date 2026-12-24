@@ -1,23 +1,22 @@
 # Plan
 
 ## Status
-- [x] Study references, STYLE.md, PLAN.md
-- [x] `/dev/sprites` review route
-- [x] Vertical slice, 24×24, revised against the references. **Stopped here for approval.**
-- [ ] Terrain 192×192, chunk baking, camera
-- [ ] Depth sorting and debug overlay
-- [ ] Living world (koi, stream, watermill, birds, butterflies, fireflies, smoke)
-- [ ] Items: the rest of the minimum set
-- [ ] Inventory and editing
-- [ ] Weather. Time and seasons already work
-- [ ] Audio
-- [ ] Polish and performance
-
-Open question for the owner: build inventory and editing on the small island first, before the big terrain?
+- [x] References, STYLE.md, PLAN.md, `/dev/sprites`, vertical slice
+- [x] Large island: 128x128 tiles, 3 terrace levels, river, pond, paddies, villages, about 1150 objects. The brief asks for ~192x192; `SIZE` in `world.ts` is the only hard limit, the layout needs more places first
+- [x] Editing: place, scatter, move, rotate, change design, erase, paint ground and water, raise/lower/flatten, undo/redo, autosave, start over
+- [x] Time (24 h), four seasons
+- [x] Sound effects and a surf/wind bed
+- [ ] More items: maple, bamboo, well, bridge, statue, watermill, torch, garden light, lantern string, gravel, stepping stones
+- [ ] Resize handles for buildings (generators already take sizes)
+- [ ] Living world: koi, birds, butterflies, fireflies, smoke, turning watermill
+- [ ] Weather
+- [ ] Sort-order debug overlay, screenshot button, export/import
+- [ ] Measure 60 fps on a real laptop and phone, and 10 minutes of memory
 
 ## Frame
-1. `scene → target`: water shader, baked ground, tufts, shadow sprites, sorted props, petals. Low-res. Red holds a **palette index**, green a shade flag.
-2. `target → output`: grade shader. Index → color through a small lookup texture with five rows: graded, one step darker, two steps darker, lamp-lit, half-lit. Bayer chooses the row at soft borders.
+0. `shore → shoreMap`: distance-to-land pieces for what is on screen, read by the water shader.
+1. `scene → target`: water shader, baked ground, tufts, shadow sprites, footprint marks, sorted props, petals. Low-res. Red holds a **palette index**, green a shade flag, blue an editing tint.
+2. `target → output`: grade shader. Index → color through a small lookup texture with eight rows: graded, one step darker, two steps darker, lamp-lit, half-lit, fits, blocked, selected. Bayer chooses the row at soft borders.
 3. `output → canvas`: one sprite at integer scale, shifted by the camera's sub-pixel remainder.
 
 Why indices: grading the palette itself gives the graded, palette-true result exactly, with no per-pixel color search. Seasons are a palette swap, so they never re-bake the ground. Shadow sprites add to the green channel; objects drawn later overwrite it.
@@ -25,16 +24,23 @@ Why indices: grading the palette itself gives the graded, palette-true result ex
 ## Terrain
 Tiles are samples. A material's outline is the 0.5 contour of its B-spline interpolation (marching squares with smoother corners) plus a world-space wobble. Every pixel is ray-cast against the resulting heightfield, so cliffs, corners and stairs need no separate tiles and cannot have seams.
 
-## Files
-- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solid renderer, shadows), `terrain`, `shrine`, `tree`, `decor`, `grass`, and `registry` (every object: name, footprint, designs, frames, lamps, drawing)
-- `src/engine/`: `world` (plain JSON data), `atlas` (bakes a sprite the first time its key is used), `shaders` (GLSL + WGSL), `grade` (24 h light), `engine`
-- `src/ui/`: React shell, HUD, icons, sprite lab, dev panel. `src/store.ts`: zustand
-- `scripts/`: `check.ts` (self-check), `shots.mts` (Playwright), `preview.ts` (art to PPM), `standalone.mjs` (single HTML file)
+Ground is baked in 256x256 px pieces of the screen plane (`Terrain.bake`), by up to four workers, nearest first. Heightfield and shore distances are sampled lazily in pages. An edit drops only the pages around it and marks the touched pieces; the old picture stays until the new one is ready.
 
-## Known limits to solve on scale-up
-- The ground bakes in one piece on the main thread. Terrain phase: per chunk, in a worker if needed.
-- Tufts are one flat layer; planting keeps them clear of props. Sorting phase: per chunk.
+## Sorting
+Small objects sort by the ground depth of their center. Anything with a footprint over 9 units is cut into 8 px strips, and each strip sorts by the wall it shows, so a lantern beside a house is right on every side.
+
+## Editing
+An `Edit` is one before/after pair for a tile or an object. A command is a list of them: one click, stroke or drag. Undo writes the `before` side, redo the `after` side. Saves store only the difference from the seeded island; a damaged save is refused whole.
+
+## Files
+- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `grass`, and `registry` (every object)
+- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `engine`
+- `src/ui/`: React shell, HUD, icons, thumbnails, sprite lab, dev panel. `src/store.ts`: zustand
+- `scripts/`: `check.ts`, `shots.mts` (Playwright), `preview.ts`, `standalone.mjs` (single HTML file)
+
+## Known limits
+- Objects cannot stand where rising ground just in front would hide their feet; the ghost turns red there.
+- Tufts are one flat layer under all objects.
 - Drop shadows are flat, so one that crosses a cliff edge does not bend down the wall.
-- 16 lamps in uniforms. Items phase: a light target.
+- 24 lamps at once, the nearest ones.
 - Sprites cannot be replaced by PNG files yet; the registry is the hook for it.
-- R (rotate) and re-shaded mirrored facings come with editing.

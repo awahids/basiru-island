@@ -26,6 +26,20 @@ export class Bitmap {
   }
 }
 
+/** Cut away empty margins; returns how much went on the left and top. */
+export function trim(b: Bitmap): { bmp: Bitmap; left: number; top: number } {
+  let x0 = b.w, x1 = -1, y0 = b.h, y1 = -1;
+  b.px.forEach((c, i) => {
+    if (!c) return;
+    const x = i % b.w, y = Math.floor(i / b.w);
+    x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+  });
+  if (x1 < 0) return { bmp: new Bitmap(1, 1), left: 0, top: 0 };
+  const bmp = new Bitmap(x1 - x0 + 1, y1 - y0 + 1);
+  for (let y = 0; y < bmp.h; y++) bmp.px.set(b.px.subarray((y + y0) * b.w + x0, (y + y0) * b.w + x1 + 1), y * bmp.w);
+  return { bmp, left: x0, top: y0 };
+}
+
 /** Remove orphan pixels: a pixel with no equal 8-neighbour takes the most common neighbour color. */
 export function cleanup(b: Bitmap): Bitmap {
   const src = b.px.slice();

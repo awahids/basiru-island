@@ -9,7 +9,6 @@ export default function IslandGame() {
   const error = useStore((s) => s.error);
 
   useEffect(() => {
-    if (innerWidth < 700) useStore.getState().setZoom(2); // phones: fit more island
     let gone = false, engine: Engine | null = null, stopPanel: (() => void) | undefined;
     Engine.create(host.current!, useStore, () => gone).then(async (e) => {
       engine = e;

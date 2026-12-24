@@ -1,4 +1,4 @@
-import { box, decal, render, SUN, type Solid, type Sprite } from "./iso";
+import { box, decal, gableRoof, type Solid } from "./iso";
 import { cell } from "./noise";
 import { R } from "./palette";
 
@@ -6,6 +6,14 @@ export type ShrineSize = { frontage: number; depth: number; height: number };
 export const SHRINE: ShrineSize = { frontage: 52, depth: 44, height: 28 };
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;
+
+/** Navy tile courses. `run` is the distance from the ridge. */
+export const tileCourses: Solid["paint"] = (a, run) => {
+  const { roof } = R, row = Math.floor(run / 4.5), course = mod(run, 4.5), rib = mod(Math.floor(a + 100) + (row % 2) * 3, 6);
+  if (course > 3.6 || rib < 1) return roof[1];
+  if (course < 1 && rib < 5) return roof[3];
+  return run < 5 ? roof[3] : cell(a, run, 13, 9, 77).id > 0.8 ? roof[1] : roof[2];
+};
 
 /** Front faces +b (lower-left, sunlit); the gable end faces +a (lower-right, shaded). Origin = footprint center. */
 export function shrineSolids({ frontage, depth, height }: ShrineSize, lit: boolean): Solid[] {
@@ -57,44 +65,11 @@ export function shrineSolids({ frontage, depth, height }: ShrineSize, lit: boole
   // --- roof --------------------------------------------------------------
   const rc = (bodyF + bodyB) / 2 + 2; // ridge line
   const halfA = F + 6, halfB = D + 1, rise = 27, eave = wallTop + 1;
-  const roofZ = (a: number, b: number) => {
-    const t = Math.min(1, Math.abs(b - rc) / halfB);
-    const flare = 5 * Math.max(0, Math.abs(a) / halfA - 0.45) ** 2 * (0.4 + t) * 3;
-    return eave + rise * (1 - t ** 0.84) + flare;
-  };
-  const roofSolid: Solid = {
-    hit(A, B) {
-      const top = Math.min(eave + rise + 8, halfA - A, rc + halfB - B);
-      for (let z = top; z > eave - 4; z -= 0.5) {
-        const a = A + z, b = B + z;
-        if (a < -halfA || b < rc - halfB) return null;
-        const rz = roofZ(a, b);
-        if (z <= rz && z > rz - 4) {
-          const edge = z === top;
-          return { z, face: !edge ? "top" : halfA - A < rc + halfB - B ? "right" : "left" };
-        }
-      }
-      return null;
-    },
-    paint(a, b, z, face) {
-      const under = roofZ(a, b) - z;
-      if (face === "left") return under < 1.6 ? roof[3] : mod(Math.floor(a), 4) < 2 ? lacquer[3] : bark[0]; // rafter ends
-      if (face === "right") return under < 1.2 ? roof[3] : under < 3.2 ? lacquer[2] : lacquer[1]; // bargeboard
-      const run = Math.abs(b - rc);
-      if (b < rc) return roof[0]; // underside of the far slope
-      const row = Math.floor(run / 4.5), course = mod(run, 4.5), rib = mod(Math.floor(a + 100) + (row % 2) * 3, 6);
-      if (course > 3.6 || rib < 1) return roof[1];
-      if (course < 1 && rib < 5) return roof[3];
-      return run < 5 ? roof[3] : cell(a, run, 13, 9, 77).id > 0.8 ? roof[1] : roof[2];
-    },
-    shades(a, b) {
-      for (let z = eave - 2; z < eave + rise; z += 1) {
-        const pa = a - SUN.a * z, pb = b - SUN.b * z;
-        if (Math.abs(pa) <= halfA && Math.abs(pb - rc) <= halfB && Math.abs(roofZ(pa, pb) - z) < 3) return true;
-      }
-      return false;
-    },
-  };
+  const roofSolid = gableRoof({
+    halfA, halfB, rc, eave, rise, flare: 1, tiles: tileCourses, edge: [roof[0], roof[3]], barge: [lacquer[1], lacquer[2]],
+    fringe: (a) => (mod(Math.floor(a), 4) < 2 ? lacquer[3] : bark[0]), // rafter ends
+  });
+  const roofZ = roofSolid.top;
   const gable: Solid = {
     hit(A, B) {
       const z = bodyA - A, b = B + z;
@@ -171,10 +146,4 @@ export function shrineSolids({ frontage, depth, height }: ShrineSize, lit: boole
     box(-bodyA, bodyA, bodyB, bodyF, floor, wallTop, wall),
     gable, roofSolid, ridge, ...logs, ...chigi, ...posts, ...beams, ...rails, rope, ...lanterns,
   ];
-}
-
-export function shrineSprite(size: ShrineSize = SHRINE, lit = false, winter = false): Sprite {
-  const half = Math.ceil((size.frontage + size.depth) / 2) + 14;
-  const up = Math.ceil(size.height + 62 + (size.frontage + size.depth) / 8), down = Math.ceil((size.frontage + size.depth) / 4) + 8;
-  return render(shrineSolids(size, lit), half * 2, up + down, half, up, winter);
 }

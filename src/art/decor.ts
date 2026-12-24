@@ -1,5 +1,5 @@
 import { Bitmap, cleanup } from "./bitmap";
-import { box, hipRoof, render, type Solid, type Sprite } from "./iso";
+import { box, decal, hipRoof, type Solid, type Sprite } from "./iso";
 import { cell, hash } from "./noise";
 import { R, step } from "./palette";
 
@@ -23,7 +23,6 @@ export function lanternSolids(lit: boolean): Solid[] {
     block(1.4, 34, 39),
   ];
 }
-export const lanternSprite = (lit: boolean, winter: boolean): Sprite => render(lanternSolids(lit), 40, 62, 20, 48, winter);
 
 // --- rocks ----------------------------------------------------------------------------------------
 const ROCKS: [number, number, number, number][][] = [
@@ -73,4 +72,73 @@ export function flowerSprite(variant: number, winter: boolean): Sprite {
     if (i % 3) bmp.set(x, top + 1, heads[1]);
   }
   return { bmp, ax, ay };
+}
+
+// --- torii ----------------------------------------------------------------------------------------
+const red: Solid["paint"] = (_a, _b, _z, f) => R.lacquer[f === "top" ? 3 : f === "left" ? 2 : 1];
+export const TORII = 17;
+export function toriiSolids(): Solid[] {
+  const { stone, roof, maple, plaster } = R, post = TORII - 4;
+  const lintel = Array.from({ length: 17 }, (_, i): Solid => {
+    const a = (i - 8) * 3, lift = Math.round((Math.abs(i - 8) / 8) ** 2.4 * 5);
+    return box(a - 1.5, a + 1.5, -3, 3, 44 + lift, 51 + lift, (_a, _b, z, f) =>
+      f === "top" ? roof[3] : z > 48 + lift ? (f === "left" ? roof[1] : roof[0]) : red(_a, _b, z, f));
+  });
+  return [
+    ...[-post, post].flatMap((a) => [
+      box(a - 4, a + 4, -4, 4, 0, 4, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 2 : 1]),
+      box(a - 2.5, a + 2.5, -2.5, 2.5, 4, 45, (x, y, z, f) => (z < 9 ? R.bark[f === "left" ? 1 : 0] : red(x, y, z, f))),
+    ]),
+    box(-post - 6, post + 6, -1.5, 1.5, 32, 36, red),
+    box(-3, 3, -2, 2, 36, 44, (a, _b, z, f) => (f === "left" ? (Math.abs(a) > 2 || z < 37 || z > 43 ? maple[3] : plaster[4]) : maple[2])),
+    ...lintel,
+  ];
+}
+
+// --- paper lantern, bench, fence, banner ------------------------------------------------------------
+export function paperLanternSolids(lit: boolean): Solid[] {
+  const { wood, paper, lacquer, bark, plaster } = R;
+  const beam: Solid["paint"] = (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 2 : 1];
+  const shade: Solid["paint"] = (a, b, z, f) => {
+    if (z < 17 || z > 27) return bark[0];
+    const rib = Math.floor(z) % 3 === 0;
+    if (lit) return rib ? paper[1] : f === "right" ? paper[2] : paper[3];
+    const u = f === "left" ? a : b;
+    if (f !== "top" && Math.abs(u - (f === "left" ? 7 : 0)) < 1.2 && z > 19 && z < 25) return plaster[4];
+    return lacquer[(f === "left" ? 2 : 1) + (rib ? -1 : 0)] ?? lacquer[0];
+  };
+  return [
+    box(-3, 3, -3, 3, 0, 2, (_a, _b, _z, f) => R.stone[f === "top" ? 3 : f === "left" ? 2 : 1]),
+    box(-1.5, 1.5, -1.5, 1.5, 2, 36, beam), box(-3, 11, -1, 1, 33, 35, beam),
+    box(4, 10, -3, 3, 16, 28, shade), box(6.4, 7.6, -0.6, 0.6, 28, 33, () => bark[0]),
+  ];
+}
+export function benchSolids(): Solid[] {
+  const { wood, lacquer } = R;
+  const leg = (a: number) => box(a - 1.5, a + 1.5, -4, 4, 0, 6, (_a, _b, _z, f) => wood[f === "left" ? 1 : 0]);
+  return [leg(-10), leg(10), box(-13, 13, -5, 5, 6, 8.5, (a, b, _z, f) =>
+    Math.abs(a) < 8 ? red(a, b, 0, f) : f === "top" ? wood[Math.floor(b + 5) % 3 ? 4 : 3] : wood[f === "left" ? 2 : 1]),
+  box(-3, 1, -2, 1, 8.5, 10, (_a, _b, _z, f) => (f === "top" ? R.foliage[3] : lacquer[0]))];
+}
+export function fenceSolids(): Solid[] {
+  const bamboo = (hi: number): Solid["paint"] => (_a, _b, z, f) =>
+    f === "top" ? R.dry[4] : R.dry[(f === "left" ? 3 : 2) - (Math.floor(z) % 6 === 5 ? 1 : 0) + (z > hi - 1 ? 1 : 0)];
+  const rail = (z: number) => box(-16, 16, -1, 0.2, z, z + 1.6, (a, _b, _z, f) => (Math.abs((((a + 100) % 8) + 8) % 8 - 4) < 1 ? R.bark[1] : R.dry[f === "left" ? 2 : 3]));
+  return [
+    ...[-14, -10, -6, -2, 2, 6, 10, 14].map((a, i) => box(a - 1, a + 1, -0.8, 1, 0, i % 2 ? 12 : 14, bamboo(i % 2 ? 12 : 14))), rail(4), rail(9),
+  ];
+}
+export function bannerSolids(): Solid[] {
+  const { wood, lacquer, plaster } = R;
+  const pole: Solid["paint"] = (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 1];
+  return [
+    box(-1, 1, -1, 1, 0, 48, pole), box(-1, 13, -0.6, 0.6, 45, 46.4, pole),
+    decal("b", 0.8, (a, z) => {
+      if (a < 1.5 || a > 12 || z < 12 || z > 45) return 0;
+      const r = Math.hypot(a - 6.8, z - 35);
+      if (r < 1.4 || (r > 2.6 && r < 4)) return plaster[4];
+      if (Math.abs(a - 6.8) < 1 && z > 17 && z < 28 && Math.floor(z) % 4 !== 0) return plaster[3];
+      return lacquer[a > 10.5 ? 1 : a < 3 ? 3 : 2];
+    }),
+  ];
 }

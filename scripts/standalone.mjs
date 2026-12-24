@@ -2,9 +2,19 @@
 import { build } from "esbuild";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
+const shared = { bundle: true, minify: true, write: false, target: "es2022", define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none" };
+const worker = await build({ ...shared, entryPoints: ["src/engine/bake.worker.ts"], format: "iife" });
+const inlineWorker = {
+  name: "inline-worker",
+  setup(b) {
+    b.onLoad({ filter: /makeWorker\.ts$/ }, () => ({
+      contents: `const code = ${JSON.stringify(worker.outputFiles[0].text)};
+        export const makeWorker = () => new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));`, loader: "js",
+    }));
+  },
+};
 const out = await build({
-  entryPoints: ["scripts/standalone.tsx"], bundle: true, minify: true, write: false, format: "esm", target: "es2022", jsx: "automatic",
-  define: { "process.env.NODE_ENV": '"production"' }, legalComments: "none",
+  ...shared, entryPoints: ["scripts/standalone.tsx"], format: "esm", jsx: "automatic", plugins: [inlineWorker],
 });
 const js = out.outputFiles[0].text.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
 const font = readFileSync("node_modules/@fontsource/jersey-10/files/jersey-10-latin-400-normal.woff2").toString("base64");
@@ -12,7 +22,7 @@ const css = `@font-face{font-family:"Jersey 10";src:url(data:font/woff2;base64,$
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/index.html", `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Pixel island</title>
-<meta name="claude:search" content="A small explorable isometric pixel-art island with a shrine, stone lanterns, a cedar grove, a cherry tree and a turquoise sea. Drag to pan, scroll or pinch to zoom, and move the clock through 24 hours and switch the season. Vertical slice of a cozy island-decorating game.">
+<meta name="claude:search" content="An explorable, decoratable isometric pixel-art island with a shrine, forests, a river, rice paddies and villages. Place trees, houses, torii and lanterns, paint paths and water, raise hills, undo, and watch the light and seasons change. A cozy building game that saves in the browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>${css}</style></head>
 <body><div id="root"><p class="glass notice">Planting the island<b>...</b></p></div>

@@ -4,31 +4,31 @@ import { petalSprite, TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/gras
 import type { Sprite } from "../art/iso";
 import { bayer } from "../art/noise";
 import { PALETTE_SIZE, R, type Season } from "../art/palette";
-import { def, drawShadow, REGISTRY, type ItemId } from "../art/registry";
+import { def, drawShadow, ITEMS, type ItemId } from "../art/registry";
 import { GRADES, PALETTE_ROWS, writePalette, type TimeOfDay } from "../engine/grade";
 
 const TIMES: TimeOfDay[] = ["noon", "dusk", "night"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 const SCALE = 4;
 type Id = ItemId | "tuft" | "petal";
-const IDS: Id[] = [...(Object.keys(REGISTRY) as ItemId[]), "tuft", "petal"];
-const info = (id: Id) => id === "tuft" ? { name: "Grass tuft", variants: TUFT_VARIANTS, frames: TUFT_FRAMES }
-  : id === "petal" ? { name: "Petal", variants: 1, frames: 4 } : def(id);
+const IDS: Id[] = [...ITEMS, "tuft", "petal"];
+const info = (id: Id) => id === "tuft" ? { name: "Grass tuft", variants: TUFT_VARIANTS, frames: TUFT_FRAMES, facings: 1 }
+  : id === "petal" ? { name: "Petal", variants: 1, frames: 4, facings: 1 } : def(id);
 
 const cache = new Map<string, Sprite>();
-function draw(id: Id, variant: number, frame: number, time: TimeOfDay, season: Season): Sprite {
-  const winter = season === "winter", lit = GRADES[time].glow > 0.3, key = [id, variant, frame, lit, winter].join();
+function draw(id: Id, variant: number, frame: number, facing: number, time: TimeOfDay, season: Season): Sprite {
+  const winter = season === "winter", lit = GRADES[time].glow > 0.3, key = [id, variant, frame, facing, lit, winter].join();
   let s = cache.get(key);
-  if (!s) cache.set(key, s = id === "tuft" ? tuftSprite(variant, frame) : id === "petal" ? petalSprite(frame) : def(id).draw({ variant, frame, lit, winter }));
+  if (!s) cache.set(key, s = id === "tuft" ? tuftSprite(variant, frame) : id === "petal" ? petalSprite(frame) : def(id).draw({ variant, frame, facing, lit, winter }));
   return s;
 }
 
-type Look = { id: Id; variant: number; frame: number; time: TimeOfDay; season: Season; ground: "checker" | "grass" };
-function Cell({ id, variant, frame, time, season, ground }: Look) {
+type Look = { id: Id; variant: number; frame: number; facing: number; time: TimeOfDay; season: Season; ground: "checker" | "grass" };
+function Cell({ id, variant, frame, facing, time, season, ground }: Look) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const canvas = ref.current!, s = draw(id, variant, frame, time, season);
-    const shadow = ground === "grass" && id !== "tuft" && id !== "petal" ? drawShadow(id, variant) : null;
+    const canvas = ref.current!, s = draw(id, variant, frame, facing, time, season);
+    const shadow = ground === "grass" && id !== "tuft" && id !== "petal" ? drawShadow(id, variant, facing) : null;
     const pad = 6, w = s.bmp.w + pad * 2 + (shadow ? 34 : 0), h = s.bmp.h + pad * 2 + (shadow ? 22 : 0);
     canvas.width = w; canvas.height = h;
     canvas.style.width = `${w * SCALE}px`;
@@ -43,8 +43,8 @@ function Cell({ id, variant, frame, time, season, ground }: Look) {
         img.data.set(lut.subarray(at, at + 4), o);
       }
     canvas.getContext("2d")!.putImageData(img, 0, 0);
-  }, [id, variant, frame, time, season, ground]);
-  return <figure><canvas ref={ref} /><figcaption>{info(id).name} · design {variant + 1} · frame {frame + 1} · {time} · {season}</figcaption></figure>;
+  }, [id, variant, frame, facing, time, season, ground]);
+  return <figure><canvas ref={ref} /><figcaption>{info(id).name} · design {variant + 1} · facing {facing + 1} · frame {frame + 1} · {time} · {season}</figcaption></figure>;
 }
 
 function Pick<T extends string>({ label, all, value, onPick }: { label: string; all: readonly T[]; value: T; onPick: (v: T) => void }) {
@@ -70,7 +70,7 @@ export function SpriteLab() {
       for (const s of season === "all" ? SEASONS : [season]) for (const t of time === "all" ? TIMES : [time])
         for (const g of ground === "both" ? (["grass", "checker"] as const) : [ground])
           for (let variant = 0; variant < info(i).variants; variant++)
-            for (let frame = 0; frame < (frames === "all" ? info(i).frames : 1); frame++) out.push({ id: i, variant, frame, time: t, season: s, ground: g });
+            for (let facing = 0; facing < info(i).facings; facing++) for (let frame = 0; frame < (frames === "all" ? info(i).frames : 1); frame++) out.push({ id: i, variant, frame, facing, time: t, season: s, ground: g });
     return out;
   }, [id, time, season, ground, frames]);
   return (

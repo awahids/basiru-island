@@ -1,29 +1,31 @@
-// npm run check: the rules that would silently break the look.
+// npm run check: the rules that would silently break the look or lose somebody's island.
 import assert from "node:assert/strict";
 import type { Bitmap } from "../src/art/bitmap";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../src/art/grass";
 import { PALETTE_SIZE, R, step } from "../src/art/palette";
-import { def, REGISTRY, type ItemId } from "../src/art/registry";
-import { shrineSprite } from "../src/art/shrine";
-import { bakeTerrain, distance, Kind } from "../src/art/terrain";
-import { sakuraSprite } from "../src/art/tree";
+import { def, drawShadow, ITEMS } from "../src/art/registry";
+import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
+import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
-import { sliceWorld } from "../src/engine/world";
+import { Mat, seededWorld, START } from "../src/engine/world";
 
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
 const uncut = (name: string, b: Bitmap) => {
   for (let x = 0; x < b.w; x++) assert(!b.get(x, 0) && !b.get(x, b.h - 1), `${name} is cut off vertically`);
   for (let y = 0; y < b.h; y++) assert(!b.get(0, y) && !b.get(b.w - 1, y), `${name} is cut off sideways`);
 };
-uncut("resized shrine", shrineSprite({ frontage: 84, depth: 60, height: 34 }).bmp);
-for (const id of Object.keys(REGISTRY) as ItemId[])
-  for (let variant = 0; variant < def(id).variants; variant++) for (let frame = 0; frame < def(id).frames; frame++) for (const winter of [false, true]) {
-    const { bmp } = def(id).draw({ variant, frame, winter, lit: winter });
-    assert(inPalette(bmp)); uncut(`${id} ${variant}:${frame}`, bmp);
+for (const id of ITEMS)
+  for (let variant = 0; variant < def(id).variants; variant++) for (let facing = 0; facing < def(id).facings; facing++) {
+    for (let frame = 0; frame < def(id).frames; frame++) for (const winter of [false, true]) {
+      const { bmp } = def(id).draw({ variant, frame, facing, winter, lit: winter });
+      assert(inPalette(bmp)); uncut(`${id} ${variant}:${facing}:${frame}`, bmp);
+    }
+    const s = drawShadow(id, variant, facing);
+    if (s) { assert(s.bmp.px.some(Boolean), `${id} has an empty shadow`); uncut(`${id} shadow`, s.bmp); }
   }
 for (let v = 0; v < TUFT_VARIANTS; v++) for (let f = 0; f < TUFT_FRAMES; f++) uncut(`tuft ${v}:${f}`, tuftSprite(v, f).bmp);
-assert.deepEqual(sakuraSprite({ variant: 3, frame: 1, winter: false }).bmp.px, sakuraSprite({ variant: 3, frame: 1, winter: false }).bmp.px, "same seed, same tree");
 for (const ramp of Object.values(R)) for (const c of ramp) assert(step(c, -9) > 0);
+assert(PALETTE_SIZE - 1 >= 64 && PALETTE_SIZE - 1 <= 80, `palette has ${PALETTE_SIZE - 1} colors`);
 
 // Distance transform against brute force.
 const set = new Uint8Array(20 * 14); set[3] = set[150] = set[279] = 1;
@@ -32,20 +34,31 @@ distance(set, 20, 14).forEach((d, i) => {
   assert(Math.abs(d - want) < 1e-3);
 });
 
-const w = sliceWorld(), t = bakeTerrain(w);
-assert(t.kind.every((k, i) => (k === Kind.Water) === (t.bmp.px[i] === 0)), "every land pixel is painted, no water pixel is");
-// No stray specks of land or water: each region of land/water is large.
-assert(PALETTE_SIZE - 1 >= 64 && PALETTE_SIZE - 1 <= 80, `palette has ${PALETTE_SIZE - 1} colors`);
-const seen = new Uint8Array(t.kind.length), W = t.bmp.w;
-for (let i = 0; i < seen.length; i++) {
-  if (seen[i]) continue;
-  const water = t.kind[i] === Kind.Water, todo = [i]; let n = 0; seen[i] = 1;
-  while (todo.length) {
-    const j = todo.pop()!; n++;
-    for (const k of [j - 1, j + 1, j - W, j + W]) if (k >= 0 && k < seen.length && !seen[k] && (t.kind[k] === Kind.Water) === water) { seen[k] = 1; todo.push(k); }
-  }
-  assert(n > 60, `speck of ${n} px at ${i % W},${Math.floor(i / W)}`);
-}
+// Terrain: neighbouring pieces must agree, and an edit must not depend on what was cached before it.
+const bake = (t: Terrain, cx: number, cy: number): ChunkBake => { const g = t.bake(cx, cy); for (;;) { const r = g.next(); if (r.done) return r.value; } };
+const w = seededWorld(), t = new Terrain(w), cx = Math.floor((START.a - START.b) * 16 / CHUNK), cy = Math.floor((START.a + START.b) * 8 / CHUNK);
+const here = bake(t, cx, cy);
+assert(here.ground.some(Boolean));
+for (let i = 0; i < here.ground.length; i += 4) assert(here.ground[i] < PALETTE_SIZE && (here.ground[i + 3] === 0) === (here.ground[i] === 0));
+const k = Math.floor(START.b + 5) * w.size + Math.floor(START.a + 4), other = seededWorld();
+setTile(w, k, { mat: Mat.Water, level: 0, fresh: 1 }); setTile(other, k, { mat: Mat.Water, level: 0, fresh: 1 });
+t.touch(k % w.size, Math.floor(k / w.size), true);
+assert.deepEqual(bake(t, cx, cy).ground, bake(new Terrain(other), cx, cy).ground, "edited terrain equals freshly built terrain");
+
+// Saving: only differences, a round trip gives the same island, damage is refused.
+const store = new Map<string, string>();
+Object.assign(globalThis, { localStorage: { getItem: (q: string) => store.get(q) ?? null, setItem: (q: string, v: string) => store.set(q, v) } });
+const seed = seededWorld(), [first] = w.props.keys();
+w.props.delete(first);
+w.props.set(99999, { id: 99999, item: "torii", a: 40, b: 40, variant: 0, facing: 1 });
+save(seed, w);
+const back = seededWorld();
+assert.equal(load(back), "loaded");
+assert.equal(difference(back, w).length, 0, "a reload changes nothing");
+assert(store.get("pixel-island")!.length < 400, "a save holds only differences");
+store.set("pixel-island", store.get("pixel-island")!.replace("torii", "tank"));
+assert.equal(load(seededWorld()), "damaged");
+
 const bytes = new Uint8Array(PALETTE_SIZE * PALETTE_ROWS * 4);
 for (let h = 0; h < 24; h += 0.25) writePalette(bytes, gradeAt(h), "spring");
-console.log(`ok: ${PALETTE_SIZE - 1} colors, all sprites whole, coastline clean`);
+console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seamless, saves round-trip`);

@@ -1,0 +1,60 @@
+import { ITEMS } from "../art/registry";
+import { MAX_LEVEL, type Prop, type Tile, type World } from "./world";
+
+/** One reversible change. A command is a list of them: one click, stroke or drag. */
+export type Edit =
+  | { kind: "prop"; id: number; before: Prop | null; after: Prop | null }
+  | { kind: "tile"; k: number; before: Tile; after: Tile };
+
+export const tileOf = (w: World, k: number): Tile => ({ mat: w.mat[k], level: w.level[k], fresh: w.fresh[k] });
+export function setTile(w: World, k: number, t: Tile): void {
+  w.mat[k] = t.mat; w.level[k] = t.level; w.fresh[k] = t.fresh;
+}
+const same = (p: Tile, q: Tile) => p.mat === q.mat && p.level === q.level && p.fresh === q.fresh;
+
+/** What turns `from` into `to`. */
+export function difference(from: World, to: World): Edit[] {
+  const out: Edit[] = [];
+  for (let k = 0; k < to.mat.length; k++) {
+    const before = tileOf(from, k), after = tileOf(to, k);
+    if (!same(before, after)) out.push({ kind: "tile", k, before, after });
+  }
+  for (const id of new Set([...from.props.keys(), ...to.props.keys()])) {
+    const before = from.props.get(id) ?? null, after = to.props.get(id) ?? null;
+    if (before !== after && JSON.stringify(before) !== JSON.stringify(after)) out.push({ kind: "prop", id, before, after });
+  }
+  return out;
+}
+
+const KEY = "pixel-island";
+type Save = { version: 1; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
+
+/** Only differences from the seeded island are stored. A bare number is a removed object. */
+export function save(seed: World, now: World): void {
+  const diff = difference(seed, now), data: Save = { version: 1, size: seed.size, tiles: [], props: [] };
+  for (const e of diff) if (e.kind === "tile") data.tiles.push([e.k, e.after.mat, e.after.level, e.after.fresh]); else data.props.push(e.after ?? e.id);
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode or full: the island still works, it just is not kept */ }
+}
+
+const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+const goodProp = (p: unknown, size: number): p is Prop => {
+  if (typeof p !== "object" || !p) return false;
+  const q = p as Prop;
+  return whole(q.id, 0, 1e9) && ITEMS.includes(q.item) && [q.a, q.b].every((v) => typeof v === "number" && v > 0 && v < size) && whole(q.variant, 0, 99) && whole(q.facing, 0, 3);
+};
+/** Apply the saved differences to a fresh world. A damaged save is ignored as a whole. */
+export function load(w: World): "none" | "loaded" | "damaged" {
+  let text: string | null = null;
+  try { text = localStorage.getItem(KEY); } catch { return "none"; }
+  if (!text) return "none";
+  try {
+    const d = JSON.parse(text) as Save, n = w.size * w.size;
+    const ok = d.version === 1 && d.size === w.size && Array.isArray(d.tiles) && Array.isArray(d.props)
+      && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 5) && whole(t[2], 0, MAX_LEVEL) && whole(t[3], 0, 1))
+      && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, w.size));
+    if (!ok) return "damaged";
+    for (const [k, mat, level, fresh] of d.tiles) setTile(w, k, { mat, level, fresh });
+    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else w.props.set(p.id, p);
+    return "loaded";
+  } catch { return "damaged"; }
+}

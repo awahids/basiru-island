@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body { font: 22px/1 "Jersey 10", ui-monospace, monospace; letter-spacing: .02em; color: #f2ead8; background: #1a4664; -webkit-font-smoothing: none; }
-.island { position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
+.island { user-select: none; -webkit-user-select: none; position: fixed; inset: 0; overflow: hidden; overscroll-behavior: none; }
 .stage { position: absolute; inset: 0; }
 
 /* Glass UI. Lacquer red means "on". */
@@ -21,7 +21,7 @@ body { font: 22px/1 "Jersey 10", ui-monospace, monospace; letter-spacing: .02em;
 .panel button.pass { text-transform: none; margin-left: auto; }
 .bar { display: flex; align-items: center; gap: 4px; padding: 6px; }
 .bar button { display: grid; place-items: center; width: 46px; height: 46px; color: inherit; background: none; border: 0; border-radius: 10px; cursor: pointer; }
-.bar i { width: 1px; height: 24px; margin: 0 6px; background: rgb(242 234 216 / .22); }
+.bar i { width: 1px; height: 24px; margin: 0 4px; background: rgb(242 234 216 / .22); }
 .bar output { min-width: 26px; text-align: center; }
 button:hover:not(:disabled, [aria-pressed="true"]) { background: rgb(242 234 216 / .12) !important; }
 .panel button[aria-pressed="true"], .bar button[aria-pressed="true"] { background: #c43a30; color: #fff5e0; }
@@ -35,6 +35,12 @@ input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14p
 input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 4px; background: #ea6c48; }
 
 @media (max-width: 520px) {
+  .bar { gap: 0; padding: 4px; }
+  .hud .bar button { width: 44px; }
+  .context { padding-left: 12px; }
+  .context button { gap: 3px; padding: 0 5px; }
+  .context small { display: none; }
+  .card { flex-basis: 98px; }
   body { font-size: 20px; }
   .hud { width: calc(100vw - 16px); }
   .panel { width: 100%; padding: 8px 12px; }
@@ -47,6 +53,28 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   .panel button.pass { flex: 1 0 100%; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .notice b { animation: none; } }
+
+/* Editing */
+.zoom { position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top)); flex-direction: column; }
+.top { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }
+.top button { font: inherit; color: #f7c878; background: none; border: 0; min-height: 44px; padding: 0 8px; cursor: pointer; }
+.hint { margin: 0; padding: 12px 18px; }
+.context { display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 16px; max-width: 100%; }
+.context p { margin: 0 8px 0 0; line-height: 1.05; }
+.context small { color: #b9bfa9; font-size: 1em; }
+.context button { display: flex; align-items: center; gap: 6px; font: inherit; color: inherit; background: none; border: 0; border-radius: 9px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 8px; cursor: pointer; white-space: nowrap; }
+.context kbd { font: inherit; color: #f7c878; }
+.context output { min-width: 16px; text-align: center; }
+.inventory { width: min(700px, calc(100vw - 16px)); padding: 8px; }
+.tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs button { flex: 1 0 auto; font: inherit; color: inherit; background: none; border: 0; border-radius: 9px; min-height: 44px; padding: 0 12px; cursor: pointer; }
+.cards { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 4px; scrollbar-width: thin; scrollbar-color: rgb(242 234 216 / .3) transparent; }
+.card { flex: 0 0 112px; font: inherit; font-size: 20px; color: inherit; background: rgb(10 22 20 / .34); border: 0; border-radius: 11px; padding: 8px 4px 10px; cursor: pointer; display: grid; gap: 6px; justify-items: center; }
+.card span { height: 100px; width: 100%; display: grid; place-items: center; align-content: center; overflow: hidden; }
+.card canvas { image-rendering: pixelated; display: block; }
+.card[aria-pressed="true"], .tabs button[aria-pressed="true"] { background: #c43a30; color: #fff5e0; }
+.menu { width: min(420px, calc(100vw - 16px)); line-height: 1.15; }
+.menu p { margin: 4px 0; }
 
 .lab { min-height: 100%; background: #22252c; }
 .lab header { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px; background: #182a24; }

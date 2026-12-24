@@ -16,9 +16,15 @@ export type Solid = {
   /** Palette index, or 0 to let the ray pass through. */
   paint(a: number, b: number, z: number, face: Face): number;
   /** Does this solid shade ground point (a, b)? */
-  shades?(a: number, b: number): boolean;
+  shades?(a: number, b: number, sun?: typeof SUN): boolean;
   /** Sheltered: no snow on it. */
   dry?: boolean;
+};
+
+/** Heights z at which v - z * slope lies in lo..hi. */
+const range = (v: number, lo: number, hi: number, slope: number) => {
+  const p = (v - hi) / slope, q = (v - lo) / slope;
+  return p < q ? [p, q] : [q, p];
 };
 
 export function box(
@@ -32,10 +38,10 @@ export function box(
       if (z < Math.max(z0, a0 - A, b0 - B)) return null;
       return { z, face: z === z1 ? "top" : z === zb ? "left" : "right" };
     },
-    shades(a, b) {
+    shades(a, b, sun = SUN) {
       // Interval of heights whose shadow reaches (a, b).
-      const lo = Math.max(z0, (a - a1) / SUN.a, (b - b0) / SUN.b);
-      const hi = Math.min(z1, (a - a0) / SUN.a, (b - b1) / SUN.b);
+      const lo = Math.max(z0, range(a, a0, a1, sun.a)[0], range(b, b0, b1, sun.b)[0]);
+      const hi = Math.min(z1, range(a, a0, a1, sun.a)[1], range(b, b0, b1, sun.b)[1]);
       return lo <= hi;
     },
   };
@@ -120,8 +126,65 @@ export function hipRoof(r: number, z0: number, z1: number, paint: Solid["paint"]
       }
       return null;
     },
-    shades: (a, b) => {
-      for (let z = z0; z < z1; z += 1) if (Math.max(Math.abs(a - SUN.a * z), Math.abs(b - SUN.b * z)) < r * (1 - (z - z0) / (z1 - z0))) return true;
+    shades: (a, b, sun = SUN) => {
+      for (let z = z0; z < z1; z += 1) if (Math.max(Math.abs(a - sun.a * z), Math.abs(b - sun.b * z)) < r * (1 - (z - z0) / (z1 - z0))) return true;
+      return false;
+    },
+  };
+}
+
+/** Quarter turn: a and b trade places. The sun does not turn with the object, so faces trade brightness too. */
+export function turned(solids: Solid[]): Solid[] {
+  const flip = (f: Face): Face => (f === "left" ? "right" : f === "right" ? "left" : f);
+  return solids.map((s) => ({
+    dry: s.dry,
+    hit(A, B) {
+      const h = s.hit(B, A);
+      return h && { z: h.z, face: flip(h.face) };
+    },
+    paint(a, b, z, face) {
+      const c = s.paint(b, a, z, flip(face));
+      return c && step(c, face === "left" ? 1 : face === "right" ? -1 : 0);
+    },
+    shades: s.shades && ((a, b) => s.shades!(b, a, { a: SUN.b, b: SUN.a })),
+  }));
+}
+
+type Roof = {
+  /** Half length along the ridge (a) and from ridge to eave (b); ridge position on b. */
+  halfA: number; halfB: number; rc: number; eave: number; rise: number; flare: number;
+  tiles: Solid["paint"]; edge: number[]; barge: number[]; fringe(a: number): number;
+};
+/** Gable roof: hollow slopes, upswept ends, 4 units thick. */
+export function gableRoof(o: Roof): Solid & { top(a: number, b: number): number } {
+  const { halfA, halfB, rc, eave, rise } = o;
+  const top = (a: number, b: number) => {
+    const t = Math.min(1, Math.abs(b - rc) / halfB);
+    return eave + rise * (1 - t ** 0.84) + 15 * o.flare * Math.max(0, Math.abs(a) / halfA - 0.45) ** 2 * (0.4 + t);
+  };
+  return {
+    top,
+    hit(A, B) {
+      const zMax = Math.min(eave + rise + 8, halfA - A, rc + halfB - B);
+      for (let z = zMax; z > eave - 4; z -= 0.5) {
+        const a = A + z, b = B + z;
+        if (a < -halfA || b < rc - halfB) return null;
+        const h = top(a, b);
+        if (z <= h && z > h - 4) return { z, face: z !== zMax ? "top" : halfA - A < rc + halfB - B ? "right" : "left" };
+      }
+      return null;
+    },
+    paint(a, b, z, face) {
+      const under = top(a, b) - z;
+      if (face === "left") return under < 1.6 ? o.edge[1] : o.fringe(a);
+      if (face === "right") return under < 1.2 ? o.edge[1] : under < 3.2 ? o.barge[1] : o.barge[0];
+      return b < rc ? o.edge[0] : o.tiles(a, Math.abs(b - rc), z, face);
+    },
+    shades(a, b, sun = SUN) {
+      for (let z = eave - 2; z < eave + rise; z += 1) {
+        const pa = a - sun.a * z, pb = b - sun.b * z;
+        if (Math.abs(pa) <= halfA && Math.abs(pb - rc) <= halfB && Math.abs(top(pa, pb) - z) < 3) return true;
+      }
       return false;
     },
   };

@@ -1,8 +1,16 @@
 import { create } from "zustand";
 import type { Season } from "./art/palette";
+import type { ItemId } from "./art/registry";
 
 export const MIN_ZOOM = 2;
 export const MAX_ZOOM = 5;
+export type Brush = "path" | "plaza" | "grass" | "sand" | "water" | "paddy" | "raise" | "lower" | "flatten";
+export type Tool =
+  | { kind: "look" }
+  | { kind: "item"; item: ItemId; variant: number; facing: number }
+  | { kind: "ground"; brush: Brush; size: number }
+  | { kind: "erase" };
+export type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; remove(): void; deselect(): void; reset(): void };
 
 type State = {
   /** 0..24. While time passes the engine writes this; the clock reads it without re-rendering React. */
@@ -13,6 +21,14 @@ type State = {
   zoom: number;
   ready: boolean;
   error: string | null;
+  /** A short message, such as a save that could not be read. */
+  notice: string | null;
+  tool: Tool;
+  selected: { id: number; item: ItemId } | null;
+  canUndo: boolean; canRedo: boolean;
+  sound: boolean;
+  /** Set by the engine once it runs. */
+  act: Actions | null;
   /** Dev tuning. */
   wind: number;
   clouds: number;
@@ -20,8 +36,13 @@ type State = {
   setZoom(z: number): void;
 };
 
+const SOUND = "pixel-island-sound";
+const heard = () => { try { return localStorage.getItem(SOUND) !== "off"; } catch { return true; } };
+export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND, on ? "on" : "off"); } catch { /* not kept */ } };
+
 export const useStore = create<State>((set) => ({
-  hour: 15.5, passing: false, season: "spring", zoom: 3, ready: false, error: null, wind: 1, clouds: 0.3,
+  hour: 15.5, passing: false, season: "spring", zoom: 2, ready: false, error: null, notice: null,
+  tool: { kind: "look" }, selected: null, canUndo: false, canRedo: false, sound: heard(), act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set({ zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(z))) }),
 }));

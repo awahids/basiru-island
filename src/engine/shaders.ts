@@ -1,5 +1,6 @@
 // Both shaders work on the low-res target: one fragment = one art pixel, so everything they do is pixel-stable.
-// The world target holds palette INDICES in red and a shade flag in green (shadow sprites add to it). Colors only appear in the grade pass.
+// The world target holds palette INDICES in red, a shade flag in green (shadow sprites add to it)
+// and an editing tint in blue: 1 fits, 2 blocked, 3 selected. Colors only appear in the grade pass.
 // WebGPU and WebGL versions are kept line for line; change them together.
 
 const glVertex = `#version 300 es
@@ -39,18 +40,16 @@ fn bayer(p: vec2<i32>) -> f32 { return (B4[(p.y & 3) * 4 + (p.x & 3)] + 0.5) / 1
 `;
 
 const waterGL = glHead + `
-uniform sampler2D uShore;   // distance to land, 3 steps per unit
+uniform sampler2D uShore;   // same size as the target. r: distance to land, 3 steps per unit, g: fresh water
 uniform sampler2D uPattern; // r: slow noise, g: glint phase, b: caustic noise
 uniform vec2 uOrigin;       // world pixel of this target's corner
-uniform vec2 uShoreOrigin;
 uniform float uFrame;       // whole animation frames
 uniform float uWaterIndex;  // first water index in the palette
 uniform float uFoamIndex;
 void main() {
-  ivec2 p = ivec2(floor(vPx)) + ivec2(uOrigin);
-  ivec2 s = p - ivec2(uShoreOrigin), size = textureSize(uShore, 0);
-  float d = 85.0;
-  if (s.x >= 0 && s.y >= 0 && s.x < size.x && s.y < size.y) d = texelFetch(uShore, s, 0).r * 85.0;
+  ivec2 px = ivec2(floor(vPx)), p = px + ivec2(uOrigin);
+  vec4 sh = texelFetch(uShore, px, 0);
+  float d = sh.r * 85.0;
   int f = int(uFrame);
   vec4 q = texelFetch(uPattern, p & 255, 0);
   float edge = (bayer(p) - 0.5) * 3.0;
@@ -70,19 +69,26 @@ void main() {
   float lap = 1.7 + 1.5 * sin(6.2832 * (floor(mod(float(f) * 0.5, 6.0)) / 6.0 + q.r * 1.5)) + (q.b - 0.5) * 2.4;
   if (d < lap + 1.1) index = d > lap - 0.4 ? uFoamIndex : uWaterIndex + 5.0;
   else if (d > lap + 3.2 && d < lap + 4.4 && q.b > 0.45) index = uWaterIndex + 5.0;
+  if (sh.g > 0.5) {
+    // River and pond: deep, no surf, light streaks carried along by the current.
+    float r = d + (q.b - 0.5) * 6.0 + edge;
+    index = uWaterIndex + (r < 5.0 ? 2.0 : r < 13.0 ? 1.0 : 0.0);
+    vec4 s1 = texelFetch(uPattern, (p + ivec2(f / 2, -f / 2)) & 255, 0), s2 = texelFetch(uPattern, (p + ivec2(90 + f, 31 - f)) & 255, 0);
+    if (s1.g < 0.3) index += 2.0; else if (s2.g < 0.16) index += 1.0;
+    if (d < 1.4) index = uWaterIndex + 3.0;
+  }
   outColor = vec4(index / 255.0, 0.0, 0.0, 1.0);
 }`;
 const waterGPU = gpuHead + `
-struct U { uOrigin: vec2<f32>, uShoreOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
+struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
 @group(2) @binding(0) var<uniform> water: U;
 @group(2) @binding(1) var uShore: texture_2d<f32>;
 @group(2) @binding(2) var uPattern: texture_2d<f32>;
 @fragment fn mainFrag(@location(0) vPx: vec2<f32>) -> @location(0) vec4<f32> {
-  let p = vec2<i32>(floor(vPx)) + vec2<i32>(water.uOrigin);
-  let s = p - vec2<i32>(water.uShoreOrigin);
-  let size = vec2<i32>(textureDimensions(uShore));
-  var d = 85.0;
-  if (s.x >= 0 && s.y >= 0 && s.x < size.x && s.y < size.y) { d = textureLoad(uShore, s, 0).r * 85.0; }
+  let px = vec2<i32>(floor(vPx));
+  let p = px + vec2<i32>(water.uOrigin);
+  let sh = textureLoad(uShore, px, 0);
+  let d = sh.r * 85.0;
   let f = i32(water.uFrame);
   let q = textureLoad(uPattern, p & vec2<i32>(255), 0);
   let edge = (bayer(p) - 0.5) * 3.0;
@@ -100,10 +106,20 @@ struct U { uOrigin: vec2<f32>, uShoreOrigin: vec2<f32>, uFrame: f32, uWaterIndex
   let lap = 1.7 + 1.5 * sin(6.2832 * (beat + q.r * 1.5)) + (q.b - 0.5) * 2.4;
   if (d < lap + 1.1) { index = select(water.uWaterIndex + 5.0, water.uFoamIndex, d > lap - 0.4); }
   else if (d > lap + 3.2 && d < lap + 4.4 && q.b > 0.45) { index = water.uWaterIndex + 5.0; }
+  if (sh.g > 0.5) {
+    let r = d + (q.b - 0.5) * 6.0 + edge;
+    index = water.uWaterIndex;
+    if (r < 5.0) { index += 2.0; } else if (r < 13.0) { index += 1.0; }
+    let s1 = textureLoad(uPattern, (p + vec2<i32>(f / 2, -f / 2)) & vec2<i32>(255), 0);
+    let s2 = textureLoad(uPattern, (p + vec2<i32>(90 + f, 31 - f)) & vec2<i32>(255), 0);
+    if (s1.g < 0.3) { index += 2.0; } else if (s2.g < 0.16) { index += 1.0; }
+    if (d < 1.4) { index = water.uWaterIndex + 3.0; }
+  }
   return vec4<f32>(index / 255.0, 0.0, 0.0, 1.0);
 }`;
 
-// Palette rows: 0 graded, 1 one step darker (cloud), 2 two steps darker (cast shadow), 3 lamp-lit, 4 edge of the lamp light.
+// Palette rows: 0 graded, 1 one step darker (cloud), 2 two steps darker (cast shadow), 3 lamp-lit, 4 edge of the lamp light,
+// 5 fits, 6 blocked, 7 selected.
 const gradeGL = glHead + `
 uniform sampler2D uWorld;
 uniform sampler2D uPalette;
@@ -112,7 +128,7 @@ uniform vec2 uOrigin;
 uniform vec2 uCloud;        // whole-pixel drift
 uniform float uCover;
 uniform float uGlow;
-uniform vec4 uLights[16];    // world x, y, radius, on
+uniform vec4 uLights[24];    // world x, y, radius, on
 void main() {
   ivec2 px = ivec2(floor(vPx)), p = px + ivec2(uOrigin);
   vec4 seen = texelFetch(uWorld, px, 0);
@@ -124,17 +140,19 @@ void main() {
   float cloud = texelFetch(uPattern, c, 0).a;
   if (cloud + (b - 0.5) * 0.035 > 1.0 - uCover) row = max(row, 1);
   float glow = 0.0;
-  for (int i = 0; i < 16; i++) {
+  // Lamps are sorted nearest first; the first empty slot ends the list. By day there is nothing to do.
+  for (int i = 0; i < 24 && uGlow > 0.0 && uLights[i].w > 0.0; i++) {
     vec2 r = (vec2(p) - uLights[i].xy) * vec2(1.0, 1.55);
     glow = max(glow, uLights[i].w * (1.0 - length(r) / max(uLights[i].z, 1.0)));
   }
   float g = glow * uGlow + (b - 0.5) * 0.16;
   if (g > 0.42) row = 3;
   else if (g > 0.14) row = 4;
+  if (seen.b > 0.0) row = 4 + int(seen.b * 255.0 / 64.0 + 0.5);
   outColor = vec4(texelFetch(uPalette, ivec2(index, row), 0).rgb, 1.0);
 }`;
 const gradeGPU = gpuHead + `
-struct U { uLights: array<vec4<f32>, 16>, uOrigin: vec2<f32>, uCloud: vec2<f32>, uCover: f32, uGlow: f32 }
+struct U { uLights: array<vec4<f32>, 24>, uOrigin: vec2<f32>, uCloud: vec2<f32>, uCover: f32, uGlow: f32 }
 @group(2) @binding(0) var<uniform> grade: U;
 @group(2) @binding(1) var uWorld: texture_2d<f32>;
 @group(2) @binding(2) var uPalette: texture_2d<f32>;
@@ -150,13 +168,15 @@ struct U { uLights: array<vec4<f32>, 16>, uOrigin: vec2<f32>, uCloud: vec2<f32>,
   let cloud = textureLoad(uPattern, c, 0).a;
   if (cloud + (b - 0.5) * 0.035 > 1.0 - grade.uCover) { row = max(row, 1); }
   var glow = 0.0;
-  for (var i = 0; i < 16; i++) {
+  for (var i = 0; i < 24; i++) {
     let l = grade.uLights[i];
+    if (grade.uGlow <= 0.0 || l.w <= 0.0) { break; }
     let r = (vec2<f32>(p) - l.xy) * vec2<f32>(1.0, 1.55);
     glow = max(glow, l.w * (1.0 - length(r) / max(l.z, 1.0)));
   }
   let g = glow * grade.uGlow + (b - 0.5) * 0.16;
   if (g > 0.42) { row = 3; } else if (g > 0.14) { row = 4; }
+  if (seen.b > 0.0) { row = 4 + i32(seen.b * 255.0 / 64.0 + 0.5); }
   return vec4<f32>(textureLoad(uPalette, vec2<i32>(index, row), 0).rgb, 1.0);
 }`;
 
