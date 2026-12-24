@@ -1,5 +1,6 @@
 import { Container, Particle, ParticleContainer, Sprite as PixiSprite, type Texture } from "pixi.js";
 import { BIRD_FRAMES, birdSprite, butterflySprite, DIRECTIONS, dropSprite, fireflySprite, KOI_FRAMES, koiSprite, RIPPLE_FRAMES, rippleSprite, smokeSprite } from "../art/critters";
+import { dotSprite } from "../art/fish";
 import { petalSprite, puffSprite } from "../art/grass";
 import { Bitmap } from "../art/bitmap";
 import { hash } from "../art/noise";
@@ -12,6 +13,8 @@ import { Mat } from "./world";
 
 const OFF = -99999;
 const PETALS = 60, PUFFS = 24, SMOKE = 22, BUGS = 14, DROPS = 260, RINGS = 34;
+/** Pixels of rod and fishing line. */
+const ROD = 12, LINE = 46;
 const KOI = 12, FLOCKS = 3, FLOCK = 4;
 
 export type Seen = { item: ItemId; facing: number; a: number; b: number; x: number; y: number; entry: AtlasEntry };
@@ -27,6 +30,7 @@ export type Scene = {
   /** People and pointers that birds keep away from, in world pixels. */
   scares(): { x: number; y: number; r: number }[];
 };
+type Point = { x: number; y: number };
 type Koi = { sprite: PixiSprite; a: number; b: number; t: number; turn: number; speed: number; kind: number; age: number };
 type Bird = { sprite: PixiSprite; shadow: PixiSprite; a: number; b: number; z: number; va: number; vb: number; vz: number; beat: number; perch: { a: number; b: number; z: number; top: number } | null; sitting: number; kind: number };
 type Flock = { birds: Bird[]; state: "away" | "coming" | "resting" | "leaving"; clock: number; heading: number };
@@ -37,7 +41,7 @@ export class Life {
   readonly under = new Container();
   /** Over everything. */
   readonly bits: ParticleContainer;
-  private readonly tex: Record<"petal" | "puff" | "smoke" | "drop" | "ripple" | "fly", Texture[]>;
+  private readonly tex: Record<"petal" | "puff" | "smoke" | "drop" | "ripple" | "fly" | "dot", Texture[]>;
   private readonly wings: Texture[][];
   private readonly petals: { p: Particle; z: number; a: number; b: number; spin: number; rest: number }[] = [];
   private readonly puffs: { p: Particle; x: number; y: number; vx: number; age: number }[] = [];
@@ -47,13 +51,16 @@ export class Life {
   private readonly rings: { p: Particle; x: number; y: number; frame: number; last: number }[] = [];
   private readonly koi: Koi[] = [];
   private readonly flocks: Flock[];
+  private readonly dots: Particle[] = [];
+  /** Rod from hand to tip, then line to the float; world pixels. */
+  tackle: { hand: Point; tip: Point; float: Point; slack: number } | null = null;
   private readonly lure = { a: 0, b: 0, time: 0 };
   private beat = 0;
 
   constructor(private readonly s: Scene) {
     const { atlas } = s, set = (name: string, n: number, draw: (i: number) => ReturnType<typeof petalSprite>, tint = 0) =>
       Array.from({ length: n }, (_, i) => atlas.get(`${name}:${i}`, () => draw(i), { tight: false, tint }).texture);
-    this.tex = { petal: set("petal", 4, petalSprite), puff: set("puff", 4, puffSprite), smoke: set("smoke", 4, smokeSprite), drop: set("drop", 5, dropSprite), ripple: set("ripple", RIPPLE_FRAMES, rippleSprite), fly: set("firefly", 3, fireflySprite, 4) };
+    this.tex = { petal: set("petal", 4, petalSprite), puff: set("puff", 4, puffSprite), smoke: set("smoke", 4, smokeSprite), drop: set("drop", 5, dropSprite), ripple: set("ripple", RIPPLE_FRAMES, rippleSprite), fly: set("firefly", 3, fireflySprite, 4), dot: set("dot", 2, dotSprite) };
     this.wings = [0, 1, 2, 3].map((k) => set(`wings${k}`, 3, (f) => butterflySprite(f, k)));
     this.bits = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, uvs: true, rotation: false, color: false }, texture: this.tex.petal[0] });
     const bit = () => { const p = new Particle({ texture: this.tex.petal[0], x: OFF, y: 0 }); this.bits.addParticle(p); return p; };
@@ -63,6 +70,7 @@ export class Life {
     for (let i = 0; i < PUFFS; i++) this.puffs.push({ p: bit(), x: 0, y: 0, vx: 0, age: 9 });
     for (let i = 0; i < BUGS; i++) this.bugs.push({ p: bit(), x: 0, y: 0, tx: 0, ty: 0, kind: i % 4, seed: Math.random() * 9, on: false });
     for (let i = 0; i < DROPS; i++) this.drops.push({ p: bit(), x: 0, y: 0, end: -1, kind: 0 });
+    for (let i = 0; i < ROD + LINE; i++) this.dots.push(bit());
     const shade = atlas.get("birdshade", () => { const bmp = new Bitmap(6, 3); for (const [x, y] of [[1, 0], [2, 0], [3, 0], [4, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [2, 2], [3, 2]]) bmp.set(x, y, 1); return { bmp, ax: 3, ay: 1 }; }, { shade: true, tight: false }).texture;
     this.flocks = Array.from({ length: FLOCKS }, (_, f): Flock => ({
       state: "away", clock: 2 + f * 9, heading: 0,
@@ -80,6 +88,7 @@ export class Life {
     let n = 0;
     for (const d of this.puffs) if (d.age > 3 && n < 7) { const side = (n / 6) * 2 - 1; Object.assign(d, { x: x + side * half, y: y + 2 + (1 - Math.abs(side)) * half * 0.45, vx: side * 1.6, age: 0 }); n++; }
   }
+  splash(x: number, y: number): void { this.ring(x, y, 3); this.ring(x, y, 0); }
   /** A burst of petals out of the air. */
   shower(a: number, b: number, h: number): void {
     let n = 0;
@@ -133,7 +142,7 @@ export class Life {
     this.stepKoi(dt, season);
     if (!calm) { this.stepBugs(season, night, climate); this.stepBirds(dt, night, climate); }
     for (const d of this.puffs) {
-      if (d.age > 4) continue;
+      if (d.age > 5) continue;
       const f = Math.floor(d.age);
       if (f > 3) d.p.x = OFF; else this.put(d.p, this.tex.puff[f], d.x, d.y - d.age);
       d.x += d.vx; d.age += 0.7;
@@ -143,7 +152,18 @@ export class Life {
       this.put(r.p, this.tex.ripple[Math.floor(r.frame)], r.x, r.y);
       r.frame += r.last < 3 ? 1 : 0.4;
     }
+    this.drawTackle();
     this.bits.update();
+  }
+  private drawTackle(): void {
+    const t = this.tackle;
+    this.dots.forEach((p, i) => {
+      if (!t) { p.x = OFF; return; }
+      const rod = i < ROD, u = rod ? i / (ROD - 1) : (i - ROD) / (LINE - 1), from = rod ? t.hand : t.tip, to = rod ? t.tip : t.float;
+      p.texture = this.tex.dot[rod ? 1 : 0];
+      p.x = Math.round(from.x + (to.x - from.x) * u);
+      p.y = Math.round(from.y + (to.y - from.y) * u + (rod ? -Math.sin(u * Math.PI) * 1.5 : Math.sin(u * Math.PI) * t.slack));
+    });
   }
 
   private stepPetals(dt: number, season: Season, calm: boolean): void {

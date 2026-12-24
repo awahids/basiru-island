@@ -5,7 +5,7 @@ import { R } from "./palette";
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 
 /** Egg shape: radius r on the ground plane, rz upward. Tone follows the surface toward the sun. */
-function egg(ca: number, cb: number, cz: number, r: number, rz: number, ramp: number[], bias = 0): Solid {
+export function egg(ca: number, cb: number, cz: number, r: number, rz: number, ramp: number[], bias = 0): Solid {
   const n = Math.hypot(SUN.a, SUN.b, 1), la = -SUN.a / n, lb = -SUN.b / n, lz = 1 / n;
   return {
     hit(A, B) {
@@ -43,21 +43,31 @@ function hat(ca: number, cb: number, z0: number, r: number, tall: number): Solid
 export const DIRECTIONS = 8;
 export const WALK_FRAMES = 4;
 /** Frame 0 stands; 1..4 are the walk. */
-export function villagerSprite(dir: number, frame: number): Sprite {
+type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[] };
+/** 0 is the player; the others are the people of the village. */
+export const OUTFITS: Outfit[] = [
+  { coat: R.roof, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.bark },
+  { coat: R.conifer, legs: R.wood, scarf: R.paper, hat: false, hair: R.bark },
+  { coat: R.stone, legs: R.roof, scarf: null, hat: true, hair: R.plaster },
+  { coat: R.maple, legs: R.bark, scarf: R.plaster, hat: true, hair: R.bark },
+  { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
+];
+export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
+  const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);
   const t = (dir / DIRECTIONS) * Math.PI * 2, fa = Math.cos(t), fb = Math.sin(t), sa = -fb, sb = fa;
   const swing = [0, 1, 0, -1, 0][frame] * 2.1, bob = frame === 2 || frame === 4 ? 0.8 : 0;
-  const { roof, lacquer, stone, wood, bark, sand } = R, skin = [wood[1], bark[3], sand[1], sand[2], sand[3]];
+  const { wood, bark, sand } = R, skin = [wood[1], bark[3], sand[1], sand[2], sand[3]];
   const at = (f: number, s: number) => [fa * f + sa * s, fb * f + sb * s] as const;
   const [l0, l1] = at(swing, 1.5), [r0, r1] = at(-swing, -1.5), [al, bl] = at(-swing * 0.9 + 0.3, 3), [ar, br] = at(swing * 0.9 + 0.3, -3);
   const solids: Solid[] = [
-    egg(l0, l1, 2, 1.5, 2.4, stone, -1), egg(r0, r1, 2, 1.5, 2.4, stone, -1),
-    egg(0, 0, 7.6 + bob, 2.9, 4.4, [roof[0], roof[1], roof[2], roof[3], roof[4]]),
-    egg(al, bl, 7.6 + bob, 1.2, 2.6, [roof[0], roof[1], roof[2], roof[3], roof[4]]), egg(ar, br, 7.6 + bob, 1.2, 2.6, [roof[0], roof[1], roof[2], roof[3], roof[4]]),
+    egg(l0, l1, 2, 1.5, 2.4, pick(o.legs), -1), egg(r0, r1, 2, 1.5, 2.4, pick(o.legs), -1),
+    egg(0, 0, 7.6 + bob, 2.9, 4.4, coat),
+    egg(al, bl, 7.6 + bob, 1.2, 2.6, coat), egg(ar, br, 7.6 + bob, 1.2, 2.6, coat),
     egg(al, bl, 5.2 + bob, 0.9, 1, skin), egg(ar, br, 5.2 + bob, 0.9, 1, skin),
-    egg(...at(0.2, 0), 10.8 + bob, 2.9, 1.2, [lacquer[0], lacquer[1], lacquer[2], lacquer[3], lacquer[3]]),
+    ...(o.scarf ? [egg(...at(0.2, 0), 10.8 + bob, 2.9, 1.2, pick(o.scarf))] : []),
     egg(...at(0.4, 0), 14 + bob, 3, 3, skin),
-    egg(...at(-0.8, 0), 14.6 + bob, 3, 3, [bark[0], bark[0], bark[1], bark[2], bark[2]]),
-    hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4),
+    egg(...at(-0.8, 0), 14.6 + bob, 3, 3, hair, -1),
+    ...(o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
   ];
   // Eyes sit low under the brim so they show in this steep view.
   for (const s of [1.25, -1.25]) { const [x, y] = at(3.1, s); solids.push(egg(x, y, 13.3 + bob, 0.62, 0.9, [bark[0], bark[0], bark[0], bark[0], bark[0]])); }

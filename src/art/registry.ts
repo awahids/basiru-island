@@ -1,9 +1,10 @@
 import { bannerSolids, benchSolids, fenceSolids, flowerSprite, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
+import { foxSolids, koinoboriSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
 import { BRIDGE, bridgeSolids, lilySprite, MILL, MILL_FRAMES, millSolids } from "./works";
-import { bushShades, bushSprite, cedarShades, cedarSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
+import { bushShades, bushSprite, cedarShades, cedarSprite, mapleSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
 export type Lamp = { a: number; b: number; z: number; r: number };
@@ -18,6 +19,8 @@ export type SpriteDef = {
   variants: number; frames: number; facings: number; lights: Lamp[];
   /** Dragging scatters copies instead of moving one. Minimum gap in units. */
   scatter?: number;
+  /** Must be bought once with coins before it can be placed. */
+  price?: number;
   /** Where it may stand. Land by default; "span" needs both ends on land and water between them. */
   on?: "water" | "span";
   /** What stops a walker, if not the whole footprint. Empty: walk right through. */
@@ -37,7 +40,7 @@ const slab = (frontage: number, depth: number, front = 0): Footprint => ({ a0: -
 
 /** Object made of iso solids: facings, snow and shadow come for free. */
 function built(name: string, category: Category, footprint: Footprint, tall: number, solids: (variant: number, lit: boolean, frame: number) => Solid[], extra: Partial<SpriteDef> = {}): SpriteDef {
-  const reach = Math.ceil(Math.max(footprint.a1, footprint.b1, -footprint.a0, -footprint.b0)), half = Math.ceil(reach * 2 + 14);
+  const reach = Math.ceil(Math.max(footprint.a1, footprint.b1, -footprint.a0, -footprint.b0)), half = Math.ceil(Math.max(reach * 2 + 14, tall > 70 ? 36 : 0));
   const face = (s: Solid[], facing: number) => (facing % 2 ? turned(s) : s);
   return {
     name, category, footprint, variants: 1, frames: 1, facings: 2, lights: [],
@@ -55,7 +58,8 @@ const bridge = (part: "floor" | "near") => built("", "Decor", slab(BRIDGE.long, 
 const F = SHRINE.frontage / 2, D = SHRINE.depth / 2;
 
 export const REGISTRY = {
-  sakura: { ...tree, name: "Sakura", footprint: round(5), variants: 2, scatter: 34, draw: sakuraSprite, shades: () => sakuraShades },
+  sakura: { ...tree, name: "Sakura", footprint: round(5), variants: 2, scatter: 34, draw: (o) => sakuraSprite(o), shades: () => sakuraShades },
+  maple: { ...tree, name: "Red maple", footprint: round(5), variants: 2, scatter: 34, price: 40, draw: (o) => mapleSprite(o), shades: () => sakuraShades },
   pine: { ...tree, name: "Pine", footprint: round(5), variants: 2, scatter: 26, draw: pineSprite, shades: (v) => pineShades[v % 2] },
   cedar: { ...tree, name: "Cedar", footprint: round(5), variants: 3, scatter: 18, draw: cedarSprite, shades: (v) => cedarShades[v % 3] },
   bush: { ...tree, frames: 1, name: "Bush", footprint: round(6), variants: 3, scatter: 16, draw: bushSprite, shades: () => bushShades },
@@ -76,6 +80,9 @@ export const REGISTRY = {
   bench: built("Bench", "Decor", slab(26, 10), 12, benchSolids),
   fence: built("Fence", "Decor", slab(32, 3), 16, fenceSolids),
   banner: built("Banner", "Decor", slab(6, 6), 50, bannerSolids),
+  well: built("Well", "Decor", round(10), 48, wellSolids, { price: 30 }),
+  fox: built("Fox guardian", "Decor", round(7), 34, foxSolids, { price: 60 }),
+  koinobori: built("Carp streamers", "Decor", round(4), 74, (_v, _l, frame) => koinoboriSolids(frame), { price: 90, frames: SWAY_FRAMES }),
   stoneLantern: built("Stone lantern", "Lights", round(6.5), 40, (_v, lit) => lanternSolids(lit), { facings: 1, lights: [{ a: 0, b: 0, z: 20, r: 40 }] }),
   paperLantern: built("Paper lantern", "Lights", round(4), 38, (_v, lit) => paperLanternSolids(lit), { lights: [{ a: 7, b: 0, z: 20, r: 44 }] }),
 } satisfies Record<string, SpriteDef>;

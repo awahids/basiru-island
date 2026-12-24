@@ -83,8 +83,9 @@ const CROWN: [number, number, number][] = [
   [-36, -52, 12], [42, -49, 11], [-14, -55, 15], [20, -54, 15],
   [-29, -44, 12], [33, -43, 12], [2, -47, 14], [-44, -41, 8], [48, -38, 7], [-14, -40, 10], [18, -40, 10],
 ];
-export function sakuraSprite({ variant, frame, winter }: TreeOptions): Sprite {
-  const seed = variant + 1, ax = 62, ay = 98, bmp = new Bitmap(128, 106), limb = limbs(bmp, ax, ay);
+export const mapleSprite = (o: TreeOptions): Sprite => sakuraSprite(o, R.maple, 7);
+export function sakuraSprite({ variant, frame, winter }: TreeOptions, ramp = R.sakura, shape = 1): Sprite {
+  const seed = variant + shape, ax = 62, ay = 98, bmp = new Bitmap(128, 106), limb = limbs(bmp, ax, ay);
   const clumps = CROWN.map(([x, y, r], i): Clump => {
     const rr = r + Math.round((hash(i, 3, seed) - 0.5) * 3);
     // Higher clumps lean further. Frame 0 is rest; offsets are whole pixels.
@@ -111,7 +112,7 @@ export function sakuraSprite({ variant, frame, winter }: TreeOptions): Sprite {
   limb(3, -31, ...tip(8), 4, 1, 2);
   limb(0, 1, 1, -32, 10, 7, -3);
   roots(bmp, ax, ay);
-  if (!winter) paintLeaves(bmp, ax, ay, clumps, { ramp: R.sakura, cw: 3.4, ch: 2.5, cy: -54, half: 50, strays: true }, seed);
+  if (!winter) paintLeaves(bmp, ax, ay, clumps, { ramp, cw: 3.4, ch: 2.5, cy: -54, half: 50, strays: true }, seed);
   return { bmp, ax, ay };
 }
 

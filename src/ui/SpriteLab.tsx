@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BIRD_FRAMES, birdSprite, butterflySprite, DIRECTIONS, dropSprite, fireflySprite, KOI_FRAMES, koiSprite, RIPPLE_FRAMES, rippleSprite, smokeSprite, villagerSprite, WALK_FRAMES } from "../art/critters";
+import { FISH_IDS, fishSprite, floatSprite, markSprite } from "../art/fish";
+import { BIRD_FRAMES, birdSprite, butterflySprite, DIRECTIONS, dropSprite, fireflySprite, KOI_FRAMES, koiSprite, OUTFITS, RIPPLE_FRAMES, rippleSprite, smokeSprite, villagerSprite, WALK_FRAMES } from "../art/critters";
 import { petalSprite, TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import type { Sprite } from "../art/iso";
 import { bayer } from "../art/noise";
@@ -16,7 +17,10 @@ type Extra = { name: string; variants: number; frames: number; facings: number; 
 const EXTRAS = {
   tuft: { name: "Grass tuft", variants: TUFT_VARIANTS, frames: TUFT_FRAMES, facings: 1, draw: tuftSprite },
   petal: { name: "Petal", variants: 1, frames: 4, facings: 1, draw: (_v, f) => petalSprite(f) },
-  villager: { name: "Villager", variants: 1, frames: WALK_FRAMES + 1, facings: DIRECTIONS, draw: (_v, f, d) => villagerSprite(d, f) },
+  villager: { name: "Villager", variants: OUTFITS.length, frames: WALK_FRAMES + 1, facings: DIRECTIONS, draw: (v, f, d) => villagerSprite(d, f, v) },
+  fish: { name: "Fish", variants: FISH_IDS.length, frames: 1, facings: 1, draw: (v) => fishSprite(FISH_IDS[v]) },
+  float: { name: "Float", variants: 1, frames: 3, facings: 1, draw: (_v, f) => floatSprite(f) },
+  mark: { name: "Speech marks", variants: 3, frames: 1, facings: 1, draw: (v) => markSprite((["ask", "ready", "bite"] as const)[v]) },
   koi: { name: "Koi", variants: 3, frames: KOI_FRAMES, facings: DIRECTIONS, draw: (v, f, d) => koiSprite(d, f, v) },
   bird: { name: "Bird", variants: 2, frames: BIRD_FRAMES, facings: 2, draw: (v, f, d) => birdSprite(f, v, d === 1) },
   butterfly: { name: "Butterfly", variants: 4, frames: 3, facings: 1, draw: (v, f) => butterflySprite(f, v) },

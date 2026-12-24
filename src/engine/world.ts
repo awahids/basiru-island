@@ -12,7 +12,7 @@ export type Tile = { mat: number; level: number; fresh: number };
 export type World = {
   size: number;
   mat: Uint8Array; level: Uint8Array;
-  /** 1 = river or pond water: no surf, darker, flowing. */
+  /** 1 = river or pond water: no surf, darker, flowing. On a paddy: harvested. */
   fresh: Uint8Array;
   stairs: Stairs[];
   /** Tile a of the walk through the shrine plaza. */

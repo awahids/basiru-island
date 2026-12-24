@@ -52,7 +52,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   .panel button { flex: 1; padding: 0 3px; }
   .panel button.pass { flex: 1 0 100%; margin: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .notice b { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .urgent { animation: none; } .notice b { animation: none; } }
 
 /* Editing */
 .zoom { position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top)); flex-direction: column; }
@@ -65,6 +65,41 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .context button { display: flex; align-items: center; gap: 6px; font: inherit; color: inherit; background: none; border: 0; border-radius: 9px; min-height: 44px; min-width: 44px; justify-content: center; padding: 0 8px; cursor: pointer; white-space: nowrap; }
 .context kbd { font: inherit; color: #f7c878; }
 .context output { min-width: 16px; text-align: center; }
+
+/* Village */
+.corner { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top)); display: grid; gap: 8px; justify-items: start; max-width: calc(100vw - 100px); }
+.purse { display: flex; align-items: center; gap: 7px; font: inherit; color: inherit; border: 0; min-height: 48px; padding: 0 16px 0 10px; cursor: pointer; }
+.purse[aria-pressed="true"] { background: #c43a30; }
+.toast { margin: 0; padding: 11px 16px; line-height: 1.1; }
+.toast.gone { visibility: hidden; }
+.pixels { image-rendering: pixelated; display: block; }
+.dialog { display: flex; gap: 16px; align-items: center; padding: 14px 18px 12px 14px; width: min(560px, calc(100vw - 16px)); }
+.dialog > div { flex: 1; min-width: 0; }
+.dialog h2, .bag h2 { font: inherit; color: #f7c878; margin: 0 0 4px; }
+.dialog p { margin: 0 0 6px; line-height: 1.12; }
+.dialog .terms { color: #b9bfa9; display: flex; justify-content: space-between; align-items: center; }
+.terms span, .bag li span { display: inline-flex; align-items: center; gap: 6px; color: #f7c878; }
+.face { flex: none; display: grid; place-items: center; width: 72px; height: 92px; border-radius: 10px; background: rgb(10 22 20 / .4); }
+.dialog button, .bag button { text-transform: none; font: inherit; color: inherit; background: none; border: 0; border-radius: 9px; min-height: 44px; padding: 0 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.dialog .go, .bag .row2 button:not(:disabled) { background: #c43a30; color: #fff5e0; }
+.dialog .go:hover { background: #d4483b !important; }
+.dialog kbd { font: inherit; color: #f7c878; }
+.urgent { background: #c43a30; animation: nudge .3s steps(2) infinite; }
+@keyframes nudge { 50% { transform: translateY(-3px); } }
+.bag { width: min(460px, calc(100vw - 16px)); max-height: min(62vh, 520px); overflow-y: auto; }
+.bag p { margin: 0 0 8px; line-height: 1.1; color: #d9d6c0; }
+.bag small { font-size: 1em; color: #b9bfa9; }
+.bag ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.bag li { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+.bag b { font-weight: 400; color: #f7c878; }
+.bag li span { margin-left: auto; }
+.fishes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.fishes figure { margin: 0; text-align: center; background: rgb(10 22 20 / .34); border-radius: 10px; padding: 6px 2px 8px; font-size: 17px; line-height: 1; }
+.fishes span { display: grid; place-items: center; height: 34px; }
+.row2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.row2 p { margin: 0; }
+.card em { font-style: normal; color: #f7c878; display: inline-flex; align-items: center; gap: 6px; }
+.card[data-locked="true"] canvas { filter: brightness(.42) saturate(.7); }
 .inventory { width: min(700px, calc(100vw - 16px)); padding: 8px; }
 .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .tabs button { flex: 1 0 auto; font: inherit; color: inherit; background: none; border: 0; border-radius: 9px; min-height: 44px; padding: 0 12px; cursor: pointer; }

@@ -10,11 +10,13 @@ export type Ground = {
   plan(i: number, j: number): number | null;
   cells: number;
 };
-const CELL = 8, SPEED = 54, BODY = 2.6, STEP = 5.5;
+const CELL = 8, BODY = 2.6, STEP = 5.5;
 
 /** A villager who walks where they are steered, or along a planned way. */
 export class Walker {
   dir = 1;
+  /** Units per second. */
+  pace = 54;
   frame = 0;
   h = 0;
   moving = false;
@@ -46,7 +48,7 @@ export class Walker {
 
   /** `steer` is a ground direction from the keys, or null to follow the planned way. */
   update(dt: number, steer: { a: number; b: number } | null): void {
-    let want = steer, left = SPEED * dt;
+    let want = steer, left = this.pace * dt;
     if (steer) this.way = [];
     const from = { a: this.a, b: this.b };
     while (left > 0) {
@@ -65,7 +67,7 @@ export class Walker {
       if (!turned) break;
     }
     const gone = Math.hypot(this.a - from.a, this.b - from.b);
-    this.moving = gone > SPEED * dt * 0.2 && !!want;
+    this.moving = gone > this.pace * dt * 0.2 && !!want;
     if (want) this.dir = ((Math.round((Math.atan2(want.b, want.a) / (Math.PI * 2)) * DIRECTIONS) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
     if (this.moving) {
       this.steps += gone / 11;

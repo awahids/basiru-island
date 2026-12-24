@@ -3,6 +3,7 @@ import {
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
 import { targetSprite, villagerShades, villagerSprite } from "../art/critters";
+import { FISH, fishSprite, floatSprite, markSprite, type FishId } from "../art/fish";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
 import { fbm, hash, noise } from "../art/noise";
@@ -18,6 +19,7 @@ import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./gra
 import { Life } from "./life";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
+import { accept, bite, finish, loadStory, PEOPLE, PERSON_IDS, progress, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
 import { Mat, MAX_LEVEL, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
@@ -37,6 +39,9 @@ const SHAPING = new Set<Brush>(["raise", "lower", "flatten", "water"]);
 /** `near`: the part in front of a walker, for objects drawn in two layers. `thin`: see-through because the villager is behind it. */
 type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean };
 type Spot = { a: number; b: number };
+type Body = { sprite: PixiSprite; shade: PixiSprite };
+type Person = { id: PersonId; w: Walker; body: Body; mark: PixiSprite; rest: number };
+type Fishing = { at: Spot; sea: boolean; phase: "wait" | "bite"; left: number; nibble: number };
 
 /** Tileable noise lookups. r: slow noise, g: glint phase, b: caustic noise, a: clouds. */
 function patternBytes(): Uint8Array {
@@ -123,8 +128,15 @@ export class Engine {
   // The villager.
   private readonly ground: Ground;
   private readonly walker: Walker;
-  private readonly body = new PixiSprite();
-  private readonly bodyShade: PixiSprite;
+  private readonly body: Body;
+  private readonly people: Person[] = [];
+  private fishing: Fishing | null = null;
+  private readonly floatView = new PixiSprite({ visible: false });
+  /** The "!" over the villager's head. */
+  private readonly alarm = new PixiSprite({ visible: false, zIndex: 9e5 });
+  /** A fish on its way from the water into the bag. */
+  private leap: { sprite: PixiSprite; from: { x: number; y: number }; t: number } | null = null;
+  private toastTimer = 0;
   private readonly flag = new PixiSprite({ visible: false });
   private readonly cuts = new Map<string, Texture>();
   /** Camera offset from the villager while following; null once the player drags the view away. */
@@ -184,6 +196,8 @@ export class Engine {
     this.sound = new Sound(state.sound);
     this.world = cloneWorld(this.seed);
     if (load(this.world) === "damaged") state.set({ notice: "Your saved island could not be read, so this is a fresh one." });
+    // The season is not saved and starts in spring, so every field has grown back.
+    this.world.mat.forEach((m, k) => { if (m === Mat.Paddy) this.world.fresh[k] = 0; });
     this.nextId = Math.max(0, ...this.world.props.keys()) + 1;
     this.terrain = new Terrain(this.world);
 
@@ -233,10 +247,15 @@ export class Engine {
     for (const p of this.world.props.values()) this.addProp(p);
     this.ground = this.makeGround();
     this.walker = new Walker(this.ground, WAKE.a * TILE, WAKE.b * TILE);
-    const shade = this.atlas.get("shadow:villager", () => shadowSprite(villagerShades), { shade: true });
-    this.bodyShade = this.shadows.addChild(new PixiSprite({ texture: shade.texture, blendMode: "add" }));
-    this.bodyShade.pivot.set(shade.ax, shade.ay);
-    this.objects.addChild(this.body);
+    this.body = this.makeBody();
+    for (const id of PERSON_IDS) {
+      const { home } = PEOPLE[id], w = new Walker(this.ground, home.a * TILE, home.b * TILE);
+      w.pace = 22;
+      this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5 });
+    }
+    store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [] });
+    this.marks.addChild(this.floatView);
+    this.objects.addChild(this.alarm);
     this.marks.addChild(this.flag);
 
     host.appendChild(renderer.canvas);
@@ -247,7 +266,9 @@ export class Engine {
     store.setState({
       act: {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
-        rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: () => this.interact(), find: () => this.find(),
+        rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
+        progress: (id) => progress(this.story, id, this.nearHome),
+        agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
     this.raf = requestAnimationFrame(this.loop);
@@ -422,6 +443,7 @@ export class Engine {
   private checkFooting(): void {
     const w = this.walker, h = this.ground.at(w.a, w.b);
     if (h === null || this.ground.blocked(w.a, w.b, 1)) w.settle(); else w.h = h;
+    for (const p of this.people) { const g = this.ground.at(p.w.a, p.w.b); if (g === null || this.ground.blocked(p.w.a, p.w.b, 1)) p.w.settle(); else p.w.h = g; }
   }
 
   private moveWalker(dt: number): void {
@@ -439,15 +461,7 @@ export class Engine {
       if (Math.abs(this.follow.y + 14) < 0.5) this.follow.y = -14;
       this.cam.x = px + this.follow.x; this.cam.y = py + this.follow.y;
     }
-    // Ground that rises just in front hides the legs.
-    let hidden = 0;
-    if (this.ground.at(w.a, w.b) === this.terrain.height(w.a, w.b)) for (let d = 2; d < 30; d += 2) hidden = Math.max(hidden, this.terrain.height(w.a + d, w.b + d) - w.h - d);
-    const e = this.atlas.get(`villager:${w.dir}:${w.frame}`, () => villagerSprite(w.dir, w.frame));
-    this.body.texture = this.cropped(e, `${w.dir}:${w.frame}`, Math.round(hidden));
-    this.body.position.set(px - e.ax, py - e.ay);
-    this.body.zIndex = w.a + w.b;
-    this.bodyShade.position.set(px, py);
-    this.bodyShade.visible = hidden <= 0;
+    this.drawPerson(w, this.body, 0);
     const goal = w.way.at(-1);
     this.flag.visible = !!goal;
     if (goal) {
@@ -458,6 +472,223 @@ export class Engine {
     const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
     lights.set([px, py - 8, 34, 1]);
   }
+  private makeBody(): Body {
+    const e = this.atlas.get("shadow:villager", () => shadowSprite(villagerShades), { shade: true });
+    const shade = this.shadows.addChild(new PixiSprite({ texture: e.texture, blendMode: "add" }));
+    shade.pivot.set(e.ax, e.ay);
+    return { shade, sprite: this.objects.addChild(new PixiSprite()) };
+  }
+  private drawPerson(w: Walker, body: Body, who: number): void {
+    const x = Math.round(w.a - w.b), y = Math.round((w.a + w.b) / 2 - w.h);
+    // Ground that rises just in front hides the legs.
+    let hidden = 0;
+    if (this.ground.at(w.a, w.b) === this.terrain.height(w.a, w.b)) for (let d = 2; d < 30; d += 2) hidden = Math.max(hidden, this.terrain.height(w.a + d, w.b + d) - w.h - d);
+    const e = this.atlas.get(`villager:${who}:${w.dir}:${w.frame}`, () => villagerSprite(w.dir, w.frame, who));
+    body.sprite.texture = this.cropped(e, `${who}:${w.dir}:${w.frame}`, Math.round(hidden));
+    body.sprite.position.set(x - e.ax, y - e.ay);
+    body.sprite.zIndex = w.a + w.b;
+    body.shade.position.set(x, y);
+    body.shade.visible = hidden <= 0;
+  }
+
+  // --- the village ------------------------------------------------------------------------------------
+
+  private get story(): Story { return this.store.getState().story; }
+  private tell(story: Story): void { this.store.setState({ story }); saveStory(story); }
+  private toast(text: string): void {
+    clearTimeout(this.toastTimer);
+    this.store.setState({ toast: { text, key: performance.now() } });
+    this.toastTimer = window.setTimeout(() => this.store.setState({ toast: null }), 3200);
+  }
+  /** Things of one kind the player added within ten tiles of someone's home. */
+  private nearHome = (id: PersonId, item: ItemId): number => {
+    const { home } = PEOPLE[id];
+    let n = 0;
+    for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < 10) n++;
+    return n;
+  };
+  private movePeople(dt: number): void {
+    const me = this.walker, { dialog } = this.store.getState(), v = this.viewRect;
+    for (const p of this.people) {
+      const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, near = x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
+      p.body.sprite.visible = p.mark.visible = near;
+      if (!near) { p.body.shade.visible = false; continue; }
+      const close = Math.hypot(me.a - w.a, me.b - w.b);
+      if (close < 26 || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
+        if (!w.way.length && (p.rest -= dt) <= 0) {
+          p.rest = 3 + Math.random() * 7;
+          const { home } = PEOPLE[p.id], t = Math.random() * 6.28, r = Math.random() * 46;
+          w.goTo(home.a * TILE + Math.cos(t) * r, home.b * TILE + Math.sin(t) * r);
+          // No long detours, such as around a terrace.
+          let long = 0, at: Spot = w;
+          for (const q of w.way) { long += Math.hypot(q.a - at.a, q.b - at.b); at = q; }
+          if (long > 120) w.way = [];
+        }
+        w.update(dt, null);
+      }
+      this.drawPerson(w, p.body, PEOPLE[p.id].who);
+      const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, kind = !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
+      p.mark.visible = !!kind && dialog?.person !== p.id;
+      if (kind) {
+        const e = this.atlas.get(`mark:${kind}`, () => markSprite(kind), { tint: 4 });
+        p.mark.texture = e.texture;
+        p.mark.position.set(Math.round(x) - e.ax, Math.round(y) - 28 - e.ay - ((this.frame >> 3) & 1));
+        p.mark.zIndex = 9e5;
+      }
+    }
+    if (dialog) { const { w } = this.people.find((p) => p.id === dialog.person)!; if (Math.hypot(me.a - w.a, me.b - w.b) > 46) this.hangUp(); }
+  }
+  private talk(id: PersonId): void {
+    const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome);
+    this.walker.way = [];
+    this.store.setState({ dialog: { person: id, phase: !s.taken ? "ask" : have >= need ? "done" : "wait", have, need, text: r.ask, coins: r.coins }, prompts: [], selected: null });
+    this.sound.play("talk");
+  }
+  private agree(): void {
+    const { dialog } = this.store.getState();
+    if (!dialog) return;
+    const { person } = dialog;
+    if (dialog.phase === "ask") {
+      this.tell(accept(this.story, person));
+      const { have, need } = progress(this.story, person, this.nearHome);
+      if (have >= need) this.talk(person); else { this.hangUp(); this.sound.play("pick"); }
+    } else if (dialog.phase === "done") {
+      // Check again: things may have been sold or removed while the dialog was open.
+      const { have, need } = progress(this.story, person, this.nearHome), r = requestOf(person, this.story.people[person].stage);
+      if (have < need) { this.talk(person); return; }
+      this.tell(finish(this.story, person));
+      this.store.setState({ dialog: { ...dialog, phase: "thanks", text: r.thanks } });
+      this.sound.play("coin");
+      const { w } = this.people.find((p) => p.id === person)!;
+      this.life.shower(w.a, w.b, w.h);
+    } else this.hangUp();
+  }
+  private hangUp(): void { this.store.setState({ dialog: null }); }
+  private sell(): void {
+    const { story, earned, count } = sale(this.story);
+    if (!count) return;
+    this.tell(story);
+    this.sound.play("coin");
+    this.toast(`Sold ${count} for ${earned} coins`);
+  }
+  private buy(item: ItemId): boolean {
+    const { price = 0, name } = def(item), s = this.story;
+    if (s.owned.includes(item)) return true;
+    if (s.coins < price) { this.sound.play("blocked"); this.toast(`${name}: ${price - s.coins} more coins needed`); return false; }
+    this.tell({ ...s, coins: s.coins - price, owned: [...s.owned, item] });
+    this.sound.play("catch");
+    this.toast(`${name} is yours. Place as many as you like`);
+    return true;
+  }
+
+  // --- rice -------------------------------------------------------------------------------------------
+
+  /** Ripe paddy tiles around the villager, nearest first. */
+  private ripe(): number[] {
+    if (this.store.getState().season !== "autumn") return [];
+    const { a, b } = this.walker, n = this.world.size, i = Math.floor(a / TILE), j = Math.floor(b / TILE), out: [number, number][] = [];
+    if (this.terrain.mat(a, b) !== Mat.Paddy) return [];
+    for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) {
+      const k = (j + q) * n + i + p, d = Math.hypot((i + p + 0.5) * TILE - a, (j + q + 0.5) * TILE - b);
+      if (this.world.mat[k] === Mat.Paddy && !this.world.fresh[k] && d < 20) out.push([d, k]);
+    }
+    return out.sort((x, y) => x[0] - y[0]).slice(0, 3).map(([, k]) => k);
+  }
+  private harvest(): void {
+    const tiles = this.ripe(), { a, b } = this.walker;
+    if (!tiles.length) return;
+    for (const k of tiles) {
+      const before = tileOf(this.world, k);
+      this.write({ kind: "tile", k, before, after: { ...before, fresh: 1 } }, "after");
+    }
+    this.life.dust(a - b, (a + b) / 2, 9);
+    this.sound.play("cut");
+    this.tell({ ...this.story, rice: this.story.rice + tiles.length });
+    this.toast(`Rice +${tiles.length} (${this.story.rice})`);
+    this.changed();
+  }
+  /** The next crop: when autumn ends, or a new day begins. */
+  private regrow(): void {
+    let any = false;
+    for (let k = 0; k < this.world.mat.length; k++) if (this.world.mat[k] === Mat.Paddy && this.world.fresh[k]) {
+      const before = tileOf(this.world, k);
+      this.write({ kind: "tile", k, before, after: { ...before, fresh: 0 } }, "after");
+      any = true;
+    }
+    if (any) this.changed();
+  }
+
+  // --- fishing ----------------------------------------------------------------------------------------
+
+  private cast(): void {
+    if (!this.feedSpot) return;
+    const w = this.walker, at = this.feedSpot, sea = !this.terrain.freshAt(at.a, at.b);
+    w.way = [];
+    w.frame = 0;
+    w.dir = (Math.round((Math.atan2(at.b - w.b, at.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8;
+    this.fishing = { at, sea, phase: "wait", left: (2.2 + Math.random() * 4) * (this.climate.rain > 0.3 ? 0.6 : 1), nibble: 1 + Math.random() * 1.6 };
+    this.sound.play("cast");
+    this.life.splash(at.a - at.b, (at.a + at.b) / 2);
+    this.showPrompts([{ id: "pull" }]);
+  }
+  private reel(): void {
+    const f = this.fishing;
+    if (!f) return;
+    this.endFishing();
+    if (f.phase === "wait") { this.toast(f.left < 1.6 ? "Too early! Wait for the !" : "Reeled in"); return; }
+    const id = bite(f.sea, this.store.getState().hour, this.climate.rain > 0.3, Math.random()), first = !this.story.seen.includes(id);
+    this.tell({ ...this.story, fish: { ...this.story.fish, [id]: this.story.fish[id] + 1 }, seen: first ? [...this.story.seen, id] : this.story.seen });
+    this.showCatch(id, f.at);
+    this.sound.play("catch");
+    this.toast(`${first ? "New! " : ""}${FISH[id].name} caught`);
+  }
+  private showCatch(id: FishId, at: Spot): void {
+    this.leap?.sprite.destroy();
+    const e = this.atlas.get(`fish:${id}`, () => fishSprite(id)), sprite = this.objects.addChild(new PixiSprite({ texture: e.texture, zIndex: 9e5 })), from = { x: at.a - at.b, y: (at.a + at.b) / 2 };
+    sprite.pivot.set(e.ax, e.ay);
+    sprite.position.set(from.x, from.y);
+    this.leap = { sprite, from, t: 0 };
+    this.life.splash(from.x, from.y);
+  }
+  private endFishing(): void {
+    this.fishing = null;
+    this.life.tackle = null;
+    this.floatView.visible = this.alarm.visible = false;
+  }
+  private stepFishing(dt: number): void {
+    const w = this.walker, px = w.a - w.b, py = (w.a + w.b) / 2 - w.h;
+    if (this.leap) {
+      const l = this.leap;
+      l.t += dt * 1.5;
+      if (l.t > 1.7) { l.sprite.destroy(); this.leap = null; } else {
+        // Up out of the water, over to the villager, then held overhead for a moment.
+        const u = Math.min(1, l.t);
+        l.sprite.position.set(Math.round(l.from.x + (px - l.from.x) * u), Math.round(l.from.y + (py - 34 - l.from.y) * u - Math.sin(u * Math.PI) * 26));
+      }
+    }
+    const f = this.fishing;
+    if (!f) return;
+    if (w.moving || this.store.getState().tool.kind !== "look") { this.endFishing(); return; }
+    f.left -= dt;
+    if (f.phase === "wait" && f.left <= 0) { f.phase = "bite"; f.left = 1.5; this.sound.play("bite"); this.life.splash(f.at.a - f.at.b, (f.at.a + f.at.b) / 2); this.showPrompts([{ id: "bite" }]); }
+    else if (f.phase === "bite" && f.left <= 0) { this.endFishing(); this.toast("It got away..."); return; }
+    f.nibble -= dt;
+    const twitch = f.phase === "wait" && f.nibble < 0.18;
+    if (f.nibble < 0) f.nibble = 0.9 + Math.random() * 1.6;
+    const frame = f.phase === "bite" ? 2 : twitch || (this.frame >> 3) & 1 ? 1 : 0, e = this.atlas.get(`float:${frame}`, () => floatSprite(frame), { tight: false }), x = f.at.a - f.at.b, y = (f.at.a + f.at.b) / 2;
+    this.floatView.texture = e.texture;
+    this.floatView.visible = true;
+    this.floatView.position.set(Math.round(x) - e.ax, Math.round(y) - e.ay);
+    if (f.phase === "bite") {
+      const m = this.atlas.get("mark:bite", () => markSprite("bite"), { tint: 4 });
+      this.alarm.texture = m.texture;
+      this.alarm.visible = true;
+      this.alarm.position.set(Math.round(px) - m.ax, Math.round(py) - 28 - m.ay - ((this.frame >> 1) & 1));
+    }
+    const side = Math.sign(x - px) || 1, tip = { x: px + side * 13, y: py - 27 + (f.phase === "bite" ? 5 : 0) };
+    this.life.tackle = { hand: { x: px + side * 4, y: py - 8 }, tip, float: { x, y: y - 4 + frame }, slack: f.phase === "bite" ? 0 : 7 };
+  }
+
   private cropped(e: AtlasEntry, name: string, rows: number): Texture {
     if (rows <= 0) return e.texture;
     const keep = Math.max(1, e.bmp.h - rows), key = `${name}:${keep}`;
@@ -475,25 +706,49 @@ export class Engine {
       if (thin !== p.thin) { p.thin = thin; this.redress(p); }
     }
   }
+  private showPrompts(prompts: Prompt[]): void {
+    const now = this.store.getState().prompts, same = (p: Prompt, q?: Prompt) => q?.id === p.id && (p.id !== "talk" || (q.id === "talk" && p.person === q.person));
+    if (prompts.length !== now.length || !prompts.every((p, i) => same(p, now[i]))) this.store.setState({ prompts });
+  }
+  /** What can be done from here, most fitting first. Two at most. */
   private lookAround(): void {
-    const w = this.walker;
-    let prompt: Prompt = null;
+    if (this.fishing) return;
+    const w = this.walker, out: Prompt[] = [], { dialog, tool } = this.store.getState();
+    if (dialog || tool.kind !== "look") { this.showPrompts([]); return; }
+    const person = this.people.map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
+    if (person.d < 24) out.push({ id: "talk", person: person.id });
     for (const p of this.seen) {
       if (p.prop.item !== "shrine") continue;
       const f = footprintOf("shrine", p.prop.facing), turned = p.prop.facing % 2, a = p.prop.a * TILE + (turned ? f.a1 + 5 : 0), b = p.prop.b * TILE + (turned ? 0 : f.b1 + 5);
-      if (Math.hypot(w.a - a, w.b - b) < 24) prompt = "bell";
+      if (Math.hypot(w.a - a, w.b - b) < 24) { out.push({ id: "bell" }); break; }
     }
+    if (this.ripe().length) out.push({ id: "harvest" });
     this.feedSpot = null;
-    if (!prompt) for (let i = 0; i < 8 && !this.feedSpot; i++) {
-      const t = (w.dir + [0, 1, -1, 2, -2, 3, -3, 4][i]) * (Math.PI / 4), at = (r: number) => ({ a: w.a + Math.cos(t) * r, b: w.b + Math.sin(t) * r }), n = at(13), m = at(24);
-      if (this.terrain.mat(n.a, n.b) === Mat.Water && this.terrain.freshAt(n.a, n.b) && this.terrain.mat(m.a, m.b) === Mat.Water) { this.feedSpot = m; prompt = "feed"; }
+    for (let i = 0; i < 8 && !this.feedSpot; i++) {
+      const t = (w.dir + [0, 1, -1, 2, -2, 3, -3, 4][i]) * (Math.PI / 4), at = (r: number) => ({ a: w.a + Math.cos(t) * r, b: w.b + Math.sin(t) * r }), n = at(15), m = at(28);
+      if (this.terrain.mat(n.a, n.b) === Mat.Water && this.terrain.mat(m.a, m.b) === Mat.Water) {
+        this.feedSpot = m;
+        out.push({ id: "fish" });
+        if (this.terrain.freshAt(m.a, m.b)) out.push({ id: "feed" });
+      }
     }
-    if (prompt !== this.store.getState().prompt) this.store.setState({ prompt });
+    // Someone who is still waiting for their things need not come first.
+    if (out[0]?.id === "talk" && out.length > 1) {
+      const t = this.story.people[out[0].person];
+      if (t.taken && progress(this.story, out[0].person, this.nearHome).have < requestOf(out[0].person, t.stage).need.n) out.splice(1, 0, out.shift()!);
+    }
+    this.showPrompts(out.slice(0, 2));
   }
-  private interact(): void {
-    const { prompt } = this.store.getState(), w = this.walker;
-    if (prompt === "feed" && this.feedSpot) { this.life.feed(this.feedSpot.a, this.feedSpot.b); this.sound.play("splash"); }
-    if (prompt === "bell") { this.sound.play("bell"); this.life.shower(w.a, w.b, w.h); this.life.startle(w.a - w.b, (w.a + w.b) / 2, 400); }
+  private interact(which: number): void {
+    const { prompts, story, dialog } = this.store.getState(), w = this.walker, p = prompts[which];
+    if (dialog) { if (which === 0) this.agree(); return; }
+    if (!p) return;
+    if (p.id === "talk") this.talk(p.person);
+    else if (p.id === "fish") this.cast();
+    else if (p.id === "pull" || p.id === "bite") this.reel();
+    else if (p.id === "harvest") this.harvest();
+    else if (p.id === "feed" && this.feedSpot) { this.life.feed(this.feedSpot.a, this.feedSpot.b); this.sound.play("splash"); this.tell({ ...story, did: { ...story.did, feed: story.did.feed + 1 } }); }
+    else if (p.id === "bell") { this.sound.play("bell"); this.life.shower(w.a, w.b, w.h); this.life.startle(w.a - w.b, (w.a + w.b) / 2, 400); this.tell({ ...story, did: { ...story.did, bell: story.did.bell + 1 } }); }
   }
   /** Bring the view back to the villager. */
   private find(): void {
@@ -517,7 +772,7 @@ export class Engine {
       this.checkFooting();
       return;
     }
-    const n = this.world.size, i = e.k % n, j = Math.floor(e.k / n), was = tileOf(this.world, e.k), now = e[side], shore = !was.mat !== !now.mat || was.fresh !== now.fresh;
+    const n = this.world.size, i = e.k % n, j = Math.floor(e.k / n), was = tileOf(this.world, e.k), now = e[side], shore = !was.mat !== !now.mat || (!now.mat && was.fresh !== now.fresh);
     setTile(this.world, e.k, now);
     this.terrain.touch(i, j, shore);
     this.chunks.tell(e.k, now.mat, now.level, now.fresh, shore);
@@ -814,6 +1069,14 @@ export class Engine {
     if (s) for (const e of s.reverse()) this.write(e, "before");
   }
   private tap(e: PointerEvent): void {
+    if (this.fishing) { this.reel(); return; }
+    if (this.store.getState().dialog) { this.hangUp(); return; }
+    // Tapping a person walks over to them.
+    const spot = this.worldAt(e), person = this.people.find((p) => Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
+    if (person) {
+      if (Math.hypot(person.w.a - this.walker.a, person.w.b - this.walker.b) < 24) this.talk(person.id); else this.walker.goTo(person.w.a + 6, person.w.b + 12);
+      return;
+    }
     const { x, y } = this.worldAt(e), id = this.objectAt(x, y, e.pointerType === "mouse" ? 0 : 5), p = this.placed.get(id);
     const had = this.store.getState().selected;
     this.store.setState({ selected: p ? { id, item: p.prop.item } : null });
@@ -934,8 +1197,9 @@ export class Engine {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (key === "r") act?.rotate();
       else if (key === "v") act?.design();
-      else if (key === "escape") act?.deselect();
-      else if (key === "e") act?.interact();
+      else if (key === "escape") { act?.hangUp(); act?.deselect(); }
+      else if (key === "e") { if (!e.repeat) act?.interact(0); }
+      else if (key === "f") { if (!e.repeat) act?.interact(1); }
       else if (key === "delete" || key === "backspace") act?.remove();
       if (e.target instanceof HTMLInputElement || (onControl && key === " ")) return;
       this.keys.add(key);
@@ -949,6 +1213,7 @@ export class Engine {
     watch.observe(this.host);
     this.cleanups.push(() => watch.disconnect(), store.subscribe((s, prev) => {
       if (s.zoom !== prev.zoom) this.zoomTo(s.zoom, ...(anchor ?? []));
+      if (s.season !== prev.season && prev.season === "autumn") this.regrow();
       if (s.season !== prev.season) { this.writeGrade(); this.dressAll(); }
       if (s.sound !== prev.sound) { this.sound.set(s.sound); rememberSound(s.sound); }
       if (s.tool !== prev.tool) {
@@ -1037,7 +1302,11 @@ export class Engine {
   }
   private passTime(dt: number): void {
     const { hour, passing, set } = this.store.getState();
-    if (passing) set({ hour: (hour + (dt * 24) / DAY_SECONDS) % 24 });
+    if (passing) {
+      const next = hour + (dt * 24) / DAY_SECONDS;
+      if (next >= 24) this.regrow();
+      set({ hour: next % 24 });
+    }
     const goal = this.climate.tint(gradeAt(this.store.getState().hour)), far = Math.max(...goal.light.map((v, i) => Math.abs(v - this.grade.light[i])), Math.abs(goal.glow - this.grade.glow));
     if (this.hourWritten === this.store.getState().hour && far < 1e-3) return;
     // Ease toward the target so presets and the slider never snap.
@@ -1052,7 +1321,7 @@ export class Engine {
     const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
     const { weather, season, ready } = this.store.getState();
-    if (ready) this.moveWalker(dt);
+    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.stepFishing(dt); }
     this.moveCamera(dt);
     this.climate.update(dt, weather, season);
     this.sound.setRain(this.climate.rain);
@@ -1121,6 +1390,7 @@ export class Engine {
   destroy(): void {
     cancelAnimationFrame(this.raf);
     clearTimeout(this.saveTimer);
+    clearTimeout(this.toastTimer);
     if (this.doneList.length || this.undone.length) save(this.seed, this.world);
     this.abort.abort();
     this.cleanups.forEach((f) => f());
@@ -1136,6 +1406,6 @@ export class Engine {
     this.cuts.forEach((t) => t.destroy(false));
     this.atlas.destroy();
     this.renderer.destroy();
-    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false, prompt: null });
+    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false, prompts: [], dialog: null, toast: null });
   }
 }

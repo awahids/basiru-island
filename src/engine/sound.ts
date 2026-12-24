@@ -1,4 +1,4 @@
-type Cue = "place" | "blocked" | "erase" | "paint" | "pick" | "undo" | "step" | "bell" | "splash";
+type Cue = "place" | "blocked" | "erase" | "paint" | "pick" | "undo" | "step" | "bell" | "splash" | "cast" | "bite" | "catch" | "coin" | "talk" | "cut";
 
 /** Everything is synthesized. Nothing exists until the first click, because browsers forbid it. */
 export class Sound {
@@ -63,6 +63,12 @@ export class Sound {
     else if (cue === "paint") this.tone(260 * v, 170, 0.07, 0.24, "triangle");
     else if (cue === "step") this.tone(150 * v, 80, 0.045, 0.07, "triangle");
     else if (cue === "splash") { this.tone(520 * v, 190, 0.1, 0.16, "sine"); this.tone(900 * v, 420, 0.07, 0.07, "sine", 0.07); }
+    else if (cue === "cast") this.tone(700, 260, 0.2, 0.1, "sine");
+    else if (cue === "bite") { this.tone(880, 880, 0.07, 0.16, "square"); this.tone(1170, 1170, 0.09, 0.16, "square", 0.08); }
+    else if (cue === "catch") [523, 659, 784, 1047].forEach((f, i) => this.tone(f, f, 0.16, 0.17, "triangle", i * 0.08));
+    else if (cue === "coin") { this.tone(988, 988, 0.07, 0.14, "square"); this.tone(1319, 1319, 0.24, 0.12, "square", 0.07); }
+    else if (cue === "talk") [0, 1, 2, 3].forEach((i) => this.tone((330 + Math.random() * 160), 380, 0.05, 0.12, "triangle", i * 0.07));
+    else if (cue === "cut") { this.tone(1500 * v, 500, 0.06, 0.09, "sawtooth"); this.tone(1100 * v, 400, 0.06, 0.07, "sawtooth", 0.06); }
     else if (cue === "bell") for (const [f, g, t] of [[392, 0.26, 2.6], [786, 0.13, 1.9], [1174, 0.08, 1.2], [2110, 0.03, 0.6]]) this.tone(f, f * 0.996, t, g, "sine");
     else if (cue === "undo") this.tone(500, 380, 0.09, 0.16, "sine");
     else this.tone(700 * v, 900, 0.06, 0.12, "sine");

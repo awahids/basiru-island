@@ -72,6 +72,6 @@ const swap = (...pairs: [number[], number[]][]): RampMap => {
 export const SEASON_MAPS: Record<Season, RampMap> = {
   spring: swap(),
   summer: swap([R.grass, R.summer], [R.sakura, R.foliage], [R.paddy, [R.grass[1], R.foliage[2], R.grass[2], R.grass[4]]]),
-  autumn: swap([R.grass, R.dry], [R.sakura, R.maple], [R.paddy, [R.earth[1], R.earth[2], R.wood[3], R.maple[4]]]),
+  autumn: swap([R.grass, R.dry], [R.sakura, R.maple], [R.paddy, [R.wood[3], R.dry[4], R.wood[2], R.maple[4]]]),
   winter: swap([R.grass, R.snow], [R.paddy, [R.snow[1], R.snow[2], R.bark[2], R.snow[3]]]),
 };

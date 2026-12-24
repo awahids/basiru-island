@@ -7,6 +7,8 @@ import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
+import { FISH_IDS } from "../src/art/fish";
+import { accept, bite, finish, freshStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
 import { Mat, seededWorld, START } from "../src/engine/world";
 
 const DIGEST = -107207329;
@@ -64,6 +66,23 @@ assert.equal(load(seededWorld()), "damaged");
 // Saves name seeded objects by number, so the first island's list may never change. Later additions start at a million.
 const digest = [...seededWorld().props.values()].filter((p) => p.id < 1e6).reduce((h, p) => (Math.imul(h, 31) + p.id * 7 + p.item.length * 13 + Math.round(p.a * 4) * 101 + Math.round(p.b * 4)) | 0, 7);
 assert.equal(digest, DIGEST, "seeded object numbers changed: old saves would break");
+
+// The village economy: requests can be met, hand-ins cost exactly what was asked, sales keep what is promised.
+let st = freshStory();
+for (const id of PERSON_IDS) for (let stage = 0; stage < 12; stage++) {
+  const r = requestOf(id, stage);
+  assert(r.coins > 0 && r.need.n > 0);
+  if (r.need.kind === "near") assert(!def(r.need.item).price, "nobody asks for something that must be bought");
+}
+st = accept({ ...st, rice: 9, fish: { ...st.fish, aji: 3 }, people: { ...st.people, haru: { stage: 1, taken: false, mark: 0 } } }, "haru");
+assert.deepEqual(progress(st, "haru", () => 0), { have: 2, need: 2 });
+const sold = sale(st);
+assert.equal(sold.story.fish.aji, 2, "two are promised to Haru"); assert.equal(sold.earned, 5 + 18); assert.equal(sale(sold.story).count, 0);
+const paid = finish(sold.story, "haru");
+assert.equal(paid.fish.aji, 0); assert.equal(paid.coins, 23 + 24); assert.equal(paid.people.haru.stage, 2);
+for (const sea of [true, false]) for (const hour of [3, 12, 22]) for (const rain of [true, false]) for (let r = 0; r <= 1; r += 0.05) assert(bite(sea, hour, rain, r));
+const catchable = new Set([true, false].flatMap((sea) => [3, 12].flatMap((h) => Array.from({ length: 60 }, (_, i) => bite(sea, h, true, i / 60)))));
+assert.equal(catchable.size, FISH_IDS.length, "every fish can be caught");
 
 const bytes = new Uint8Array(PALETTE_SIZE * PALETTE_ROWS * 4);
 for (let h = 0; h < 24; h += 0.25) writePalette(bytes, gradeAt(h), "spring");

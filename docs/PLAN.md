@@ -9,7 +9,8 @@
 - [x] Villager: 8 directions, walks with the keys or to a tapped spot, stairs, bridges, collisions; ring the shrine bell, feed the koi
 - [x] Living world: koi, birds that perch and scatter, butterflies, fireflies, smoke, turning watermill
 - [x] Weather: auto, clear, rain, snow, windy
-- [ ] More items: maple, bamboo, well, statue, torch, garden light, lantern string, gravel, stepping stones
+- [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
+- [ ] More items: bamboo, torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
 - [ ] Sort-order debug overlay, screenshot button, export/import
@@ -42,9 +43,16 @@ An `Edit` is one before/after pair for a tile or an object. A command is a list 
 - `life.ts` runs on the 12 Hz beat from fixed pools. `weather.ts` eases rain, snow and wind; the grade, wind field, clouds and sound read it.
 - Object ids under 1,000,000 come from `firstWorld` and are named in saves. `npm run check` fails if they shift. New seeded things go in `enrich`.
 
+## Small goals
+- `story.ts` is pure state plus rules: requests, progress, hand-in, sale, what bites. `npm run check` tests it. It saves under its own key, so an old island save still loads and Start over keeps coins.
+- Written requests come first (3 or 4 each), then small deliveries drawn from a hash, without end.
+- "Near home" counts only things the player added, read from the island each time, so nothing is tracked twice.
+- Harvested rice is the `fresh` flag on a paddy tile. Only ripe (autumn) fields are cut; all grow back when autumn ends, at midnight, and on reload.
+- `price` in the registry is what locks an item. Requests never ask for a priced item.
+
 ## Files
-- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `works` (bridge, mill, lilies), `critters`, `grass`, and `registry` (every object)
-- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `walker`, `life`, `weather`, `engine`
+- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `works` (bridge, mill, lilies), `critters`, `fish`, `rewards`, `grass`, and `registry` (every object)
+- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `walker`, `story`, `life`, `weather`, `engine`
 - `src/ui/`: React shell, HUD, icons, thumbnails, sprite lab, dev panel. `src/store.ts`: zustand
 - `scripts/`: `check.ts`, `shots.mts` (Playwright), `preview.ts`, `standalone.mjs` (single HTML file)
 
