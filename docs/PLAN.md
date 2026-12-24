@@ -10,6 +10,7 @@
 - [x] Living world: koi, birds that perch and scatter, butterflies, fireflies, smoke, turning watermill
 - [x] Weather: auto, clear, rain, snow, windy
 - [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
+- [x] Mountain with a peak, lake, waterfalls and stairs to the top; the river starts there
 - [ ] More items: bamboo, torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
@@ -29,6 +30,13 @@ Why indices: grading the palette itself gives the graded, palette-true result ex
 Tiles are samples. A material's outline is the 0.5 contour of its B-spline interpolation (marching squares with smoother corners) plus a world-space wobble. Every pixel is ray-cast against the resulting heightfield, so cliffs, corners and stairs need no separate tiles and cannot have seams.
 
 Ground is baked in 256x256 px pieces of the screen plane (`Terrain.bake`), by up to four workers, nearest first. Heightfield and shore distances are sampled lazily in pages. An edit drops only the pages around it and marks the touched pieces; the old picture stays until the new one is ready.
+
+## Mountain and river
+- `raiseMountain` in `world.ts` runs after the first island is built, so old object numbers stay. Levels 4 to 9 exist only there; players can shape land up to 3. Its tiles, the river on it and the peak cannot be edited.
+- Water tiles may have a level. Where a higher water tile meets a drop, the wall is a waterfall: the bake writes 255 into the shore map's blue channel (128 for boiling water below) and the water shader draws it.
+- The river runs from a spring near the top through a lake on the ledge, over three falls, to the old stream. `npm run check` follows it downhill to the sea.
+- Stairs of any length: every step is 4 px high and 4 units deep.
+- Saves from before the mountain: ground edits inside its outline are dropped, and things that stood there move to the nearest open grass.
 
 ## Sorting
 Small objects sort by the ground depth of their center. Anything with a footprint over 9 units is cut into 8 px strips, and each strip sorts by the wall it shows, so a lantern beside a house is right on every side.

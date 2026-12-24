@@ -1,5 +1,5 @@
 import { box, decal, gableRoof, type Solid } from "./iso";
-import { cell } from "./noise";
+import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
 import type { Sprite } from "./iso";
 import { R } from "./palette";
@@ -113,4 +113,34 @@ export function lilySprite(variant: number): Sprite {
   for (const [dx, dy, c] of [[0, 0, 4], [1, 0, 3], [2, 0, 4], [-1, -1, 3], [1, -1, 4], [3, -1, 3], [0, -2, 4], [2, -2, 4], [1, -3, 4], [1, 1, 2], [2, 1, 2], [0, 1, 2]]) bmp.set(x + dx, y + dy, s[c]);
   bmp.set(x + 1, y - 1, R.paper[1]);
   return { bmp, ax, ay };
+}
+
+// --- the pinnacle on the mountain -----------------------------------------------------------------
+export const CREST = { r: 56, tall: 134 };
+/** Rock needles leaning together, as a height over the ground plane. */
+const needles: [number, number, number, number][] = [[-2, -5, 134, 53], [25, 9, 84, 32], [-27, 17, 70, 30], [5, 31, 48, 23], [-32, -20, 78, 24], [32, -18, 62, 24]];
+function crest(a: number, b: number): number {
+  const wa = a + (noise(a / 9, b / 9, 601) - 0.5) * 9, wb = b + (noise(a / 9, b / 9, 602) - 0.5) * 9;
+  let top = 0;
+  for (const [ca, cb, h, r] of needles) {
+    // Between a pyramid and a diamond, so every needle shows clear faces.
+    const x = Math.abs(wa - ca), y = Math.abs(wb - cb), d = Math.max(Math.max(x, y), (x + y) * 0.74) / r;
+    if (d < 1) top = Math.max(top, h * (1 - d) ** 1.18);
+  }
+  return Math.hypot(a, b) > CREST.r ? 0 : top;
+}
+export function crestSolids(): Solid[] {
+  return [{
+    hit(A, B) {
+      for (let z = CREST.tall; z > 0.5; z -= 0.5) if (crest(A + z, B + z) >= z) return { z, face: "left" };
+      return null;
+    },
+    paint(a, b, z) {
+      const na = crest(a - 3, b) - crest(a + 3, b), nb = crest(a, b - 3) - crest(a, b + 3), q = cell(a - b, z * 1.1, 9, 11, 603), left = nb > na;
+      // Snow lies on the high parts and runs down the gullies.
+      const white = z + (noise((a - b) / 5, z / 26, 604) - 0.5) * 66 > (left ? 46 : 60);
+      if (white) return R.snow[left ? (q.id > 0.8 ? 3 : 4) : q.id > 0.55 ? 1 : 2];
+      return q.edge < 0.09 ? R.stone[left ? 1 : 0] : (q.id < 0.2 ? R.roof : R.stone)[(left ? 3 : 1) - (q.id > 0.72 ? 1 : 0)];
+    },
+  }];
 }

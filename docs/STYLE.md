@@ -7,7 +7,7 @@ Source of truth for the look. If code and this file disagree, fix one of them. T
 | --- | --- |
 | `ref-1-closeup` | Grass is calm: broad areas of 4 tones with a narrow dithered border. Tufts are thin light blades on darker grass. Pine pads and tree crowns are shaded in flat horizontal dashes. |
 | `ref-2-spring` | Hot-pink sakura against blue-green conifers. Reddish earth paths. Deep teal water with light streaks. |
-| `ref-3-summer`, `ref-4-autumn`, `ref-5-winter` | The whole ground changes ramp, not just the trees. Conifers stay green. Winter is lavender-grey, with patchy snow on roofs, rocks and boughs. |
+| `ref-3-summer`, `ref-4-autumn`, `ref-5-winter` | The whole ground changes ramp, not just the trees. Conifers stay green. Bare mountain rock is grey-violet stone, never brown, and its snow stays all year. Winter is lavender-grey, with patchy snow on roofs, rocks and boughs. |
 | `ref-6-placing`, `ref-7-village` | Navy-violet roofs, lacquer beams, cream walls, warm pale plaza. Cast shadows are large, blue-teal and about two steps darker. Dark green panels, pixel font, red for "on". |
 
 ## Pixels

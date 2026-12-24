@@ -11,9 +11,9 @@ import { BAR, bar, scaleOf } from "../src/engine/music";
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { Mat, seededWorld, START } from "../src/engine/world";
+import { firstWorld, Mat, onMountain, PEAK, seededWorld, START } from "../src/engine/world";
 
-const DIGEST = -107207329;
+const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
 const uncut = (name: string, b: Bitmap) => {
   for (let x = 0; x < b.w; x++) assert(!b.get(x, 0) && !b.get(x, b.h - 1), `${name} is cut off vertically`);
@@ -66,8 +66,20 @@ store.set("pixel-island", store.get("pixel-island")!.replace("torii", "tank"));
 assert.equal(load(seededWorld()), "damaged");
 
 // Saves name seeded objects by number, so the first island's list may never change. Later additions start at a million.
-const digest = [...seededWorld().props.values()].filter((p) => p.id < 1e6).reduce((h, p) => (Math.imul(h, 31) + p.id * 7 + p.item.length * 13 + Math.round(p.a * 4) * 101 + Math.round(p.b * 4)) | 0, 7);
+const digest = [...firstWorld().props.values()].reduce((h, p) => (Math.imul(h, 31) + p.id * 7 + p.item.length * 13 + Math.round(p.a * 4) * 101 + Math.round(p.b * 4)) | 0, 7);
 assert.equal(digest, DIGEST, "seeded object numbers changed: old saves would break");
+
+// The mountain: a river that only runs downhill, from the spring to the sea, and an old save keeps everything it had.
+{
+  const m = seededWorld(), n = m.size, at = (a: number, b: number) => b * n + a, seen = new Set([at(66, 17)]);
+  assert(!m.mat[at(66, 17)] && m.level[at(66, 17)] === PEAK - 1, "the spring is near the top");
+  for (const q of seen) for (const d of [1, -1, n, -n]) if (!m.mat[q + d] && m.level[q + d] <= m.level[q]) seen.add(q + d);
+  assert([...seen].some((q) => !m.fresh[q]), "the river reaches the sea");
+  store.set("pixel-island", JSON.stringify({ version: 1, size: n, tiles: [[at(62, 20), 1, 0, 0]], props: [{ id: 1000005, item: "maple", a: 62, b: 20, variant: 0, facing: 0 }, ...[66, 60, 70].map((a, i) => ({ id: 1000006 + i, item: "farmhouse", a, b: 30, variant: 0, facing: 0 }))] }));
+  const old = seededWorld(), level = old.level[at(62, 20)];
+  assert.equal(load(old), "loaded");
+  assert.equal(old.level[at(62, 20)], level); for (let id = 1000005; id < 1000009; id++) assert(old.props.has(id) && !onMountain(old.props.get(id)!.a, old.props.get(id)!.b), `item ${id} was moved off the mountain`);
+}
 
 // The village economy: requests can be met, hand-ins cost exactly what was asked, sales keep what is promised.
 let st = freshStory();

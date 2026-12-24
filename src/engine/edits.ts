@@ -1,5 +1,5 @@
 import { ITEMS } from "../art/registry";
-import { MAX_LEVEL, type Prop, type Tile, type World } from "./world";
+import { onMountain, PEAK, type Prop, type Tile, type World } from "./world";
 
 /** One reversible change. A command is a list of them: one click, stroke or drag. */
 export type Edit =
@@ -27,11 +27,11 @@ export function difference(from: World, to: World): Edit[] {
 }
 
 const KEY = "pixel-island";
-type Save = { version: 1; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
+type Save = { version: 1; /** Made after the mountain rose. */ peak?: true; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
 
 /** Only differences from the seeded island are stored. A bare number is a removed object. */
 export function save(seed: World, now: World): void {
-  const diff = difference(seed, now), data: Save = { version: 1, size: seed.size, tiles: [], props: [] };
+  const diff = difference(seed, now), data: Save = { version: 1, peak: true, size: seed.size, tiles: [], props: [] };
   for (const e of diff) if (e.kind === "tile") data.tiles.push([e.k, e.after.mat, e.after.level, e.after.fresh]); else data.props.push(e.after ?? e.id);
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode or full: the island still works, it just is not kept */ }
 }
@@ -42,6 +42,18 @@ const goodProp = (p: unknown, size: number): p is Prop => {
   const q = p as Prop;
   return whole(q.id, 0, 1e9) && ITEMS.includes(q.item) && [q.a, q.b].every((v) => typeof v === "number" && v > 0 && v < size) && whole(q.variant, 0, 99) && whole(q.facing, 0, 3);
 };
+/** Where the mountain now stands, things from older saves move to the nearest open grass south of it. */
+function freeGround(w: World, p: Prop): { a: number; b: number } {
+  const n = w.size, props = [...w.props.values()].filter((q) => Math.abs(q.a - p.a) < 45 && q.b < 90), room = ["farmhouse", "kura", "watermill", "shrine", "torii"].includes(p.item) ? 2 : 1;
+  for (let r = 0; r < 60; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
+    const t = (i / Math.max(1, r * 6)) * Math.PI * 2, a = Math.floor(p.a + Math.cos(t) * r) + 0.5, b = Math.floor(p.b + Math.sin(t) * r) + 0.5;
+    if (a < 8 || b < 8 || a > n - 8 || b > n - 8 || onMountain(a, b)) continue;
+    let ok = true;
+    for (let y = -room; y <= room + 1 && ok; y++) for (let x = -room; x <= room + 1 && ok; x++) { const k = Math.floor(b + y) * n + Math.floor(a + x); ok = w.mat[k] === 2 && w.level[k] === w.level[Math.floor(b) * n + Math.floor(a)]; }
+    if (ok && props.every((q) => Math.hypot(q.a - a, q.b - b) > room + 1)) return { a, b };
+  }
+  return p;
+}
 /** Apply the saved differences to a fresh world. A damaged save is ignored as a whole. */
 export function load(w: World): "none" | "loaded" | "damaged" {
   let text: string | null = null;
@@ -50,11 +62,11 @@ export function load(w: World): "none" | "loaded" | "damaged" {
   try {
     const d = JSON.parse(text) as Save, n = w.size * w.size;
     const ok = d.version === 1 && d.size === w.size && Array.isArray(d.tiles) && Array.isArray(d.props)
-      && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 5) && whole(t[2], 0, MAX_LEVEL) && whole(t[3], 0, 1))
+      && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 7) && whole(t[2], 0, PEAK) && whole(t[3], 0, 1))
       && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, w.size));
     if (!ok) return "damaged";
-    for (const [k, mat, level, fresh] of d.tiles) setTile(w, k, { mat, level, fresh });
-    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else w.props.set(p.id, p);
+    for (const [k, mat, level, fresh] of d.tiles) if (d.peak || !onMountain(k % w.size, Math.floor(k / w.size))) setTile(w, k, { mat, level, fresh });
+    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else w.props.set(p.id, d.peak || !onMountain(p.a, p.b) ? p : { ...p, ...freeGround(w, p) });
     return "loaded";
   } catch { return "damaged"; }
 }

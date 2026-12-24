@@ -76,6 +76,13 @@ void main() {
     vec4 s1 = texelFetch(uPattern, (p + ivec2(f / 2, -f / 2)) & 255, 0), s2 = texelFetch(uPattern, (p + ivec2(90 + f, 31 - f)) & 255, 0);
     if (s1.g < 0.3) index += 2.0; else if (s2.g < 0.16) index += 1.0;
     if (d < 1.4) index = uWaterIndex + 3.0;
+    if (sh.b > 0.3) {
+      // Falling water: long strands sliding down, each column at its own speed. Below it the pool boils.
+      float n = texelFetch(uPattern, ivec2((p.x * 5) & 255, ((p.y - f * (5 + (p.x & 1))) >> 3) & 255), 0).b;
+      float m = texelFetch(uPattern, (p * ivec2(2, 3) + ivec2(f * 3, f * 5)) & 255, 0).b;
+      if (sh.b > 0.8) index = n > 0.56 || d + m * 14.0 < 11.0 ? uFoamIndex : uWaterIndex + (n > 0.47 ? 5.0 : n > 0.38 ? 4.0 : 3.0);
+      else index = m > 0.5 ? uFoamIndex : uWaterIndex + (m > 0.4 ? 5.0 : 3.0);
+    }
   }
   outColor = vec4(index / 255.0, 0.0, 0.0, 1.0);
 }`;
@@ -114,6 +121,12 @@ struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
     let s2 = textureLoad(uPattern, (p + vec2<i32>(90 + f, 31 - f)) & vec2<i32>(255), 0);
     if (s1.g < 0.3) { index += 2.0; } else if (s2.g < 0.16) { index += 1.0; }
     if (d < 1.4) { index = water.uWaterIndex + 3.0; }
+    if (sh.b > 0.3) {
+      let n = textureLoad(uPattern, vec2<i32>((p.x * 5) & 255, ((p.y - f * (5 + (p.x & 1))) >> 3u) & 255), 0).b;
+      let m = textureLoad(uPattern, (p * vec2<i32>(2, 3) + vec2<i32>(f * 3, f * 5)) & vec2<i32>(255), 0).b;
+      if (sh.b > 0.8) { index = select(water.uWaterIndex + select(select(3.0, 4.0, n > 0.38), 5.0, n > 0.47), water.uFoamIndex, n > 0.56 || d + m * 14.0 < 11.0); }
+      else { index = select(water.uWaterIndex + select(3.0, 5.0, m > 0.4), water.uFoamIndex, m > 0.5); }
+    }
   }
   return vec4<f32>(index / 255.0, 0.0, 0.0, 1.0);
 }`;

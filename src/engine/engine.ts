@@ -9,7 +9,7 @@ import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
 import { fbm, hash, noise } from "../art/noise";
 import { PALETTE_SIZE, R } from "../art/palette";
 import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
-import { Terrain } from "../art/terrain";
+import { STONE, Terrain } from "../art/terrain";
 import { BRIDGE, bridgeDeck } from "../art/works";
 import { keep, recall, rememberSound, type Brush, type Prompt, type Store } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
@@ -23,7 +23,7 @@ import { accept, bite, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshSto
 import { aim, deeds, GIFTS, lightReady, scene, SIDES, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { Mat, MAX_LEVEL, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, Mat, MAX_LEVEL, PEAK, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 const HEART = -2;
@@ -377,12 +377,12 @@ export class Engine {
     if (on !== "span") for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) {
       for (let x = f.a0; ; x = Math.min(x + 5, f.a1)) {
         const m = this.terrain.mat(a + x, b + y);
-        if (on === "water" ? m !== Mat.Water : m === Mat.Water || m > Mat.Paddy || this.terrain.height(a + x, b + y) !== h) return false;
+        if (on === "water" ? m !== Mat.Water : m === Mat.Water || m === STONE || this.terrain.height(a + x, b + y) !== h) return false;
         if (x >= f.a1) break;
       }
       if (y >= f.b1) break;
     }
-    for (let d = 2; d <= MAX_LEVEL * LEVEL; d += 4) if (this.terrain.height(a + f.a1 + d, b + f.b1 + d) - h > d) return false;
+    for (let d = 2; d <= PEAK * LEVEL; d += 4) if (this.terrain.height(a + f.a1 + d, b + f.b1 + d) - h > d) return false;
     let free = true;
     this.eachTile(p, (k) => {
       for (const id of this.grid.get(k) ?? []) {
@@ -445,7 +445,7 @@ export class Engine {
         if (over !== null) return over;
         for (const s of this.world.stairs) {
           const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
-          if (side < hw + 4 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
+          if (side < hw + 8 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
         }
         return this.world.mat[k] ? this.world.level[k] * LEVEL : null;
       },
@@ -826,7 +826,7 @@ export class Engine {
     this.feedSpot = null;
     for (let i = 0; i < 8 && !this.feedSpot; i++) {
       const t = (w.dir + [0, 1, -1, 2, -2, 3, -3, 4][i]) * (Math.PI / 4), at = (r: number) => ({ a: w.a + Math.cos(t) * r, b: w.b + Math.sin(t) * r }), n = at(15), m = at(28);
-      if (this.terrain.mat(n.a, n.b) === Mat.Water && this.terrain.mat(m.a, m.b) === Mat.Water) {
+      if (this.terrain.mat(n.a, n.b) === Mat.Water && this.terrain.mat(m.a, m.b) === Mat.Water && !this.terrain.height(m.a, m.b)) {
         this.feedSpot = m;
         out.push({ id: "fish" });
         if (this.terrain.freshAt(m.a, m.b)) out.push({ id: "feed" });
@@ -993,13 +993,15 @@ export class Engine {
   private brushed(i: number, j: number, brush: Brush, startLevel: number): Tile | null {
     const n = this.world.size, k = j * n + i;
     if (i < 3 || j < 3 || i >= n - 3 || j >= n - 3) return null;
+    // The mountain and the river on it are solid.
+    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] > Mat.Paddy || (!this.world.mat[k] && this.world.level[k])) return null;
     const t = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t.mat, rim = shapes ? 7 : 0;
     // Smoothing moves an edge less than half a tile, so only objects closer than that are in the way.
     if (shapes || brush === "paddy") for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) for (const id of this.grid.get(k + q * n + p) ?? []) {
       const o = this.placed.get(id)!.prop, f = footprintOf(o.item, o.facing), a = o.a * TILE, b = o.b * TILE;
       if (a + f.a1 > i * TILE - rim && a + f.a0 < (i + 1) * TILE + rim && b + f.b1 > j * TILE - rim && b + f.b0 < (j + 1) * TILE + rim) return null;
     }
-    if (this.world.stairs.some((s) => Math.abs(i + 0.5 - s.a) < s.width / 2 + 1.6 && j + 0.5 > s.b - 1.6 && j + 0.5 < s.b + 2.6)) return null;
+    if (this.world.stairs.some((s) => Math.abs(i + 0.5 - s.a) < s.width / 2 + 1.6 && j + 0.5 > s.b - 1.6 && j + 0.5 < s.b + s.steps / 4 + 1.35)) return null;
     if (brush === "water") {
       let sea = false;
       for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = k + q * n + p; if (!this.world.mat[m] && !this.world.fresh[m]) sea = true; }
@@ -1064,7 +1066,7 @@ export class Engine {
   private objectAt(x: number, y: number, slack: number): number {
     const order = [...this.seen].sort((p, q) => q.prop.a + q.prop.b - p.prop.a - p.prop.b);
     const tries = slack ? [[0, 0], [slack, 0], [-slack, 0], [0, slack], [0, -slack]] : [[0, 0]];
-    for (const [dx, dy] of tries) for (const p of order) if (p.prop.id >= 0 && p.entry.bmp.get(Math.floor(x + dx) - p.x + p.entry.ax, Math.floor(y + dy) - p.y + p.entry.ay)) return p.prop.id;
+    for (const [dx, dy] of tries) for (const p of order) if (def(p.prop.item).category !== "Story" && p.entry.bmp.get(Math.floor(x + dx) - p.x + p.entry.ax, Math.floor(y + dy) - p.y + p.entry.ay)) return p.prop.id;
     return -1;
   }
   private snapped(at: Spot, item: ItemId): Spot {
@@ -1436,7 +1438,9 @@ export class Engine {
     if (ready) { this.moveWalker(dt); this.movePeople(dt); this.stepFishing(dt); }
     this.moveCamera(dt);
     this.climate.update(dt, weather, season);
-    this.sound.setRain(this.climate.rain);
+    // Near the falls the same hiss that rain has.
+    const roar = Math.max(0, 1 - Math.hypot(this.walker.a / TILE - FALLS.a, this.walker.b / TILE - FALLS.b) / 14);
+    this.sound.setRain(Math.max(this.climate.rain, roar * 0.7));
     this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
     this.watchPace(dt);
     this.drift.x += dt * (9 + this.climate.gale * 26); this.drift.y += dt * (3 + this.climate.gale * 8);

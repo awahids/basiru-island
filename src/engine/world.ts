@@ -1,8 +1,9 @@
 import type { ItemId } from "../art/registry";
 import { fbm, hash, noise } from "../art/noise";
 
-export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy }
+export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow }
 /** Top edge of a flight. It leads down toward +b, or toward +a when `turn` is 1. */
+/** Each step is 4 px high and 4 units deep. */
 export type Stairs = { a: number; b: number; width: number; steps: number; turn: 0 | 1 };
 /** a, b are tile coordinates. */
 export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
@@ -19,7 +20,9 @@ export type World = {
   walk: number;
   props: Map<number, Prop>;
 };
+/** Highest ground a player can make, and the top of the mountain. */
 export const MAX_LEVEL = 3;
+export const PEAK = 9;
 export const SIZE = 128;
 /** Objects added to the island after the first version count from here. */
 const LATER = 1_000_000;
@@ -45,8 +48,16 @@ function curve(points: Point[]): Point[] {
 
 export const seededWorld = (): World => enrich(firstWorld());
 
+// --- the mountain: a snowy peak in the north where the river begins
+const SUMMIT = { a: 61, b: 15 };
+/** Tiles from the summit; the far side is steeper, because nobody sees it. */
+const climb = (a: number, b: number) => Math.hypot(a - SUMMIT.a, b < SUMMIT.b ? (b - SUMMIT.b) * 1.55 : b - SUMMIT.b);
+export const onMountain = (a: number, b: number): boolean => climb(a, b) < 20 || (a > 53 && a < 82 && b > 25 && b < 38);
+/** Where the falls land, for their sound. */
+export const FALLS = { a: 69.5, b: 29 };
+
 /** The original island. Saves refer to its object ids, so this part must keep giving the same list. */
-function firstWorld(): World {
+export function firstWorld(): World {
   const n = SIZE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n);
   const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, (x - a) ** 2 + (y - b) ** 2); return Math.sqrt(d); };
   const inEll = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) => ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2;
@@ -207,6 +218,8 @@ function enrich(w: World): World {
 
   for (const [a, b, v] of [[64.2, 50.6, 0], [68.4, 53.4, 1], [64.8, 53.8, 1]] as const) add("lily", a, b, v);
 
+  const steep = raiseMountain(w, clearing);
+
   // --- stairs: join every sizeable plateau to the ground, one flight each, on a straight stretch of cliff
   const region = new Int32Array(n * n).fill(-1), sizes: number[] = [];
   for (let k = 0; k < n * n; k++) {
@@ -226,7 +239,7 @@ function enrich(w: World): World {
   const spots: { i: number; j: number; turn: 0 | 1; rank: number }[] = [];
   for (let j = 6; j < n - 6; j++) for (let i = 6; i < n - 6; i++) for (const turn of [0, 1] as const) {
     const cellAt = (across: number, along: number) => (turn ? at(i + along, j + across) : at(i + across, j + along)), l = level[at(i, j)];
-    let ok = l > 0;
+    let ok = l > 0 && !steep(i, j);
     for (let x = -1; x <= 1 && ok; x++) for (let y = -1; y <= 2 && ok; y++) {
       const k = cellAt(x, y);
       ok = (mat[k] === Mat.Grass || mat[k] === Mat.Path) && level[k] === (y <= 0 ? l : l - 1);
@@ -242,4 +255,72 @@ function enrich(w: World): World {
     if (s.turn) clearing(a - 1.8, a + 3.4, b - 1.7, b + 1.7); else clearing(a - 1.7, a + 1.7, b - 1.8, b + 3.4);
   }
   return w;
+}
+
+/** Raise the peak, lead the river down from it, and lay the long stairs. Returns which tiles are too steep for the usual small flights. */
+function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, b1: number) => void): (i: number, j: number) => boolean {
+  const { size: n, mat, level, fresh, props } = w, at = (i: number, j: number) => j * n + i;
+  // Its own number range: players' things were already counted from a million up.
+  let next = 2 * LATER;
+  const add = (item: ItemId, a: number, b: number, variant = 0, facing = 0) => { props.set(next, { id: next, item, a, b, variant, facing }); next++; };
+  const inEll = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) => ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2 < 1;
+  const flight = 58.5, spring = 66, out = FALLS.a - 0.5;
+  /** Distance in tiles at which each level ends, from the summit down. The wide step is the ledge with the lake. */
+  const ends = [3.4, 4.6, 5.9, 7.2, 10.2, 11.6, 13, 14.6, 16.6];
+  const river = curve([[out, 30.5], [72, 33], [77, 35.5], [79, 39]]);
+  const trail = curve([[flight, 32.5], [60.5, 36], [66, 39.5], [70.6, 45], [71.6, 50], [71, 55.5]]);
+  const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, Math.hypot(x - a, y - b)); return d; };
+
+  for (let j = 3; j < n - 3; j++) for (let i = 3; i < n - 3; i++) {
+    const a = i + 0.5, b = j + 0.5, k = at(i, j), d = climb(a, b) + (fbm(a / 6, b / 6, 501) - 0.5) * 5.5, foot = a > 54 && a < 82 && b > 27 && b < 37;
+    if (d < 19) {
+      if (d < 17.6 || (fresh[k] && b > 15)) mat[k] = Mat.Grass; else if (!mat[k] || fresh[k]) mat[k] = Mat.Sand;
+      fresh[k] = 0;
+      level[k] = 0;
+      const step = ends.findIndex((e) => d < e);
+      if (step >= 0) level[k] = PEAK - step;
+    } else if (foot) level[k] = 0;
+    // Level places the walk needs: summit, ledge, and the foot of the stairs.
+    if (inEll(a, b, 60, 15.2, 4.4, 2.9)) level[k] = PEAK;
+    if (inEll(a, b, 63.6, 11.6, 3.9, 3.9)) level[k] = PEAK;
+    if (inEll(a, b, 64, 22.6, 9.6, 2.9)) level[k] = 5;
+    if (Math.abs(a - flight) < 3 && b > 31 && b < 35) level[k] = 0;
+    // The river's own steps: spring, ledge, a shelf, the plain. The banks share its height, so the falls stand free.
+    if (Math.abs(a - spring) < 2.6 && b > 14.6 && b < 20) level[k] = b < 18 ? 8 : 5;
+    if (Math.abs(a - out) < 4 && b > 22 && b < 32) level[k] = b < 25 ? 5 : b < 28 ? 2 : 0;
+    const l = level[k];
+    if (d < 18.5 && mat[k] !== Mat.Water && mat[k] !== Mat.Sand) mat[k] = l >= 8 || (l === 7 && noise(a / 2.5, b / 2.5, 503) > 0.45) ? Mat.Snow : l >= 6 || (l >= 3 && l !== 5 && noise(a / 3, b / 3, 502) > 0.4) ? Mat.Rock : Mat.Grass;
+    const wet = (Math.abs(a - spring) < 1.1 && b > 15.6 && b < 20) || inEll(a, b, 67.2, 21.6, 3.5, 2.1) || (Math.abs(a - out) < 1.6 && b > 21 && b < 31) || inEll(a, b, out, 30, 3.2, 2) || away(river, a, b) < 1.7;
+    if (wet) { mat[k] = Mat.Water; fresh[k] = 1; if (b > 32) level[k] = 0; }
+    // The old upper stream is gone; a trail follows the new one down to the bridge.
+    const t = away(trail, a, b);
+    if (t < 3 && b > 30 && mat[k] !== Mat.Water) level[k] = 0;
+    if (t < 1.05 && mat[k] !== Mat.Water) mat[k] = Mat.Path;
+  }
+  // Nothing old may stand on a slope, in the river, on the trail, or in front of the falls.
+  for (const p of [...props.values()]) {
+    if (p.item === "shrine" || p.item === "bridge") continue;
+    const i = Math.floor(p.a), j = Math.floor(p.b);
+    let uneven = !mat[at(i, j)] && p.item !== "lily";
+    for (let q = -1; q < 2; q++) for (let r = -1; r < 2; r++) if (level[at(i + r, j + q)] !== level[at(i, j)] || (onMountain(p.a, p.b) && !mat[at(i + r, j + q)])) uneven = true;
+    if (climb(p.a, p.b) < 20 || away(trail, p.a, p.b) < 1.9 || (onMountain(p.a, p.b) && (uneven || p.b > 28))) props.delete(p.id);
+  }
+
+  // --- the pilgrims' stairs, with gates
+  w.stairs.push({ a: flight, b: 25.4, width: 1.75, steps: 25, turn: 0 }, { a: flight, b: 17.4, width: 1.75, steps: 20, turn: 0 });
+  clearing(flight - 2, flight + 2, 16, 34);
+  add("crest", 63.6, 11.6);
+  add("torii", flight, 33.5); add("torii", flight, 24.2); add("torii", 59.4, 14.6); add("stoneLantern", 56.6, 24); add("stoneLantern", 62.4, 16.4); add("bench", 62.5, 24, 0, 0); add("stoneLantern", 56.4, 33.5);
+
+  // --- trees and stones where there is room, thinner with height
+  const flat = (i: number, j: number) => { for (let y = -1; y < 2; y++) for (let x = -1; x < 2; x++) { const k = at(i + x, j + y); if (!mat[k] || mat[k] === Mat.Path || level[k] !== level[at(i, j)]) return false; } return level[at(i + 2, j + 2)] <= level[at(i, j)]; };
+  const inUse = (a: number, b: number, r: number) => [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < r);
+  for (let j = 6; j < 40; j++) for (let i = 40; i < 86; i++) {
+    const h = hash(i, j, 510), l = level[at(i, j)], a = i + 0.5, b = j + 0.5;
+    if (!onMountain(a, b) || !flat(i, j) || Math.abs(a - flight) < 2.4 || (b > 24 && a > 63 && a < 82)) continue;
+    const item: ItemId | null = l >= 8 ? null : l >= 6 ? (h < 0.2 ? "rocks" : null) : h < 0.42 ? "cedar" : h < 0.5 ? "rocks" : h < 0.58 ? "pine" : h < 0.68 ? "bush" : null;
+    if (item && !inUse(a, b, item === "cedar" ? 1.2 : 1.5)) add(item, a, b, Math.floor(hash(i, j, 511) * 2.99));
+  }
+  for (const [a, b, v] of [[65.8, 30.8, 1], [73.6, 30.2, 0], [64.8, 24.2, 2]] as const) add("rocks", a, b, v);
+  return (i, j) => climb(i, j) < 21 || level[at(i, j)] > MAX_LEVEL;
 }

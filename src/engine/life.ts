@@ -126,7 +126,7 @@ export class Life {
   /** Fresh water with room around it for a fish. */
   private isDeep(a: number, b: number): boolean {
     const { terrain } = this.s;
-    if (terrain.freshAt(a, b) === 0) return false;
+    if (terrain.freshAt(a, b) === 0 || terrain.height(a, b)) return false;
     for (const [p, q] of [[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]]) if (terrain.mat(a + p, b + q) !== Mat.Water) return false;
     return true;
   }

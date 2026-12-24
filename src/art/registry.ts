@@ -3,7 +3,7 @@ import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { foxSolids, koinoboriSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BRIDGE, bridgeSolids, lilySprite, MILL, MILL_FRAMES, millSolids } from "./works";
+import { BRIDGE, bridgeSolids, CREST, crestSolids, lilySprite, MILL, MILL_FRAMES, millSolids } from "./works";
 import { bushShades, bushSprite, cedarShades, cedarSprite, mapleSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
@@ -86,6 +86,8 @@ export const REGISTRY = {
   stoneLantern: built("Stone lantern", "Lights", round(6.5), 40, (_v, lit) => lanternSolids(lit), { facings: 1, lights: [{ a: 0, b: 0, z: 20, r: 40 }] }),
   /** Stands by the shrine; never offered in Build. Design 1 burns. */
   heartLantern: built("The old lantern", "Story", round(9), 58, (v) => heartSolids(v === 1), { variants: 2, facings: 1, lights: [{ a: 0, b: 0, z: 30, r: 76 }] }),
+  /** The top of the mountain. Not offered in Build, and nobody can move it. */
+  crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),
   paperLantern: built("Paper lantern", "Lights", round(4), 38, (_v, lit) => paperLanternSolids(lit), { lights: [{ a: 7, b: 0, z: 20, r: 44 }] }),
 } satisfies Record<string, SpriteDef>;
 
