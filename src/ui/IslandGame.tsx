@@ -6,7 +6,7 @@ import { Hud } from "./Hud";
 
 export default function IslandGame() {
   const host = useRef<HTMLDivElement>(null);
-  const error = useStore((s) => s.error);
+  const error = useStore((s) => s.error), light = useStore((s) => s.light);
 
   useEffect(() => {
     let gone = false, engine: Engine | null = null, stopPanel: (() => void) | undefined;
@@ -25,7 +25,7 @@ export default function IslandGame() {
   }, []);
 
   return (
-    <main className="island">
+    <main className={light ? "island light" : "island"}>
       <div ref={host} className="stage" role="img" aria-label="A small pixel-art island with a shrine and a cherry tree" />
       {error ? <p className="glass notice" role="alert">The island needs WebGPU or WebGL 2, and this browser could not start either. ({error})</p> : <Hud />}
     </main>

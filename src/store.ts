@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Season } from "./art/palette";
 import type { ItemId } from "./art/registry";
 import { freshStory, type PersonId, type Story } from "./engine/story";
+import type { SceneId } from "./engine/tale";
 import type { Weather } from "./engine/weather";
 
 export const MIN_ZOOM = 2;
@@ -15,13 +16,20 @@ export type Tool =
 export type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; remove(): void; deselect(): void; reset(): void; interact(which?: number): void; find(): void;
   /** Dialog buttons. */
   agree(): void; hangUp(): void;
+  /** Next page of a scene, or its end. `choice` is an id from the page. */
+  next(choice?: string): void; skip(): void; read(id: SceneId): void;
+  /** Things the player added, for the long-term aim. */
+  placed(): number;
+  newStory(): void;
+  /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
+  measure(): Promise<{ fps: number; slow: number; via: string; size: string }>;
   progress(id: PersonId): { have: number; need: number };
   sell(): void;
   /** Pay for an item once. False if there are not enough coins. */
   buy(item: ItemId): boolean;
 };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 
@@ -42,9 +50,13 @@ type State = {
   prompts: Prompt[];
   dialog: Dialog | null;
   toast: Toast | null;
+  /** A letter or a moment of the main story, shown over everything. */
+  scene: { id: SceneId; page: number; again?: boolean } | null;
   story: Story;
   canUndo: boolean; canRedo: boolean;
-  sound: boolean;
+  sound: boolean; music: boolean;
+  /** Less decoration for slow devices. Null until measured or chosen. */
+  light: boolean | null;
   /** Set by the engine once it runs. */
   act: Actions | null;
   /** Dev tuning. */
@@ -58,9 +70,23 @@ const SOUND = "pixel-island-sound";
 const heard = () => { try { return localStorage.getItem(SOUND) !== "off"; } catch { return true; } };
 export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND, on ? "on" : "off"); } catch { /* not kept */ } };
 
+/** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
+type Kept = Pick<State, "hour" | "passing" | "season" | "weather" | "zoom" | "music" | "light"> & { spot: { a: number; b: number } | null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", weather: "auto", zoom: MIN_ZOOM, music: true, light: null, spot: null };
+export function recall(): Kept {
+  try {
+    const k = { ...NEW, ...(JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept>) };
+    const ok = Number.isFinite(k.hour) && k.hour >= 0 && k.hour < 24 && ["spring", "summer", "autumn", "winter"].includes(k.season) && ["auto", "clear", "rain", "snow", "windy"].includes(k.weather)
+      && Number.isInteger(k.zoom) && k.zoom >= MIN_ZOOM && k.zoom <= MAX_ZOOM && [k.passing, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
+    return ok ? k : NEW;
+  } catch { return NEW; }
+}
+export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* not kept */ } };
+const { spot: _spot, ...kept } = recall();
+
 export const useStore = create<State>((set) => ({
-  hour: 15.5, passing: false, season: "spring", weather: "auto", zoom: 2, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), act: null, wind: 1, clouds: 0.3,
+  ...kept, ready: false, error: null, notice: null,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set({ zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(z))) }),
 }));

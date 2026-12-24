@@ -1,3 +1,5 @@
+import { BAR, bar, secondsPerBeat, type Mood, type Note } from "./music";
+
 type Cue = "place" | "blocked" | "erase" | "paint" | "pick" | "undo" | "step" | "bell" | "splash" | "cast" | "bite" | "catch" | "coin" | "talk" | "cut";
 
 /** Everything is synthesized. Nothing exists until the first click, because browsers forbid it. */
@@ -7,7 +9,12 @@ export class Sound {
   private last = 0;
   private rainGain: GainNode | null = null;
   private wet = 0;
-  constructor(private on: boolean) {}
+  private band: GainNode | null = null;
+  private echo: GainNode | null = null;
+  private bars = Math.floor(Math.random() * 8) * 32;
+  private nextBar = 0;
+  constructor(private on: boolean, private music: boolean) {}
+
 
   /** Call from a user gesture. */
   wake(): void {
@@ -16,6 +23,14 @@ export class Sound {
     const ctx = (this.ctx = new AudioContext()), out = (this.out = ctx.createGain());
     out.gain.value = 0.5;
     out.connect(ctx.destination);
+    // Music goes through a soft echo.
+    const band = (this.band = ctx.createGain()), echo = (this.echo = ctx.createGain()), delay = ctx.createDelay(1), back = ctx.createGain(), soft = ctx.createBiquadFilter();
+    band.gain.value = this.music ? 1 : 0;
+    delay.delayTime.value = 0.41; back.gain.value = 0.42; soft.type = "lowpass"; soft.frequency.value = 1900;
+    band.connect(out);
+    echo.connect(delay).connect(soft).connect(back).connect(delay);
+    soft.connect(band);
+    this.nextBar = ctx.currentTime + 1.2;
     // Surf and leaves: looped noise through slowly moving filters.
     const noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), d = noise.getChannelData(0);
     for (let i = 0, v = 0; i < d.length; i++) { v = v * 0.96 + (Math.random() * 2 - 1) * 0.04; d[i] = v * 5; }
@@ -35,6 +50,47 @@ export class Sound {
   set(on: boolean): void {
     this.on = on;
     if (on) this.wake(); else void this.ctx?.suspend();
+  }
+  setMusic(on: boolean): void {
+    this.music = on;
+    if (!this.ctx || !this.band) return;
+    this.band.gain.setTargetAtTime(on ? 1 : 0, this.ctx.currentTime, 0.4);
+    this.nextBar = Math.max(this.nextBar, this.ctx.currentTime + 0.3);
+  }
+  /** Keep a bar of music ahead of the clock. Called every frame. */
+  score(mood: Mood): void {
+    const { ctx } = this;
+    if (!ctx || !this.on || !this.music || this.nextBar > ctx.currentTime + 0.4) return;
+    // After a hidden tab, go on from now instead of catching up.
+    const start = Math.max(this.nextBar, ctx.currentTime + 0.05), beat = secondsPerBeat(mood);
+    for (const n of bar(this.bars++, mood)) this.sing(n, start + n.beat * beat, n.long * beat);
+    this.nextBar = start + BAR * beat;
+  }
+  private sing(n: Note, t: number, long: number): void {
+    const ctx = this.ctx!, f = 440 * 2 ** ((n.midi - 69) / 12), g = ctx.createGain(), o = ctx.createOscillator(), end = t + long;
+    g.connect(this.band!); g.connect(this.echo!);
+    o.frequency.value = f;
+    o.connect(g);
+    if (n.voice === "pluck") {
+      // A bright second string that dies quickly gives the attack.
+      const p = ctx.createOscillator(), q = ctx.createGain();
+      o.type = "triangle"; p.type = "sawtooth"; p.frequency.value = f * 2.003;
+      q.gain.setValueAtTime(0.055 * n.gain, t); q.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      p.connect(q).connect(this.band!);
+      p.start(t); p.stop(t + 0.18);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.17 * n.gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, end);
+    } else {
+      const peak = (n.voice === "low" ? 0.13 : 0.075) * n.gain;
+      o.type = n.voice === "low" ? "triangle" : "sine";
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + long * 0.25); g.gain.linearRampToValueAtTime(0.0001, end);
+      if (n.voice === "flute") {
+        const v = ctx.createOscillator(), a = ctx.createGain();
+        v.frequency.value = 4.6; a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(f * 0.006, t + long * 0.5);
+        v.connect(a).connect(o.frequency);
+        v.start(t); v.stop(end);
+      }
+    }
+    o.start(t); o.stop(end);
   }
   /** 0..1 */
   setRain(v: number): void {

@@ -14,7 +14,8 @@
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
 - [ ] Sort-order debug overlay, screenshot button, export/import
-- [ ] Measure 60 fps on a real laptop and phone, and 10 minutes of memory
+- [x] Season, hour, weather, position and settings survive a reload; generated music; speed test and light mode; main story up to the first answer
+- [ ] Measure 60 fps on a real laptop and phone (Menu, Speed test), and 10 minutes of memory
 
 ## Frame
 0. `shore → shoreMap`: distance-to-land pieces for what is on screen, read by the water shader.
@@ -47,12 +48,23 @@ An `Edit` is one before/after pair for a tile or an object. A command is a list 
 - `story.ts` is pure state plus rules: requests, progress, hand-in, sale, what bites. `npm run check` tests it. It saves under its own key, so an old island save still loads and Start over keeps coins.
 - Written requests come first (3 or 4 each), then small deliveries drawn from a hash, without end.
 - "Near home" counts only things the player added, read from the island each time, so nothing is tracked twice.
-- Harvested rice is the `fresh` flag on a paddy tile. Only ripe (autumn) fields are cut; all grow back when autumn ends, at midnight, and on reload.
+- Harvested rice is the `fresh` flag on a paddy tile. Only ripe (autumn) fields are cut; all grow back when autumn ends and at midnight.
 - `price` in the registry is what locks an item. Requests never ask for a priced item.
+
+## Main story
+Premise: grandmother Sayo took the morning boat to see the other side of the sea. Her lantern burns an answer, not oil: why do you get up in the morning?
+- `tale.ts` holds all words and rules. Steps: 0 letter, 1 find Yuki, 2 earn four lights (two favours each), 3 light the lantern in the evening, 4 live with the answer.
+- Four sides of one question: Haru what you love, Jiro what you do well, Yuki what others need, Mika what keeps you.
+- The answer (`REASONS`) sets a long-term aim with three goals. Each brings a postcard and coins. The answer can be changed at the lantern at any time.
+- The lantern is a placed object with the fixed id -2, outside the saved island: it cannot be moved, removed or sold, and it takes the nearest free ground if something was built there.
+- Hooks for later chapters: Sayo's return, a boat to other islands, and the people's own reasons.
+
+## Music
+`music.ts` is pure: bar number + mood (hour, season, rain) in, notes out. Bright five-note scale by day in spring and summer, darker one at night, in autumn and winter. `Sound.score` keeps one bar ahead of the clock.
 
 ## Files
 - `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `works` (bridge, mill, lilies), `critters`, `fish`, `rewards`, `grass`, and `registry` (every object)
-- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `walker`, `story`, `life`, `weather`, `engine`
+- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `walker`, `story`, `tale`, `music`, `life`, `weather`, `engine`
 - `src/ui/`: React shell, HUD, icons, thumbnails, sprite lab, dev panel. `src/store.ts`: zustand
 - `scripts/`: `check.ts`, `shots.mts` (Playwright), `preview.ts`, `standalone.mjs` (single HTML file)
 

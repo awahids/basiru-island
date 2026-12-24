@@ -24,6 +24,31 @@ export function lanternSolids(lit: boolean): Solid[] {
   ];
 }
 
+/** The old lantern of the story, dark or burning. Four small niches in its base hold the four lights. */
+export function heartSolids(burns: boolean): Solid[] {
+  const { stone, paper, maple, lacquer, roof } = R;
+  const carved: Solid["paint"] = (a, b, z, f) => step(f === "top" ? stone[4] : f === "left" ? stone[3] : stone[1], cell(a - b, z * 1.4, 5, 4, 133).id > 0.76 ? -1 : 0);
+  const block = (r: number, z0: number, z1: number, paint = carved) => box(-r, r, -r, r, z0, z1, paint);
+  const ledge: Solid["paint"] = (a, b, z, f) => {
+    if (f === "top") return stone[4];
+    // Two small niches on each side that can be seen.
+    const u = f === "left" ? a : b, d = Math.hypot(Math.abs(u) - 3.6, z - 23);
+    return d < 1.9 ? (burns ? (d < 1 ? paper[3] : paper[1]) : stone[0]) : carved(a, b, z, f);
+  };
+  const fire: Solid["paint"] = (a, b, z, f) => {
+    const u = f === "left" ? a : b;
+    if (f === "top" || Math.abs(u) > 4.4 || z < 28 || z > 38) return f === "top" ? lacquer[3] : f === "left" ? lacquer[2] : lacquer[1];
+    if (Math.abs(u) < 0.6 || Math.abs(z - 33) < 0.6) return lacquer[f === "left" ? 1 : 0];
+    return burns ? (Math.hypot(u, z - 33) < 3.4 ? paper[3] : paper[2]) : maple[0];
+  };
+  return [
+    block(9, 0, 3), block(7, 3, 6), block(3.6, 6, 18), block(7.6, 18, 27, ledge), block(5.8, 27, 40, fire),
+    hipRoof(12, 40, 53, (a, b, z, f) => f === "left" ? roof[2] : f === "right" ? roof[0] : Math.abs(Math.abs(a) - Math.abs(b)) < 0.9 && a > 0 && b > 0 ? roof[4]
+      : b > Math.abs(a) ? (z < 42 ? roof[4] : Math.floor(z / 2) % 2 ? roof[3] : roof[2]) : a > Math.abs(b) ? (z < 42 ? roof[1] : roof[1]) : roof[3]),
+    block(1.8, 51, 57, (_a, _b, _z, f) => maple[f === "top" ? 4 : f === "left" ? 3 : 2]),
+  ];
+}
+
 // --- rocks ----------------------------------------------------------------------------------------
 const ROCKS: [number, number, number, number][][] = [
   [[0, -6, 12, 10]],

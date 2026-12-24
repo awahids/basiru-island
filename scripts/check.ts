@@ -7,6 +7,8 @@ import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
+import { BAR, bar, scaleOf } from "../src/engine/music";
+import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
 import { Mat, seededWorld, START } from "../src/engine/world";
@@ -83,6 +85,21 @@ assert.equal(paid.fish.aji, 0); assert.equal(paid.coins, 23 + 24); assert.equal(
 for (const sea of [true, false]) for (const hour of [3, 12, 22]) for (const rain of [true, false]) for (let r = 0; r <= 1; r += 0.05) assert(bite(sea, hour, rain, r));
 const catchable = new Set([true, false].flatMap((sea) => [3, 12].flatMap((h) => Array.from({ length: 60 }, (_, i) => bite(sea, h, true, i / 60)))));
 assert.equal(catchable.size, FISH_IDS.length, "every fish can be caught");
+
+// The main story: every scene has words, each answer has reachable aims, and the tale only moves forward.
+for (const reason of REASON_IDS) {
+  const t = { ...freshTale(), step: 4 as const, reason, lights: [...PERSON_IDS] };
+  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...PERSON_IDS.map((p) => `light:${p}` as const)] as const) for (const p of scene(id, t)) assert(p.text.length > 10 && p.text.length < 260, id);
+  for (let tier = 0; tier < 3; tier++) assert.equal(aim({ ...st, tale: { ...t, tier, base: 5 } }, 5)!.need, REASONS[reason].goals[tier]);
+  assert.equal(aim({ ...st, tale: { ...t, tier: 3 } }, 0), null);
+}
+assert(!lightReady(st, "haru"), "no lights before Yuki explains them");
+assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
+
+// Music: notes stay in the scale and in a singable range.
+for (const hour of [12, 22]) for (const season of ["spring", "winter"] as const) for (let n = 0; n < 96; n++) for (const v of bar(n, { hour, season, rain: 0 })) {
+  assert(scaleOf({ hour, season, rain: 0 }).includes((v.midi - 62 + 120) % 12) && v.midi >= 38 && v.midi < 96 && v.beat >= 0 && v.beat < BAR);
+}
 
 const bytes = new Uint8Array(PALETTE_SIZE * PALETTE_ROWS * 4);
 for (let h = 0; h < 24; h += 0.25) writePalette(bytes, gradeAt(h), "spring");

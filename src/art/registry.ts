@@ -1,4 +1,4 @@
-import { bannerSolids, benchSolids, fenceSolids, flowerSprite, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
+import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { foxSolids, koinoboriSolids, wellSolids } from "./rewards";
@@ -10,7 +10,7 @@ export type Look = { variant: number; frame: number; facing: number; lit: boolea
 export type Lamp = { a: number; b: number; z: number; r: number };
 /** Extent in ground units around the anchor. */
 export type Footprint = { a0: number; a1: number; b0: number; b1: number };
-export type Category = "Nature" | "Houses" | "Decor" | "Lights";
+export type Category = "Nature" | "Houses" | "Decor" | "Lights" | "Story";
 type Shades = (a: number, b: number) => boolean;
 /** Everything game code knows about an object. The drawing behind a key can be swapped without touching the engine. */
 export type SpriteDef = {
@@ -84,6 +84,8 @@ export const REGISTRY = {
   fox: built("Fox guardian", "Decor", round(7), 34, foxSolids, { price: 60 }),
   koinobori: built("Carp streamers", "Decor", round(4), 74, (_v, _l, frame) => koinoboriSolids(frame), { price: 90, frames: SWAY_FRAMES }),
   stoneLantern: built("Stone lantern", "Lights", round(6.5), 40, (_v, lit) => lanternSolids(lit), { facings: 1, lights: [{ a: 0, b: 0, z: 20, r: 40 }] }),
+  /** Stands by the shrine; never offered in Build. Design 1 burns. */
+  heartLantern: built("The old lantern", "Story", round(9), 58, (v) => heartSolids(v === 1), { variants: 2, facings: 1, lights: [{ a: 0, b: 0, z: 30, r: 76 }] }),
   paperLantern: built("Paper lantern", "Lights", round(4), 38, (_v, lit) => paperLanternSolids(lit), { lights: [{ a: 7, b: 0, z: 20, r: 44 }] }),
 } satisfies Record<string, SpriteDef>;
 

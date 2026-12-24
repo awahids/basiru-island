@@ -7,7 +7,7 @@ import type { Weather } from "../engine/weather";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { Icon, type IconName } from "./icons";
 import { drawThumb } from "./thumbs";
-import { Bag, Coin, DialogBox, Prompts, Purse, ToastLine } from "./Village";
+import { Aim, Bag, Coin, DialogBox, Prompts, Purse, SceneCard, ToastLine } from "./Village";
 
 const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
@@ -124,14 +124,27 @@ function ContextBar() {
 }
 
 function Menu({ close }: { close: () => void }) {
-  const act = useStore((s) => s.act), [sure, setSure] = useState(false);
+  const act = useStore((s) => s.act), music = useStore((s) => s.music), light = useStore((s) => s.light), set = useStore((s) => s.set);
+  const [sure, setSure] = useState<"island" | "story" | null>(null), [speed, setSpeed] = useState<string | null>(null), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const test = () => {
+    setSpeed("Measuring for five seconds...");
+    void act?.measure().then((m) => { if (alive.current) setSpeed(`${m.fps} frames per second, slowest ${m.slow} ms, ${m.via}, ${m.size}`); });
+  };
   return (
     <section className="glass panel menu" id="menu" aria-label="Menu">
-      <p>Your island and your bag save themselves in this browser.</p>
+      <div className="chips">
+        <button aria-pressed={music} onClick={() => set({ music: !music })}>Music</button>
+        <button aria-pressed={!!light} onClick={() => set({ light: !light })}>Light mode</button>
+        <button disabled={!!speed?.startsWith("M")} onClick={test}>Speed test</button>
+      </div>
+      {speed && <p role="status" className="speed">{speed}</p>}
+      <p>Your island, story and settings save themselves in this browser.</p>
       {sure
-        ? <div className="chips"><button onClick={() => { act?.reset(); close(); }} aria-pressed="true">Yes, start over</button><button onClick={() => setSure(false)}>Keep my island</button></div>
-        : <div className="chips"><button onClick={() => setSure(true)}>Start over</button></div>}
-      {sure && <p>Everything you changed goes back. Your coins and bag stay. Undo can still bring the island back until you leave.</p>}
+        ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{sure === "island" ? "Yes, clear the island" : "Yes, new story"}</button><button onClick={() => setSure(null)}>Never mind</button></div>
+        : <div className="chips"><button onClick={() => setSure("island")}>Clear my island</button><button onClick={() => setSure("story")}>Begin the story again</button></div>}
+      {sure === "story" && <p>The letter comes again and everyone meets you anew. Your island, coins and bag stay.</p>}
+      {sure === "island" && <p>Everything you changed goes back. Your story, coins and bag stay. Undo can still bring the island back until you leave.</p>}
     </section>
   );
 }
@@ -139,7 +152,7 @@ function Menu({ close }: { close: () => void }) {
 type Panel = "build" | "sky" | "menu" | "bag" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), notice = useStore((s) => s.notice);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
   const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
@@ -147,8 +160,8 @@ export function Hud() {
   useEffect(() => {
     if (busy && innerHeight < 860 && innerWidth < 700) setPanel((p) => (p === "build" ? null : p));
     if (busy || selected || prompts.length) setHint(false);
-    if (dialog) setPanel(null);
-  }, [busy, tool, selected, prompts, dialog]);
+    if (dialog || scene) setPanel(null);
+  }, [busy, tool, selected, prompts, dialog, scene]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
   if (!ready) return <Loading />;
   const open = (p: Panel) => { setPanel(panel === p ? null : p); setHint(false); };
@@ -156,15 +169,16 @@ export function Hud() {
     <button aria-label={label} title={label} aria-pressed={on} aria-expanded={controls ? on : undefined} aria-controls={controls} disabled={disabled} onClick={onClick}><Icon name={icon} /></button>;
   return (
     <>
+      <SceneCard touch={touch} />
       <div className="glass bar zoom" role="group" aria-label="Zoom">
         <Tool icon="plus" label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
         <Tool icon="minus" label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
         <Tool icon="person" label="Go to the villager" onClick={() => act?.find()} />
       </div>
-      <div className="corner"><Purse on={panel === "bag"} onClick={() => open("bag")} /><ToastLine /></div>
+      <div className="corner"><Purse on={panel === "bag"} onClick={() => open("bag")} />{panel !== "bag" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : <ContextBar />}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help."}</p>}
         {panel === "bag" && <Bag />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}

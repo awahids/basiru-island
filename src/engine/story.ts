@@ -1,10 +1,11 @@
 import { FISH, FISH_IDS, type FishId } from "../art/fish";
 import { hash } from "../art/noise";
 import { def, ITEMS, type ItemId } from "../art/registry";
+import { freshTale, REASON_IDS, type Tale } from "./tale";
 
 /** The people of the village. `who` picks the outfit; `home` is where they potter about, in tiles. */
 export const PEOPLE = {
-  yuki: { name: "Yuki", who: 4, home: { a: 48.4, b: 49.4 } },
+  yuki: { name: "Yuki", who: 4, home: { a: 51.4, b: 49.6 } },
   jiro: { name: "Old Jiro", who: 2, home: { a: 61.6, b: 55.8 } },
   haru: { name: "Haru", who: 1, home: { a: 56.5, b: 73.2 } },
   mika: { name: "Mika", who: 3, home: { a: 77, b: 82 } },
@@ -71,10 +72,11 @@ export type Story = {
   did: { bell: number; feed: number };
   /** `mark` is the count of `did` when a request was taken. */
   people: Record<PersonId, { stage: number; taken: boolean; mark: number }>;
+  tale: Tale;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -135,11 +137,15 @@ export function saveStory(s: Story): void {
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* not kept */ }
 }
 const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e7;
+const goodTale = (t: Tale): boolean => [0, 1, 2, 3, 4].includes(t.step) && t.lights.every((p) => PERSON_IDS.includes(p)) && new Set(t.lights).size === t.lights.length
+  && (t.step === 4 ? REASON_IDS.includes(t.reason!) : t.reason === null) && [t.base, t.tier, t.caught, t.reaped].every(count);
 export function loadStory(): Story {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Story | null;
+    // Saves from before the main story existed begin it now, with everything they had.
+    if (s) s.tale ??= freshTale();
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark));
+      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && goodTale(s.tale);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }
