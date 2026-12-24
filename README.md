@@ -11,6 +11,6 @@ npm run standalone # dist/index.html, one self-contained file
 
 Sprite review sheet: http://localhost:3000/dev/sprites
 
-Drag or WASD/arrows to pan, wheel or pinch to zoom. Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. Space + drag or two fingers pan while a tool is active. The island saves itself in the browser.
+Walk with WASD/arrows, or click/tap the ground. E does what the prompt says. Drag to look around, wheel or pinch to zoom. Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser.
 
 Read `docs/STYLE.md` and `docs/PLAN.md` first.

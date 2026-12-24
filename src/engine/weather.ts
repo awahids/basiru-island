@@ -1,0 +1,36 @@
+import type { Season } from "../art/palette";
+import type { Grade } from "./grade";
+
+export type Weather = "auto" | "clear" | "rain" | "snow" | "windy";
+export type Sky = Exclude<Weather, "auto">;
+const ODDS: Record<Season, [Sky, number][]> = {
+  spring: [["clear", 0.55], ["rain", 0.2], ["windy", 0.25]], summer: [["clear", 0.62], ["rain", 0.26], ["windy", 0.12]],
+  autumn: [["clear", 0.42], ["rain", 0.24], ["windy", 0.34]], winter: [["clear", 0.38], ["snow", 0.5], ["windy", 0.12]],
+};
+
+/** Decides what the sky does and eases between states. */
+export class Climate {
+  sky: Sky = "clear";
+  /** 0..1 how strong rain, snow and wind are right now. */
+  rain = 0; snow = 0; gale = 0;
+  private left = 50;
+
+  update(dt: number, chosen: Weather, season: Season): void {
+    if (chosen !== "auto") { this.sky = chosen; this.left = 40; } else if ((this.left -= dt) <= 0) {
+      let r = Math.random();
+      this.sky = ODDS[season].find(([, p]) => (r -= p) <= 0)?.[0] ?? "clear";
+      this.left = 45 + Math.random() * 60;
+    }
+    const ease = (v: number, on: boolean) => { const goal = on ? 1 : 0, d = goal - v; return Math.abs(d) < 0.004 ? goal : v + d * (1 - Math.exp(-dt * 0.9)); };
+    this.rain = ease(this.rain, this.sky === "rain");
+    this.snow = ease(this.snow, this.sky === "snow");
+    this.gale = ease(this.gale, this.sky === "windy");
+  }
+  /** Overcast light: grey-blue and flat. */
+  tint(g: Grade): Grade {
+    const k = Math.max(this.rain, this.snow * 0.55);
+    if (!k) return g;
+    const m = (v: number[], by: number[]) => v.map((x, i) => x * (1 + (by[i] - 1) * k));
+    return { ...g, light: m(g.light, [0.76, 0.84, 0.92]), shadow: m(g.shadow, [0.84, 0.9, 1]), saturation: g.saturation * (1 - 0.2 * k), glow: Math.max(g.glow, this.rain * 0.34) };
+  }
+}

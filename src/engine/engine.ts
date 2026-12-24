@@ -1,25 +1,29 @@
 import {
-  autoDetectRenderer, Container, Mesh, MeshGeometry, Particle, ParticleContainer, RenderTexture, Shader, Sprite as PixiSprite,
-  Texture, type Renderer,
+  autoDetectRenderer, Container, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
-import { petalSprite, puffSprite, TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
-import { LEVEL, TILE, type Sprite } from "../art/iso";
+import { targetSprite, villagerShades, villagerSprite } from "../art/critters";
+import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
+import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
 import { fbm, hash, noise } from "../art/noise";
 import { PALETTE_SIZE, R } from "../art/palette";
-import { def, drawShadow, footprintOf, lampsOf, type Footprint, type ItemId } from "../art/registry";
+import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
 import { Terrain } from "../art/terrain";
-import { rememberSound, type Brush, type Store } from "../store";
+import { BRIDGE, bridgeDeck } from "../art/works";
+import { rememberSound, type Brush, type Prompt, type Store } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
 import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./grade";
+import { Life } from "./life";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
-import { Mat, MAX_LEVEL, seededWorld, START, type Prop, type Tile, type World } from "./world";
+import { Walker, type Ground } from "./walker";
+import { Climate } from "./weather";
+import { Mat, MAX_LEVEL, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 const TICK = 1 / 12; // animation clock: every sprite and water frame changes on this beat
-const PETALS = 60, PUFFS = 24, MAX_LAMPS = 24;
+const MAX_LAMPS = 24;
 /** Real seconds for one island day while time passes. */
 const DAY_SECONDS = 240;
 /** Whole-pixel hop of a freshly placed object, one step per beat. */
@@ -30,8 +34,8 @@ const BUDGET = { load: 60, edit: 18, idle: 7 };
 /** Brushes that change the shape of the land. They need at least 2x2 tiles. */
 const SHAPING = new Set<Brush>(["raise", "lower", "flatten", "water"]);
 
-type Placed = { prop: Prop; sprites: PixiSprite[]; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean };
-type Petal = { p: Particle; z: number; a: number; b: number; spin: number; rest: number };
+/** `near`: the part in front of a walker, for objects drawn in two layers. `thin`: see-through because the villager is behind it. */
+type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean };
 type Spot = { a: number; b: number };
 
 /** Tileable noise lookups. r: slow noise, g: glint phase, b: caustic noise, a: clouds. */
@@ -110,11 +114,22 @@ export class Engine {
   private readonly paletteSource = source(this.paletteBytes, PALETTE_SIZE, PALETTE_ROWS);
 
   private readonly atlas = new Atlas();
-  private readonly petalFrames: Texture[];
-  private readonly puffFrames: Texture[];
-  private readonly petals: Petal[] = [];
-  private readonly puffs: { p: Particle; x: number; y: number; vx: number; age: number }[] = [];
-  private bits!: ParticleContainer;
+  private readonly life: Life;
+  private readonly climate = new Climate();
+  private readonly drift = { x: 0, y: 0 };
+  private readonly viewRect = { x: 0, y: 0, w: 0, h: 0 };
+  private pointer: { x: number; y: number; at: number } | null = null;
+
+  // The villager.
+  private readonly ground: Ground;
+  private readonly walker: Walker;
+  private readonly body = new PixiSprite();
+  private readonly bodyShade: PixiSprite;
+  private readonly flag = new PixiSprite({ visible: false });
+  private readonly cuts = new Map<string, Texture>();
+  /** Camera offset from the villager while following; null once the player drags the view away. */
+  private follow: { x: number; y: number } | null = null;
+  private feedSpot: Spot | null = null;
   private readonly sound: Sound;
 
   // World state. `seed` never changes; saves hold only the difference.
@@ -142,7 +157,7 @@ export class Engine {
   private editing = 0;
 
   /** Camera center in art pixels; fractional. Only the final blit ever sees the fraction. */
-  private cam = { x: (START.a - START.b) * TILE, y: ((START.a + START.b) / 2) * TILE - LEVEL };
+  private cam = { x: (WAKE.a - WAKE.b) * TILE, y: ((WAKE.a + WAKE.b) / 2) * TILE - LEVEL * 2 };
   private velocity = { x: 0, y: 0 };
   private panning = false;
   private readonly keys = new Set<string>();
@@ -174,8 +189,6 @@ export class Engine {
 
     // Particles first: they must share one atlas page.
     const tufts = Array.from({ length: TUFT_VARIANTS }, (_, v) => Array.from({ length: TUFT_FRAMES }, (_, f) => this.atlas.get(`tuft:${v}:${f}`, () => tuftSprite(v, f), { tight: false }).texture));
-    this.petalFrames = Array.from({ length: 4 }, (_, f) => this.atlas.get(`petal:${f}`, () => petalSprite(f), { tight: false }).texture);
-    this.puffFrames = Array.from({ length: 4 }, (_, f) => this.atlas.get(`puff:${f}`, () => puffSprite(f), { tight: false }).texture);
     this.chunks = new Chunks(this.terrain, tufts, (a, b) => this.isCovered(a, b));
 
     const pattern = source(patternBytes(), 256, 256);
@@ -203,12 +216,28 @@ export class Engine {
         },
       }),
     });
-    this.addBits();
-    this.view.addChild(this.chunks.ground, this.chunks.tufts, this.shadows, this.marks, this.objects, this.bits);
+    this.life = new Life({
+      terrain: this.terrain, atlas: this.atlas, climate: this.climate, objects: this.objects, shadows: this.shadows, wind: this.wind, view: this.viewRect,
+      seen: () => this.seen.map((p) => ({ item: p.prop.item, facing: p.prop.facing, a: p.prop.a * TILE, b: p.prop.b * TILE, x: p.x, y: p.y, entry: p.entry })),
+      covered: (a, b) => this.isCovered(a, b),
+      scares: () => {
+        const w = this.walker, out = w.moving ? [{ x: w.a - w.b, y: (w.a + w.b) / 2 - w.h, r: 46 }] : [];
+        if (this.pointer && performance.now() - this.pointer.at < 400) out.push({ x: this.pointer.x, y: this.pointer.y, r: 22 });
+        return out;
+      },
+    });
+    this.view.addChild(this.life.under, this.chunks.ground, this.chunks.tufts, this.shadows, this.marks, this.objects, this.life.bits);
     this.scene.addChild(this.waterMesh, this.view);
     this.shoreScene.addChild(this.chunks.shore);
     this.screen.addChild(this.blit);
     for (const p of this.world.props.values()) this.addProp(p);
+    this.ground = this.makeGround();
+    this.walker = new Walker(this.ground, WAKE.a * TILE, WAKE.b * TILE);
+    const shade = this.atlas.get("shadow:villager", () => shadowSprite(villagerShades), { shade: true });
+    this.bodyShade = this.shadows.addChild(new PixiSprite({ texture: shade.texture, blendMode: "add" }));
+    this.bodyShade.pivot.set(shade.ax, shade.ay);
+    this.objects.addChild(this.body);
+    this.marks.addChild(this.flag);
 
     host.appendChild(renderer.canvas);
     renderer.canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0";
@@ -218,7 +247,7 @@ export class Engine {
     store.setState({
       act: {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
-        rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(),
+        rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: () => this.interact(), find: () => this.find(),
       },
     });
     this.raf = requestAnimationFrame(this.loop);
@@ -237,7 +266,7 @@ export class Engine {
       () => d.draw({ variant, frame, facing, lit, winter }), style);
   }
   /** Small things are one sprite sorted by their center. Buildings are cut into strips, each sorted by the wall it shows. */
-  private dress(sprites: PixiSprite[], e: AtlasEntry, p: Pick<Prop, "item" | "a" | "b" | "facing">, x: number, y: number): void {
+  private dress(sprites: PixiSprite[], e: AtlasEntry, p: Pick<Prop, "item" | "a" | "b" | "facing">, x: number, y: number, back = false): void {
     const f = footprintOf(p.item, p.facing), base = (p.a + p.b) * TILE, left = x - e.ax, top = y - e.ay;
     const wide = Math.max(f.a1, f.b1, -f.a0, -f.b0) > 9, textures = wide ? this.atlas.slices(e) : [e.texture];
     while (sprites.length < textures.length) sprites.push(this.objects.addChild(new PixiSprite()));
@@ -248,14 +277,14 @@ export class Engine {
       s.position.set(left + i * SLICE, top);
       if (!wide) { s.zIndex = base; return; }
       const X = Math.max(f.a0 - f.b1, Math.min(f.a1 - f.b0, i * SLICE + SLICE / 2 - e.ax));
-      s.zIndex = base + (X <= f.a1 - f.b1 ? X + 2 * f.b1 : 2 * f.a1 - X);
+      // Front edge of the footprint in this column, or the back edge for a floor that people stand on.
+      s.zIndex = base + (back ? Math.max(X + 2 * f.b0, 2 * f.a0 - X) : Math.min(X + 2 * f.b1, 2 * f.a1 - X));
     });
   }
   private addProp(prop: Prop): Placed {
     const { x, y } = this.pixelOf(prop.a * TILE, prop.b * TILE), entry = this.lookUp(prop, 0), d = def(prop.item);
-    const placed: Placed = { prop, sprites: [], shadow: null, entry, x, y, frame: 0, hop: HOP.length, shown: false };
-    this.dress(placed.sprites, entry, prop, x, y);
-    for (const s of placed.sprites) s.visible = false;
+    const placed: Placed = { prop, sprites: [], near: [], thin: false, shadow: null, entry, x, y, frame: 0, hop: HOP.length, shown: false };
+    this.clothe(placed, y);
     if (d.shades) {
       const v = prop.variant % d.variants, f = prop.facing % d.facings, s = this.atlas.get(`shadow:${prop.item}:${v}:${f}`, () => drawShadow(prop.item, v, f)!, { shade: true });
       placed.shadow = this.shadows.addChild(new PixiSprite({ texture: s.texture, x: x - s.ax, y: y - s.ay, blendMode: "add", visible: false }));
@@ -268,7 +297,7 @@ export class Engine {
   private removeProp(id: number): void {
     const p = this.placed.get(id);
     if (!p) return;
-    for (const s of p.sprites) s.destroy();
+    for (const s of [...p.sprites, ...p.near]) s.destroy();
     p.shadow?.destroy();
     this.placed.delete(id);
     this.eachTile(p.prop, (k) => this.grid.get(k)?.delete(id));
@@ -276,9 +305,19 @@ export class Engine {
   }
   private redress(p: Placed): void {
     const tint = p.prop.id === this.hover ? 2 : p.prop.id === this.store.getState().selected?.id ? 3 : undefined;
-    p.entry = this.lookUp(p.prop, p.frame, { tint });
-    this.dress(p.sprites, p.entry, p.prop, p.x, p.y - (HOP[p.hop] ?? 0));
+    this.clothe(p, p.y - (HOP[p.hop] ?? 0), { tint, sheer: p.thin });
+  }
+  private clothe(p: Placed, y: number, style: Style = {}): void {
+    p.entry = this.lookUp(p.prop, p.frame, style);
+    const { layers } = def(p.prop.item);
+    if (layers) {
+      const winter = this.store.getState().season === "winter", look = { variant: 0, frame: 0, facing: p.prop.facing % 2, lit: this.lit, winter };
+      const part = (name: "floor" | "near") => this.atlas.get([p.prop.item, name, look.facing, winter, style.tint ?? ""].join(":"), () => layers[name](look), { tint: style.tint });
+      this.dress(p.sprites, part("floor"), p.prop, p.x, y, true);
+      this.dress(p.near, part("near"), p.prop, p.x, y);
+    } else this.dress(p.sprites, p.entry, p.prop, p.x, y);
     for (const s of p.sprites) s.visible = p.shown;
+    for (const s of p.near) s.visible = p.shown;
   }
 
   /** Tiles an object touches. */
@@ -300,11 +339,12 @@ export class Engine {
   }
   /** Can this stand here? Dry, level, not overlapping, and not hidden behind rising ground. */
   private fits(p: Pick<Prop, "item" | "a" | "b" | "facing">, ignore = -1): boolean {
-    const f = footprintOf(p.item, p.facing), a = p.a * TILE, b = p.b * TILE, h = this.terrain.height(a, b);
-    for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) {
+    const f = footprintOf(p.item, p.facing), a = p.a * TILE, b = p.b * TILE, h = this.terrain.height(a, b), { on } = def(p.item);
+    if (on === "span" && !this.spans(f, a, b)) return false;
+    if (on !== "span") for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) {
       for (let x = f.a0; ; x = Math.min(x + 5, f.a1)) {
         const m = this.terrain.mat(a + x, b + y);
-        if (m === Mat.Water || m > Mat.Paddy || this.terrain.height(a + x, b + y) !== h) return false;
+        if (on === "water" ? m !== Mat.Water : m === Mat.Water || m > Mat.Paddy || this.terrain.height(a + x, b + y) !== h) return false;
         if (x >= f.a1) break;
       }
       if (y >= f.b1) break;
@@ -321,6 +361,148 @@ export class Engine {
     return free;
   }
 
+  /** Both ends on the lowest land, water somewhere between. */
+  private spans(f: Footprint, a: number, b: number): boolean {
+    const alongA = f.a1 - f.a0 > f.b1 - f.b0, end = (t: number, s: number) => (alongA ? [a + t, b + s] : [a + s, b + t]) as [number, number];
+    const [t0, t1, s0, s1] = alongA ? [f.a0, f.a1, f.b0, f.b1] : [f.b0, f.b1, f.a0, f.a1];
+    for (const t of [t0 + 2, t1 - 2]) for (const s of [s0 + 4, 0, s1 - 4]) {
+      const m = this.terrain.mat(...end(t, s));
+      if (m === Mat.Water || m > Mat.Paddy || this.terrain.height(...end(t, s))) return false;
+    }
+    let wet = false;
+    for (let t = t0 + 8; t < t1 - 8; t += 4) { if (this.terrain.mat(...end(t, 0)) === Mat.Water) wet = true; if (this.terrain.height(...end(t, 0))) return false; }
+    return wet;
+  }
+
+  // --- the villager -----------------------------------------------------------------------------------
+
+  private makeGround(): Ground {
+    const n = this.world.size, span = n * TILE;
+    const near = function* (this: Engine, a: number, b: number): Generator<Prop> {
+      const i = Math.floor(a / TILE), j = Math.floor(b / TILE);
+      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) for (const id of this.grid.get((j + q) * n + i + p) ?? []) yield this.placed.get(id)!.prop;
+    }.bind(this);
+    /** Height of a bridge deck here, if there is one. */
+    const deck = (a: number, b: number): number | null => {
+      for (const id of this.grid.get(Math.floor(b / TILE) * n + Math.floor(a / TILE)) ?? []) {
+        const { prop } = this.placed.get(id)!;
+        if (prop.item !== "bridge") continue;
+        const da = a - prop.a * TILE, db = b - prop.b * TILE, [t, s] = prop.facing % 2 ? [db, da] : [da, db];
+        if (Math.abs(t) <= BRIDGE.long / 2 && Math.abs(s) <= BRIDGE.wide / 2) return bridgeDeck(t);
+      }
+      return null;
+    };
+    const blocked = (a: number, b: number, r: number): boolean => {
+      for (const p of near(a, b)) for (const s of solidsOf(p.item, p.facing)) {
+        const x = a - p.a * TILE, y = b - p.b * TILE;
+        if (x > s.a0 - r && x < s.a1 + r && y > s.b0 - r && y < s.b1 + r) return true;
+      }
+      return false;
+    };
+    return {
+      cells: n * 2, blocked,
+      at: (a, b) => {
+        if (a < 8 || b < 8 || a > span - 8 || b > span - 8) return null;
+        return deck(a, b) ?? (this.terrain.mat(a, b) === Mat.Water ? null : this.terrain.height(a, b));
+      },
+      plan: (i, j) => {
+        const a = (i + 0.5) * (TILE / 2), b = (j + 0.5) * (TILE / 2), k = (j >> 1) * n + (i >> 1);
+        if (blocked(a, b, 3)) return null;
+        const over = deck(a, b);
+        if (over !== null) return over;
+        for (const s of this.world.stairs) {
+          const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
+          if (side < hw + 4 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
+        }
+        return this.world.mat[k] ? this.world.level[k] * LEVEL : null;
+      },
+    };
+  }
+  /** After the island changed under them. */
+  private checkFooting(): void {
+    const w = this.walker, h = this.ground.at(w.a, w.b);
+    if (h === null || this.ground.blocked(w.a, w.b, 1)) w.settle(); else w.h = h;
+  }
+
+  private moveWalker(dt: number): void {
+    const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && (x || y);
+    const l = Math.hypot(x + y, y - x) || 1;
+    w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
+    if (Math.floor(w.steps) !== before) this.sound.play("step");
+    const px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h);
+    if (w.moving && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
+    if (this.follow) {
+      // Locked to the villager's whole pixels, so they never jitter against the ground.
+      const k = Math.exp(-dt * 3.6);
+      this.follow.x *= k; this.follow.y = (this.follow.y + 14) * k - 14;
+      if (Math.abs(this.follow.x) < 0.5) this.follow.x = 0;
+      if (Math.abs(this.follow.y + 14) < 0.5) this.follow.y = -14;
+      this.cam.x = px + this.follow.x; this.cam.y = py + this.follow.y;
+    }
+    // Ground that rises just in front hides the legs.
+    let hidden = 0;
+    if (this.ground.at(w.a, w.b) === this.terrain.height(w.a, w.b)) for (let d = 2; d < 30; d += 2) hidden = Math.max(hidden, this.terrain.height(w.a + d, w.b + d) - w.h - d);
+    const e = this.atlas.get(`villager:${w.dir}:${w.frame}`, () => villagerSprite(w.dir, w.frame));
+    this.body.texture = this.cropped(e, `${w.dir}:${w.frame}`, Math.round(hidden));
+    this.body.position.set(px - e.ax, py - e.ay);
+    this.body.zIndex = w.a + w.b;
+    this.bodyShade.position.set(px, py);
+    this.bodyShade.visible = hidden <= 0;
+    const goal = w.way.at(-1);
+    this.flag.visible = !!goal;
+    if (goal) {
+      const t = this.atlas.get(`target:${(this.frame >> 2) & 1}`, () => targetSprite((this.frame >> 2) & 1));
+      this.flag.texture = t.texture;
+      this.flag.position.set(Math.round(goal.a - goal.b) - t.ax, Math.round((goal.a + goal.b) / 2 - (this.ground.at(goal.a, goal.b) ?? 0)) - t.ay);
+    }
+    const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
+    lights.set([px, py - 8, 34, 1]);
+  }
+  private cropped(e: AtlasEntry, name: string, rows: number): Texture {
+    if (rows <= 0) return e.texture;
+    const keep = Math.max(1, e.bmp.h - rows), key = `${name}:${keep}`;
+    let t = this.cuts.get(key);
+    if (!t) { const f = e.texture.frame; this.cuts.set(key, (t = new Texture({ source: e.texture.source, frame: new Rectangle(f.x, f.y, f.width, keep) }))); }
+    return t;
+  }
+  /** Let the player see the villager behind trees and houses. */
+  private thinOut(): void {
+    const w = this.walker, x = Math.round(w.a - w.b), y = Math.round((w.a + w.b) / 2 - w.h) - 9;
+    for (const p of this.seen) {
+      let thin = false;
+      if (!def(p.prop.item).layers && (p.prop.a + p.prop.b) * TILE + 4 > w.a + w.b && Math.abs(p.x - x) < 80 && p.y > y && p.y - y < 130)
+        for (const [dx, dy] of [[0, 0], [0, -7], [-3, 3], [3, 3]]) if (p.entry.bmp.get(x + dx - p.x + p.entry.ax, y + dy - p.y + p.entry.ay)) thin = true;
+      if (thin !== p.thin) { p.thin = thin; this.redress(p); }
+    }
+  }
+  private lookAround(): void {
+    const w = this.walker;
+    let prompt: Prompt = null;
+    for (const p of this.seen) {
+      if (p.prop.item !== "shrine") continue;
+      const f = footprintOf("shrine", p.prop.facing), turned = p.prop.facing % 2, a = p.prop.a * TILE + (turned ? f.a1 + 5 : 0), b = p.prop.b * TILE + (turned ? 0 : f.b1 + 5);
+      if (Math.hypot(w.a - a, w.b - b) < 24) prompt = "bell";
+    }
+    this.feedSpot = null;
+    if (!prompt) for (let i = 0; i < 8 && !this.feedSpot; i++) {
+      const t = (w.dir + [0, 1, -1, 2, -2, 3, -3, 4][i]) * (Math.PI / 4), at = (r: number) => ({ a: w.a + Math.cos(t) * r, b: w.b + Math.sin(t) * r }), n = at(13), m = at(24);
+      if (this.terrain.mat(n.a, n.b) === Mat.Water && this.terrain.freshAt(n.a, n.b) && this.terrain.mat(m.a, m.b) === Mat.Water) { this.feedSpot = m; prompt = "feed"; }
+    }
+    if (prompt !== this.store.getState().prompt) this.store.setState({ prompt });
+  }
+  private interact(): void {
+    const { prompt } = this.store.getState(), w = this.walker;
+    if (prompt === "feed" && this.feedSpot) { this.life.feed(this.feedSpot.a, this.feedSpot.b); this.sound.play("splash"); }
+    if (prompt === "bell") { this.sound.play("bell"); this.life.shower(w.a, w.b, w.h); this.life.startle(w.a - w.b, (w.a + w.b) / 2, 400); }
+  }
+  /** Bring the view back to the villager. */
+  private find(): void {
+    const w = this.walker, x = this.cam.x - Math.round(w.a - w.b), y = this.cam.y - Math.round((w.a + w.b) / 2 - w.h), far = Math.hypot(x, y);
+    const k = far > 500 ? 500 / far : 1;
+    this.velocity = { x: 0, y: 0 };
+    this.follow = { x: x * k, y: y * k };
+  }
+
   // --- changes ------------------------------------------------------------------------------------
 
   private write(e: Edit, side: "before" | "after"): void {
@@ -332,6 +514,7 @@ export class Engine {
       for (const p of [old?.prop, next]) if (p) { const { x, y } = this.pixelOf(p.a * TILE, p.b * TILE); this.chunks.comb(x, y); }
       const { selected, set } = this.store.getState();
       if (selected?.id === e.id && !next) set({ selected: null });
+      this.checkFooting();
       return;
     }
     const n = this.world.size, i = e.k % n, j = Math.floor(e.k / n), was = tileOf(this.world, e.k), now = e[side], shore = !was.mat !== !now.mat || was.fresh !== now.fresh;
@@ -339,6 +522,7 @@ export class Engine {
     this.terrain.touch(i, j, shore);
     this.chunks.tell(e.k, now.mat, now.level, now.fresh, shore);
     const r = shore ? 7 : 2, X = (i - j) * TILE, Y = ((i + j + 1) / 2) * TILE;
+    this.checkFooting();
     this.chunks.invalidate(X - (r + 1) * 2 * TILE, Y - (r + 1) * TILE - MAX_LEVEL * LEVEL, X + (r + 1) * 2 * TILE, Y + (r + 2) * TILE);
   }
   /** Do something now and remember it as part of the running stroke, or as its own command. */
@@ -387,8 +571,7 @@ export class Engine {
   private celebrate(p: Prop): void {
     this.placed.get(p.id)!.hop = 0;
     const { x, y } = this.pixelOf(p.a * TILE, p.b * TILE), f = footprintOf(p.item, p.facing), half = Math.min(40, (f.a1 - f.b0) * 0.9 + 4);
-    let n = 0;
-    for (const d of this.puffs) if (d.age > 3 && n < 7) { const side = n / 6 * 2 - 1; Object.assign(d, { x: x + side * half, y: y + 2 + (1 - Math.abs(side)) * half * 0.45, vx: side * 1.6, age: 0 }); n++; }
+    this.life.dust(x, y, half);
     this.sound.play("place");
   }
   private erase(id: number): void {
@@ -554,7 +737,7 @@ export class Engine {
     if (m) { const p = this.placed.get(m.prop.id); if (p) this.veil(p, false); this.markSelection(); }
   }
   private veil(p: Placed, hide: boolean): void {
-    for (const s of p.sprites) s.renderable = !hide;
+    for (const s of [...p.sprites, ...p.near]) s.renderable = !hide;
     if (p.shadow) p.shadow.renderable = !hide;
   }
 
@@ -632,8 +815,12 @@ export class Engine {
   }
   private tap(e: PointerEvent): void {
     const { x, y } = this.worldAt(e), id = this.objectAt(x, y, e.pointerType === "mouse" ? 0 : 5), p = this.placed.get(id);
+    const had = this.store.getState().selected;
     this.store.setState({ selected: p ? { id, item: p.prop.item } : null });
-    if (p) this.sound.play("pick");
+    if (p) { this.sound.play("pick"); return; }
+    if (had) return;
+    const at = this.terrain.pick(x, y);
+    this.walker.goTo(at.a, at.b);
   }
 
   // --- camera and input -------------------------------------------------------------------------------
@@ -693,6 +880,7 @@ export class Engine {
       else press.timer = window.setTimeout(begin, 110);
     }, { signal });
     el.addEventListener("pointermove", (e) => {
+      this.pointer = { ...this.worldAt(e), at: performance.now() };
       const p = pointers.get(e.pointerId);
       if (!p) { if (e.pointerType === "mouse") this.track(e); return; }
       const far = press && Math.hypot(e.clientX - press.e.clientX, e.clientY - press.e.clientY) > (e.pointerType === "mouse" ? 4 : 8);
@@ -702,6 +890,7 @@ export class Engine {
       const k = devicePixelRatio / this.scale / pointers.size, dx = (e.clientX - p.x) * k, dy = (e.clientY - p.y) * k;
       p.x = e.clientX; p.y = e.clientY;
       this.cam.x -= dx; this.cam.y -= dy;
+      this.follow = null;
       const cap = (v: number) => Math.max(-420, Math.min(420, v));
       this.velocity = { x: cap(this.velocity.x * 0.6 - dx * 20), y: cap(this.velocity.y * 0.6 - dy * 20) };
       if (pointers.size !== 2) return;
@@ -746,6 +935,7 @@ export class Engine {
       if (key === "r") act?.rotate();
       else if (key === "v") act?.design();
       else if (key === "escape") act?.deselect();
+      else if (key === "e") act?.interact();
       else if (key === "delete" || key === "backspace") act?.remove();
       if (e.target instanceof HTMLInputElement || (onControl && key === " ")) return;
       this.keys.add(key);
@@ -780,11 +970,15 @@ export class Engine {
     cursor();
   }
 
-  private moveCamera(dt: number): void {
+  private steering(): { x: number; y: number } {
     const has = (...k: string[]) => (k.some((x) => this.keys.has(x)) ? 1 : 0);
-    const kx = has("d", "arrowright") - has("a", "arrowleft"), ky = has("s", "arrowdown") - has("w", "arrowup");
-    if (kx || ky) this.velocity = { x: kx * 190, y: ky * 190 };
-    if (!this.panning) {
+    return { x: has("d", "arrowright") - has("a", "arrowleft"), y: has("s", "arrowdown") - has("w", "arrowup") };
+  }
+  private moveCamera(dt: number): void {
+    // The keys walk the villager; with a tool in hand they move the view instead.
+    const { x: kx, y: ky } = this.steering();
+    if ((kx || ky) && this.store.getState().tool.kind !== "look") { this.velocity = { x: kx * 190, y: ky * 190 }; this.follow = null; }
+    if (!this.panning && !this.follow) {
       this.cam.x += this.velocity.x * dt;
       this.cam.y += this.velocity.y * dt;
       const drag = this.still.matches ? 0 : Math.exp(-dt * 6);
@@ -802,48 +996,8 @@ export class Engine {
     if (this.still.matches) return 0.2; // reduced motion: no gusts
     const t = this.clock;
     const front = noise((a + b * 0.35) / 52 - t * 0.62, (b - a * 0.2) / 95 + t * 0.05, 7);
-    return this.store.getState().wind * (0.2 + 1.5 * Math.max(0, front - 0.42) * 1.7 + 0.16 * Math.sin(t * 2.1 + (a + b) / 19));
+    return this.store.getState().wind * (1 + this.climate.gale * 0.9 - this.climate.snow * 0.3) * (0.2 + 1.5 * Math.max(0, front - 0.42) * 1.7 + 0.16 * Math.sin(t * 2.1 + (a + b) / 19));
   };
-
-  private addBits(): void {
-    this.bits = new ParticleContainer({ dynamicProperties: { position: true, vertex: false, uvs: true, rotation: false, color: false }, texture: this.petalFrames[0] });
-    const bit = () => { const p = new Particle({ texture: this.petalFrames[0], x: -99999, y: 0 }); this.bits.addParticle(p); return p; };
-    for (let i = 0; i < PETALS; i++) this.petals.push({ p: bit(), z: 0, a: 0, b: 0, spin: i, rest: Math.random() * 9 });
-    for (let i = 0; i < PUFFS; i++) this.puffs.push({ p: bit(), x: 0, y: 0, vx: 0, age: 9 });
-  }
-  private stepBits(dt: number): void {
-    const { season } = this.store.getState(), falling = !this.still.matches && (season === "spring" || season === "autumn");
-    const trees = falling ? this.seen.filter((p) => p.prop.item === "sakura") : [];
-    for (const p of this.petals) {
-      if (p.z > 0) {
-        const gust = this.wind(p.a, p.b);
-        p.a += (3 + gust * 13) * dt;
-        p.b += (-1 + Math.sin(this.clock * 1.7 + p.spin) * 6) * dt;
-        p.z -= (11 + Math.sin(this.clock * 2.6 + p.spin * 2) * 4) * dt;
-        p.spin += dt * (4 + gust * 5);
-        const ground = this.terrain.height(p.a, p.b), z = Math.max(p.z, ground);
-        if (p.z <= ground) { p.z = 0; p.rest = 3 + Math.random() * 9; }
-        p.p.x = Math.round(p.a - p.b) - 2;
-        p.p.y = Math.round((p.a + p.b) / 2 - z) - 2;
-        p.p.texture = this.petalFrames[Math.floor(p.spin) & 3];
-      } else if ((p.rest -= dt) <= 0) {
-        p.p.x = -99999;
-        if (!trees.length) { p.rest = 1; continue; }
-        const t = trees[Math.floor(Math.random() * trees.length)].prop, r = Math.random() * 6.28, q = Math.sqrt(Math.random()) * 30;
-        p.a = t.a * TILE + Math.cos(r) * q; p.b = t.b * TILE + Math.sin(r) * q;
-        p.z = this.terrain.height(t.a * TILE, t.b * TILE) + 36 + Math.random() * 26;
-      }
-    }
-    for (const d of this.puffs) {
-      if (d.age > 4) continue;
-      const f = Math.floor(d.age);
-      d.p.x = f > 3 ? -99999 : Math.round(d.x) - 4;
-      d.p.y = Math.round(d.y - d.age) - 4;
-      d.p.texture = this.puffFrames[Math.min(3, f)];
-      d.x += d.vx;
-      d.age += 0.7;
-    }
-  }
 
   private animate(): void {
     this.frame++;
@@ -851,15 +1005,16 @@ export class Engine {
     for (const p of this.seen) {
       let fresh = false;
       if (p.hop < HOP.length) { p.hop++; fresh = true; }
-      const { frames } = def(p.prop.item);
-      if (frames > 1 && (this.frame + p.prop.id) % 3 === 0) {
+      const { frames, loop } = def(p.prop.item);
+      if (loop) { if (this.frame % 2 === 0) { p.frame = (p.frame + 1) % frames; fresh = true; } }
+      else if (frames > 1 && (this.frame + p.prop.id) % 3 === 0) {
         const goal = Math.max(0, Math.min(frames - 1, Math.round(this.wind(p.prop.a * TILE, p.prop.b * TILE) * 2.6)));
         if (goal !== p.frame) { p.frame += Math.sign(goal - p.frame); fresh = true; }
       }
       if (fresh) this.redress(p);
     }
-    this.stepBits(TICK);
-    this.bits.update();
+    this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
+    if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
   }
 
   // --- light --------------------------------------------------------------------------------------------
@@ -883,7 +1038,7 @@ export class Engine {
   private passTime(dt: number): void {
     const { hour, passing, set } = this.store.getState();
     if (passing) set({ hour: (hour + (dt * 24) / DAY_SECONDS) % 24 });
-    const goal = gradeAt(this.store.getState().hour), far = Math.max(...goal.light.map((v, i) => Math.abs(v - this.grade.light[i])), Math.abs(goal.glow - this.grade.glow));
+    const goal = this.climate.tint(gradeAt(this.store.getState().hour)), far = Math.max(...goal.light.map((v, i) => Math.abs(v - this.grade.light[i])), Math.abs(goal.glow - this.grade.glow));
     if (this.hourWritten === this.store.getState().hour && far < 1e-3) return;
     // Ease toward the target so presets and the slider never snap.
     this.grade = far < 0.004 ? goal : mixGrade(this.grade, goal, 1 - Math.exp(-dt * 3.5));
@@ -896,10 +1051,15 @@ export class Engine {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
+    const { weather, season, ready } = this.store.getState();
+    if (ready) this.moveWalker(dt);
     this.moveCamera(dt);
+    this.climate.update(dt, weather, season);
+    this.sound.setRain(this.climate.rain);
+    this.drift.x += dt * (9 + this.climate.gale * 26); this.drift.y += dt * (3 + this.climate.gale * 8);
     this.passTime(dt);
     this.clock += dt;
-    if (this.store.getState().ready) while (this.frame * TICK < this.clock) this.animate();
+    if (ready) while (this.frame * TICK < this.clock) this.animate();
     else this.frame = Math.floor(this.clock / TICK);
     this.draw();
   };
@@ -918,13 +1078,14 @@ export class Engine {
       }
       if (near === p.shown) continue;
       p.shown = near;
-      if (near) this.redress(p); else for (const s of p.sprites) s.visible = false;
+      if (near) this.redress(p); else for (const s of [...p.sprites, ...p.near]) s.visible = false;
       if (p.shadow) p.shadow.visible = near;
     }
     this.seen = seen;
     const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
-    lights.fill(0);
-    lamps.sort((p, q) => p[0] - q[0]).slice(0, MAX_LAMPS).forEach(([, l], i) => lights.set(l, i * 4));
+    // The first lamp is the villager's own.
+    lights.fill(0, 4);
+    lamps.sort((p, q) => p[0] - q[0]).slice(0, MAX_LAMPS - 1).forEach(([, l], i) => lights.set(l, i * 4 + 4));
   }
 
   private draw(): void {
@@ -932,6 +1093,7 @@ export class Engine {
     const left = this.cam.x - width / s / 2, top = this.cam.y - height / s / 2, ix = Math.floor(left), iy = Math.floor(top), w = this.target.width, h = this.target.height;
     const { ready, clouds } = this.store.getState(), drawn = this.chunks.update(ix, iy, w, h, ready ? (this.editing > 0 ? BUDGET.edit : BUDGET.idle) : BUDGET.load, !ready);
     if (this.editing > 0) this.editing--;
+    Object.assign(this.viewRect, { x: ix, y: iy, w, h });
     if (ready || drawn === 1) this.cull(ix, iy, w, h);
     if (!ready && drawn === 1) {
       this.renderer.canvas.style.opacity = "1";
@@ -945,8 +1107,9 @@ export class Engine {
     water.uOrigin.set([ix, iy]);
     water.uFrame = this.frame >> 1;
     grade.uOrigin.set([ix, iy]);
-    grade.uCloud.set([-Math.floor(this.clock * 9) + 4096 * 2, -Math.floor(this.clock * 3) + 4096]);
-    grade.uCover = clouds;
+    grade.uCloud.set([4096 * 64 - Math.floor(this.drift.x), 4096 * 64 - Math.floor(this.drift.y)]);
+    // Under an overcast sky there are no separate cloud shadows.
+    grade.uCover = (clouds + this.climate.gale * 0.08) * (1 - Math.max(this.climate.rain, this.climate.snow));
     this.atlas.flush();
     this.renderer.render({ container: this.shoreScene, target: this.shoreMap, clear: true, clearColor: [1, 0, 0, 1] });
     this.renderer.render({ container: this.scene, target: this.target, clear: true, clearColor: [0, 0, 0, 1] });
@@ -970,8 +1133,9 @@ export class Engine {
     this.screen.destroy({ children: true });
     for (const t of [this.shoreMap, this.target, this.output]) t.destroy(true);
     this.paletteSource.destroy();
+    this.cuts.forEach((t) => t.destroy(false));
     this.atlas.destroy();
     this.renderer.destroy();
-    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false });
+    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false, prompt: null });
   }
 }

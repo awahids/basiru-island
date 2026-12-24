@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { BIRD_FRAMES, birdSprite, butterflySprite, DIRECTIONS, dropSprite, fireflySprite, KOI_FRAMES, koiSprite, RIPPLE_FRAMES, rippleSprite, smokeSprite, villagerSprite, WALK_FRAMES } from "../art/critters";
 import { petalSprite, TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import type { Sprite } from "../art/iso";
 import { bayer } from "../art/noise";
@@ -10,16 +11,30 @@ import { GRADES, PALETTE_ROWS, writePalette, type TimeOfDay } from "../engine/gr
 const TIMES: TimeOfDay[] = ["noon", "dusk", "night"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 const SCALE = 4;
-type Id = ItemId | "tuft" | "petal";
-const IDS: Id[] = [...ITEMS, "tuft", "petal"];
-const info = (id: Id) => id === "tuft" ? { name: "Grass tuft", variants: TUFT_VARIANTS, frames: TUFT_FRAMES, facings: 1 }
-  : id === "petal" ? { name: "Petal", variants: 1, frames: 4, facings: 1 } : def(id);
+/** Things that are not items: name, designs, frames, facings and how to draw them. */
+type Extra = { name: string; variants: number; frames: number; facings: number; draw(variant: number, frame: number, facing: number): Sprite };
+const EXTRAS = {
+  tuft: { name: "Grass tuft", variants: TUFT_VARIANTS, frames: TUFT_FRAMES, facings: 1, draw: tuftSprite },
+  petal: { name: "Petal", variants: 1, frames: 4, facings: 1, draw: (_v, f) => petalSprite(f) },
+  villager: { name: "Villager", variants: 1, frames: WALK_FRAMES + 1, facings: DIRECTIONS, draw: (_v, f, d) => villagerSprite(d, f) },
+  koi: { name: "Koi", variants: 3, frames: KOI_FRAMES, facings: DIRECTIONS, draw: (v, f, d) => koiSprite(d, f, v) },
+  bird: { name: "Bird", variants: 2, frames: BIRD_FRAMES, facings: 2, draw: (v, f, d) => birdSprite(f, v, d === 1) },
+  butterfly: { name: "Butterfly", variants: 4, frames: 3, facings: 1, draw: (v, f) => butterflySprite(f, v) },
+  firefly: { name: "Firefly", variants: 1, frames: 3, facings: 1, draw: (_v, f) => fireflySprite(f) },
+  smoke: { name: "Smoke", variants: 1, frames: 4, facings: 1, draw: (_v, f) => smokeSprite(f) },
+  drop: { name: "Rain and snow", variants: 5, frames: 1, facings: 1, draw: (v) => dropSprite(v) },
+  ripple: { name: "Splash and ripple", variants: 1, frames: RIPPLE_FRAMES, facings: 1, draw: (_v, f) => rippleSprite(f) },
+} satisfies Record<string, Extra>;
+type Id = ItemId | keyof typeof EXTRAS;
+const extra = (id: Id): Extra | null => (id in EXTRAS ? EXTRAS[id as keyof typeof EXTRAS] : null);
+const IDS: Id[] = [...ITEMS, ...(Object.keys(EXTRAS) as (keyof typeof EXTRAS)[])];
+const info = (id: Id) => extra(id) ?? def(id as ItemId);
 
 const cache = new Map<string, Sprite>();
 function draw(id: Id, variant: number, frame: number, facing: number, time: TimeOfDay, season: Season): Sprite {
   const winter = season === "winter", lit = GRADES[time].glow > 0.3, key = [id, variant, frame, facing, lit, winter].join();
   let s = cache.get(key);
-  if (!s) cache.set(key, s = id === "tuft" ? tuftSprite(variant, frame) : id === "petal" ? petalSprite(frame) : def(id).draw({ variant, frame, facing, lit, winter }));
+  if (!s) cache.set(key, s = extra(id)?.draw(variant, frame, facing) ?? def(id as ItemId).draw({ variant, frame, facing, lit, winter }));
   return s;
 }
 
@@ -28,7 +43,7 @@ function Cell({ id, variant, frame, facing, time, season, ground }: Look) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current!, s = draw(id, variant, frame, facing, time, season);
-    const shadow = ground === "grass" && id !== "tuft" && id !== "petal" ? drawShadow(id, variant, facing) : null;
+    const shadow = ground === "grass" && !extra(id) ? drawShadow(id as ItemId, variant, facing) : null;
     const pad = 6, w = s.bmp.w + pad * 2 + (shadow ? 34 : 0), h = s.bmp.h + pad * 2 + (shadow ? 22 : 0);
     canvas.width = w; canvas.height = h;
     canvas.style.width = `${w * SCALE}px`;

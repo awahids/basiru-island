@@ -9,6 +9,7 @@ import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { Mat, seededWorld, START } from "../src/engine/world";
 
+const DIGEST = -107207329;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
 const uncut = (name: string, b: Bitmap) => {
   for (let x = 0; x < b.w; x++) assert(!b.get(x, 0) && !b.get(x, b.h - 1), `${name} is cut off vertically`);
@@ -59,6 +60,10 @@ assert.equal(difference(back, w).length, 0, "a reload changes nothing");
 assert(store.get("pixel-island")!.length < 400, "a save holds only differences");
 store.set("pixel-island", store.get("pixel-island")!.replace("torii", "tank"));
 assert.equal(load(seededWorld()), "damaged");
+
+// Saves name seeded objects by number, so the first island's list may never change. Later additions start at a million.
+const digest = [...seededWorld().props.values()].filter((p) => p.id < 1e6).reduce((h, p) => (Math.imul(h, 31) + p.id * 7 + p.item.length * 13 + Math.round(p.a * 4) * 101 + Math.round(p.b * 4)) | 0, 7);
+assert.equal(digest, DIGEST, "seeded object numbers changed: old saves would break");
 
 const bytes = new Uint8Array(PALETTE_SIZE * PALETTE_ROWS * 4);
 for (let h = 0; h < 24; h += 0.25) writePalette(bytes, gradeAt(h), "spring");

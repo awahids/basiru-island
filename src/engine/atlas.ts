@@ -14,7 +14,7 @@ export function indexBytes(b: Bitmap): Uint8Array {
 }
 
 export type AtlasEntry = { texture: Texture; bmp: Bitmap; ax: number; ay: number; slices?: Texture[] };
-/** Tint: 1 fits, 2 blocked, 3 selected. */
+/** Tint: 1 fits, 2 blocked, 3 selected, 4 gives its own light. */
 export type Style = { shade?: boolean; tint?: number; sheer?: boolean; tight?: boolean };
 export const SLICE = 8;
 const SIZE = 1024;

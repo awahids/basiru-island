@@ -38,7 +38,7 @@ export function mixGrade(a: Grade, b: Grade, t: number): Grade {
   };
 }
 
-export const PALETTE_ROWS = 8;
+export const PALETTE_ROWS = 9;
 /** Rebuild the lookup rows. The screen can only ever show these colors, whatever the hour. */
 export function writePalette(out: Uint8Array, g: Grade, season: Season): void {
   const map = SEASON_MAPS[season], tint = SEASON_TINT[season];
@@ -68,6 +68,7 @@ export function writePalette(out: Uint8Array, g: Grade, season: Season): void {
     // Editing tints stay readable at night, so they build on the ungraded brightness.
     put(5, i, [0.62, 0.95, 0.42].map((v, k) => mix(own[k], v * (0.35 + y * 0.8), 0.62)));
     put(6, i, [0.95, 0.27, 0.22].map((v, k) => mix(own[k], v * (0.4 + y * 0.8), 0.68)));
+    put(8, i, raw(c)); // gives its own light: fireflies
     put(7, i, [1, 0.97, 0.8].map((v, k) => mix(own[k], v * (0.5 + y * 0.6), 0.34)));
   }
 }

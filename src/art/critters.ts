@@ -1,0 +1,155 @@
+import { Bitmap, selOut } from "./bitmap";
+import { render, SUN, type Solid, type Sprite } from "./iso";
+import { R } from "./palette";
+
+const mod = (v: number, m: number) => ((v % m) + m) % m;
+
+/** Egg shape: radius r on the ground plane, rz upward. Tone follows the surface toward the sun. */
+function egg(ca: number, cb: number, cz: number, r: number, rz: number, ramp: number[], bias = 0): Solid {
+  const n = Math.hypot(SUN.a, SUN.b, 1), la = -SUN.a / n, lb = -SUN.b / n, lz = 1 / n;
+  return {
+    hit(A, B) {
+      const p = A - ca, q = B - cb, k = 1 / (r * r), m = 1 / (rz * rz);
+      const a = 2 * k + m, b = 2 * k * (p + q) - 2 * m * cz, c = k * (p * p + q * q) + m * cz * cz - 1, d = b * b - 4 * a * c;
+      return d < 0 ? null : { z: (-b + Math.sqrt(d)) / (2 * a), face: "left" };
+    },
+    paint(a, b, z) {
+      const x = (a - ca) / r, y = (b - cb) / r, w = (z - cz) / rz, light = x * la + y * lb + w * lz;
+      const tone = 2 + bias + (light > 0.62 ? 1 : light < -0.05 ? -1 : 0);
+      return ramp[Math.max(0, Math.min(ramp.length - 1, tone))];
+    },
+  };
+}
+/** Wide straw hat: a shallow cone. */
+function hat(ca: number, cb: number, z0: number, r: number, tall: number): Solid {
+  return {
+    hit(A, B) {
+      for (let z = z0 + tall; z > z0 - 1; z -= 0.25) {
+        const d = Math.hypot(A + z - ca, B + z - cb);
+        if (d < r * (1 - (z - z0) / (tall + 0.6)) && d < r) return { z, face: "top" };
+      }
+      return null;
+    },
+    paint(a, b, z) {
+      const x = (a - ca) / r, y = (b - cb) / r, d = Math.hypot(x, y);
+      if (z < z0 + 0.3) return R.wood[1];
+      const light = -x * 0.72 + y * 0.2;
+      return R.wood[d < 0.25 ? 4 : light > 0.05 ? 4 : light > -0.45 ? 3 : 2];
+    },
+  };
+}
+
+/** Eight ways to face: direction k points k * 45 degrees from +a toward +b on the ground. */
+export const DIRECTIONS = 8;
+export const WALK_FRAMES = 4;
+/** Frame 0 stands; 1..4 are the walk. */
+export function villagerSprite(dir: number, frame: number): Sprite {
+  const t = (dir / DIRECTIONS) * Math.PI * 2, fa = Math.cos(t), fb = Math.sin(t), sa = -fb, sb = fa;
+  const swing = [0, 1, 0, -1, 0][frame] * 2.1, bob = frame === 2 || frame === 4 ? 0.8 : 0;
+  const { roof, lacquer, stone, wood, bark, sand } = R, skin = [wood[1], bark[3], sand[1], sand[2], sand[3]];
+  const at = (f: number, s: number) => [fa * f + sa * s, fb * f + sb * s] as const;
+  const [l0, l1] = at(swing, 1.5), [r0, r1] = at(-swing, -1.5), [al, bl] = at(-swing * 0.9 + 0.3, 3), [ar, br] = at(swing * 0.9 + 0.3, -3);
+  const solids: Solid[] = [
+    egg(l0, l1, 2, 1.5, 2.4, stone, -1), egg(r0, r1, 2, 1.5, 2.4, stone, -1),
+    egg(0, 0, 7.6 + bob, 2.9, 4.4, [roof[0], roof[1], roof[2], roof[3], roof[4]]),
+    egg(al, bl, 7.6 + bob, 1.2, 2.6, [roof[0], roof[1], roof[2], roof[3], roof[4]]), egg(ar, br, 7.6 + bob, 1.2, 2.6, [roof[0], roof[1], roof[2], roof[3], roof[4]]),
+    egg(al, bl, 5.2 + bob, 0.9, 1, skin), egg(ar, br, 5.2 + bob, 0.9, 1, skin),
+    egg(...at(0.2, 0), 10.8 + bob, 2.9, 1.2, [lacquer[0], lacquer[1], lacquer[2], lacquer[3], lacquer[3]]),
+    egg(...at(0.4, 0), 14 + bob, 3, 3, skin),
+    egg(...at(-0.8, 0), 14.6 + bob, 3, 3, [bark[0], bark[0], bark[1], bark[2], bark[2]]),
+    hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4),
+  ];
+  // Eyes sit low under the brim so they show in this steep view.
+  for (const s of [1.25, -1.25]) { const [x, y] = at(3.1, s); solids.push(egg(x, y, 13.3 + bob, 0.62, 0.9, [bark[0], bark[0], bark[0], bark[0], bark[0]])); }
+  const s = render(solids, 26, 36, 13, 29);
+  return { ...s, bmp: selOut(s.bmp, 0, -1) };
+}
+export const villagerShades = (a: number, b: number): boolean => {
+  const x = a - b, y = (a + b) / 2;
+  return ((x - 6) / 10) ** 2 + ((y - 1.5) / 3.4) ** 2 < 1;
+};
+
+/** Seen from above: a body along `dir` on screen, with a beating tail. */
+export const KOI_FRAMES = 3;
+export function koiSprite(dir: number, frame: number, kind: number): Sprite {
+  const bmp = new Bitmap(17, 13), t = (dir / DIRECTIONS) * Math.PI * 2, dx = Math.cos(t), dy = Math.sin(t) * 0.62, n = Math.hypot(dx, dy), ux = dx / n, uy = dy / n;
+  const long = 5.2 * (0.72 + 0.28 * Math.abs(ux)), wag = frame - 1;
+  for (let y = 0; y < 13; y++) for (let x = 0; x < 17; x++) {
+    const X = x - 8, Y = y - 6, f = X * ux + Y * uy, s = -X * uy + Y * ux, body = (f / long) ** 2 + (s / 1.75) ** 2;
+    const back = -f - long * 0.75, tail = back > 0 && back < 3.2 && Math.abs(s - wag * back * 0.55) < 0.5 + back * 0.42;
+    if (body > 1 && !tail) continue;
+    const patch = kind === 0 ? f > 2.4 || (f < 0.6 && f > -3 && s < 0.9) : kind === 1 ? f < 2 && f > -1.6 : true;
+    const lit = Y < 0 || (Y === 0 && X < 0);
+    bmp.set(x, y, tail ? R.plaster[2] : patch ? (kind === 2 ? R.maple[lit ? 4 : 3] : R.lacquer[lit ? 3 : 2]) : R.plaster[lit ? 4 : 3]);
+  }
+  return { bmp, ax: 8, ay: 6 };
+}
+
+const art = (rows: string[], key: Record<string, number>, ax: number, ay: number, flip = false): Sprite => {
+  const w = Math.max(...rows.map((r) => r.length)), bmp = new Bitmap(w, rows.length);
+  rows.forEach((r, y) => [...r].forEach((c, x) => { if (key[c]) bmp.set(flip ? w - 1 - x : x, y, key[c]); }));
+  return { bmp, ax: flip ? w - 1 - ax : ax, ay };
+};
+/** Frames 0..3 flap, 4 sits, 5 pecks. Drawn flying right. */
+export const BIRD_FRAMES = 6;
+export function birdSprite(frame: number, kind: number, flip: boolean): Sprite {
+  const { stone, plaster, maple, roof, earth } = R;
+  const k = kind ? { d: earth[1], m: earth[2], l: earth[4], w: plaster[3], b: maple[3], e: R.bark[0] } : { d: roof[1], m: plaster[2], l: plaster[4], w: plaster[4], b: maple[3], e: stone[0] };
+  const rows = [
+    ["   dl      ", "   mll     ", "    mll  w ", " d  mmlllew", " dmmmllllwb", "   mmmmm   ", "           ", "           "],
+    ["           ", "           ", "  mlll   w ", " d mmmlllew", " dmmmllllwb", "   mmmmm   ", "           ", "           "],
+    ["           ", "           ", "         w ", " d  llllllew".slice(0, 11), " dmmmllllwb", "   mmmmm   ", "    mml    ", "    dm     "],
+    ["           ", "           ", "         w ", " d mllllllew".slice(0, 11), " dmmmllllwb", "  dmmmmm   ", "           ", "           "],
+    ["           ", "      ww   ", "      wew  ", "    lllwbb ", "  mmlllw   ", " dmmmmll   ", "d   mmm    ", "     b     "],
+    ["           ", "           ", "   mll     ", "  mmlllww  ", " dmmmllwew ", "d   mmm bb ", "     b     ", "           "],
+  ][frame];
+  return art(rows, k, 5, 6, flip);
+}
+export function butterflySprite(frame: number, kind: number): Sprite {
+  const c = [R.paper[1], R.plaster[4], R.maple[3], R.sakura[3]][kind % 4], d = [R.maple[3], R.plaster[2], R.maple[2], R.sakura[2]][kind % 4];
+  return art([["w w", "wbw", "d d"], ["ww ", " b ", "dd "], [" w ", " b ", " d "]][frame], { w: c, d, b: R.bark[0] }, 1, 1);
+}
+/** Glows at night: drawn with the "own light" flag. */
+export function fireflySprite(frame: number): Sprite {
+  return art([[" . ", ".o.", " . "], ["   ", " o ", "   "], ["   ", " . ", "   "]][frame], { o: R.paper[2], ".": R.grass[4] }, 1, 1);
+}
+export function smokeSprite(frame: number): Sprite {
+  const bmp = new Bitmap(11, 11), r = [2, 3, 4, 4.4][frame];
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
+    const d = Math.hypot(x - 5, (y - 5) * 1.15);
+    if (d < r && (frame < 2 ? !(frame === 1 && d > 2 && (x + y) & 1) : (x + y) & 1 && !(frame === 3 && (x & 1 ? y & 2 : 0)))) bmp.set(x, y, R.plaster[x + y < 9 ? 4 : 2]);
+  }
+  return { bmp, ax: 5, ay: 5 };
+}
+/** 0, 1 rain streaks; 2, 3 snowflakes; 4 crumbs. */
+export function dropSprite(kind: number): Sprite {
+  const { water, snow, wood } = R;
+  return [
+    art(["   a", "   a", "  a ", "  a ", " b  ", " b  ", "b   "], { a: water[5], b: water[4] }, 0, 6),
+    art(["  a", "  a", " b ", " b ", "b  "], { a: water[4], b: water[3] }, 0, 4),
+    art(["aa", "ab"], { a: snow[4], b: snow[3] }, 1, 1),
+    art(["a"], { a: snow[4] }, 0, 0),
+    art(["a b", " a "], { a: wood[4], b: wood[3] }, 1, 1),
+  ][kind];
+}
+/** 0..2 rain splash, 3..6 widening ring on water. */
+export const RIPPLE_FRAMES = 7;
+export function rippleSprite(frame: number): Sprite {
+  const { water } = R;
+  if (frame < 3) return art([["  a  ", " aba "], ["a   a", " b b "], ["     ", "b   b"]][frame], { a: water[5], b: water[4] }, 2, 1);
+  const r = 2 + (frame - 3) * 2.4, w = Math.ceil(r) * 2 + 3, h = Math.ceil(r) + 3, bmp = new Bitmap(w, h), cx = (w - 1) / 2, cy = (h - 1) / 2;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.hypot(x - cx, (y - cy) * 2);
+    if (Math.abs(d - r) < 0.75 && !(frame > 4 && (x >> 1) + y & 1)) bmp.set(x, y, water[y < cy ? 5 : 4]);
+  }
+  return { bmp, ax: Math.floor(cx), ay: Math.floor(cy) };
+}
+/** Where the villager is heading. */
+export function targetSprite(frame: number): Sprite {
+  const r = [7, 5.5][frame], bmp = new Bitmap(19, 11);
+  for (let y = 0; y < 11; y++) for (let x = 0; x < 19; x++) {
+    const d = Math.hypot(x - 9, (y - 5) * 2);
+    if (Math.abs(d - r) < 0.8 && Math.abs(Math.atan2((y - 5) * 2, x - 9) % (Math.PI / 2)) > 0.32) bmp.set(x, y, R.plaster[4]);
+  }
+  return { bmp, ax: 9, ay: 5 };
+}

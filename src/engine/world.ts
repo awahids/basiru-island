@@ -2,7 +2,8 @@ import type { ItemId } from "../art/registry";
 import { fbm, hash, noise } from "../art/noise";
 
 export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy }
-export type Stairs = { a: number; b: number; width: number; steps: number };
+/** Top edge of a flight. It leads down toward +b, or toward +a when `turn` is 1. */
+export type Stairs = { a: number; b: number; width: number; steps: number; turn: 0 | 1 };
 /** a, b are tile coordinates. */
 export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
 export type Tile = { mat: number; level: number; fresh: number };
@@ -20,9 +21,13 @@ export type World = {
 };
 export const MAX_LEVEL = 3;
 export const SIZE = 128;
+/** Objects added to the island after the first version count from here. */
+const LATER = 1_000_000;
 /** The shrine terrace: everything near it is composed by hand. */
 const HOME = { a: 50, b: 46 };
 export const START = { a: HOME.a + 0.5, b: HOME.b + 2 };
+/** Where the villager wakes up: on the walk in front of the shrine. */
+export const WAKE = { a: HOME.a, b: HOME.b + 3.4 };
 
 type Point = readonly [number, number];
 /** Catmull-Rom through the points, sampled finely. */
@@ -38,7 +43,10 @@ function curve(points: Point[]): Point[] {
   return out;
 }
 
-export function seededWorld(): World {
+export const seededWorld = (): World => enrich(firstWorld());
+
+/** The original island. Saves refer to its object ids, so this part must keep giving the same list. */
+function firstWorld(): World {
   const n = SIZE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n);
   const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, (x - a) ** 2 + (y - b) ** 2); return Math.sqrt(d); };
   const inEll = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) => ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2;
@@ -154,5 +162,84 @@ export function seededWorld(): World {
   wander(2.2, 360, (a, b, h, i, j) => (h < 0.75 * Math.max(0, noise(a / 8, b / 8, 303) - 0.3) ? ["flowers", Math.floor(noise(a / 14, b / 14, 304) * 2.99), 0.5] : null), 0);
   wander(3.4, 370, (_a, _b, h, i, j) => (h < 0.24 ? ["rocks", v(i, j, 3), 0.7] : null), 0);
 
-  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5 }], walk: HOME.a, props };
+  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props };
+}
+
+/** Later additions: the east path with its bridge, the watermill, lily pads, and stairs that make every hill reachable. */
+function enrich(w: World): World {
+  const { size: n, mat, level, props } = w, at = (i: number, j: number) => j * n + i;
+  let next = LATER;
+  const add = (item: ItemId, a: number, b: number, variant = 0, facing = 0) => { props.set(next, { id: next, item, a, b, variant, facing }); next++; };
+  const clearing = (a0: number, a1: number, b0: number, b1: number) => {
+    for (const p of [...props.values()]) if (p.a > a0 && p.a < a1 && p.b > b0 && p.b < b1 && !["farmhouse", "kura", "shrine"].includes(p.item)) props.delete(p.id);
+  };
+
+  // --- path from the village over the stream to the east shore
+  const cross = { a: 77.5, b: 54.5 };
+  const line = curve([[59.5, 71], [66, 60.5], [71, 55.5], [cross.a - 3, cross.b], [cross.a + 3, cross.b], [86, 55.5], [95, 60], [105, 66], [115, 74]]);
+  const near = (a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, Math.hypot(x - a, y - b)); return d; };
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = at(i, j), d = near(i + 0.5, j + 0.5);
+    if (d < 3 && level[k] && mat[k] !== Mat.Water) level[k] = 0;
+    if (d < 1.05 && (mat[k] === Mat.Grass || mat[k] === Mat.Sand)) mat[k] = Mat.Path;
+    // Trim the stream under the bridge to a width the bridge can span.
+    if (Math.abs(j + 0.5 - cross.b) < 2.6 && !mat[k] && Math.abs(i + 0.5 - cross.a) > 2 && Math.abs(i + 0.5 - cross.a) < 6) { mat[k] = Math.abs(j + 0.5 - cross.b) < 1 ? Mat.Path : Mat.Grass; w.fresh[k] = 0; level[k] = 0; }
+  }
+  for (const p of [...props.values()]) {
+    const d = near(p.a, p.b), k = at(Math.floor(p.a), Math.floor(p.b));
+    if (d < 1.9 || (d < 4 && p.item === "sakura") || !mat[k]) props.delete(p.id);
+  }
+  clearing(cross.a - 5, cross.a + 5, cross.b - 2.4, cross.b + 4.5);
+  add("bridge", cross.a, cross.b);
+
+  // --- watermill on the west bank, wheel over the water
+  const mb = 63.5;
+  let shore = 60;
+  while (shore < n && mat[at(shore, Math.floor(mb))]) shore++;
+  const ma = shore - 1.35;
+  clearing(ma - 3.4, ma + 4.4, mb - 2.6, mb + 5.4);
+  for (let j = Math.floor(mb - 2); j < mb + 2; j++) for (let i = Math.floor(ma - 2); i <= shore; i++) {
+    const k = at(i, j), land = i + 0.5 < shore;
+    level[k] = 0;
+    if (land) { if (!mat[k] || mat[k] === Mat.Paddy) mat[k] = Mat.Grass; w.fresh[k] = 0; } else { mat[k] = Mat.Water; w.fresh[k] = 1; }
+  }
+  add("watermill", ma, mb);
+
+  for (const [a, b, v] of [[64.2, 50.6, 0], [68.4, 53.4, 1], [64.8, 53.8, 1]] as const) add("lily", a, b, v);
+
+  // --- stairs: join every sizeable plateau to the ground, one flight each, on a straight stretch of cliff
+  const region = new Int32Array(n * n).fill(-1), sizes: number[] = [];
+  for (let k = 0; k < n * n; k++) {
+    if (region[k] >= 0 || !mat[k]) continue;
+    const id = sizes.length, todo = [k];
+    let count = 0;
+    region[k] = id;
+    while (todo.length) {
+      const q = todo.pop()!;
+      count++;
+      for (const m of [q - 1, q + 1, q - n, q + n]) if (m >= 0 && m < n * n && region[m] < 0 && mat[m] && level[m] === level[q]) { region[m] = id; todo.push(m); }
+    }
+    sizes.push(count);
+  }
+  const root = sizes.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])));
+  root[find(region[at(HOME.a, HOME.b + 3)])] = find(region[at(HOME.a, HOME.b + 7)]);
+  const spots: { i: number; j: number; turn: 0 | 1; rank: number }[] = [];
+  for (let j = 6; j < n - 6; j++) for (let i = 6; i < n - 6; i++) for (const turn of [0, 1] as const) {
+    const cellAt = (across: number, along: number) => (turn ? at(i + along, j + across) : at(i + across, j + along)), l = level[at(i, j)];
+    let ok = l > 0;
+    for (let x = -1; x <= 1 && ok; x++) for (let y = -1; y <= 2 && ok; y++) {
+      const k = cellAt(x, y);
+      ok = (mat[k] === Mat.Grass || mat[k] === Mat.Path) && level[k] === (y <= 0 ? l : l - 1);
+    }
+    if (ok) spots.push({ i, j, turn, rank: hash(i, j, 401 + turn) });
+  }
+  for (const s of spots.sort((p, q) => p.rank - q.rank)) {
+    const up = region[at(s.i, s.j)], down = region[s.turn ? at(s.i + 1, s.j) : at(s.i, s.j + 1)];
+    if (sizes[up] < 14 || sizes[down] < 14 || find(up) === find(down)) continue;
+    root[find(up)] = find(down);
+    const a = s.i + 0.5 + (s.turn ? 0.4 : 0), b = s.j + 0.5 + (s.turn ? 0 : 0.4);
+    w.stairs.push({ a, b, width: 1.25, steps: 5, turn: s.turn });
+    if (s.turn) clearing(a - 1.8, a + 3.4, b - 1.7, b + 1.7); else clearing(a - 1.7, a + 1.7, b - 1.8, b + 3.4);
+  }
+  return w;
 }

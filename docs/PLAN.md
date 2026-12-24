@@ -6,10 +6,12 @@
 - [x] Editing: place, scatter, move, rotate, change design, erase, paint ground and water, raise/lower/flatten, undo/redo, autosave, start over
 - [x] Time (24 h), four seasons
 - [x] Sound effects and a surf/wind bed
-- [ ] More items: maple, bamboo, well, bridge, statue, watermill, torch, garden light, lantern string, gravel, stepping stones
+- [x] Villager: 8 directions, walks with the keys or to a tapped spot, stairs, bridges, collisions; ring the shrine bell, feed the koi
+- [x] Living world: koi, birds that perch and scatter, butterflies, fireflies, smoke, turning watermill
+- [x] Weather: auto, clear, rain, snow, windy
+- [ ] More items: maple, bamboo, well, statue, torch, garden light, lantern string, gravel, stepping stones
+- [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
-- [ ] Living world: koi, birds, butterflies, fireflies, smoke, turning watermill
-- [ ] Weather
 - [ ] Sort-order debug overlay, screenshot button, export/import
 - [ ] Measure 60 fps on a real laptop and phone, and 10 minutes of memory
 
@@ -32,9 +34,17 @@ Small objects sort by the ground depth of their center. Anything with a footprin
 ## Editing
 An `Edit` is one before/after pair for a tile or an object. A command is a list of them: one click, stroke or drag. Undo writes the `before` side, redo the `after` side. Saves store only the difference from the seeded island; a damaged save is refused whole.
 
+## Villager and life
+- `walker.ts` knows only a `Ground` interface. Steps of one unit slide along walls; a rise over 5.5 px stops them, so stairs work and cliffs do not. Tapping plans with A* over half-tile cells. Whatever changes the ground calls `checkFooting`, which moves them to the nearest free spot.
+- The camera locks to the villager's whole pixels while following. Dragging the view lets go.
+- Objects in front of the villager are drawn with every other pixel missing.
+- The bridge is two layers, floor and near railing, so someone can be between them.
+- `life.ts` runs on the 12 Hz beat from fixed pools. `weather.ts` eases rain, snow and wind; the grade, wind field, clouds and sound read it.
+- Object ids under 1,000,000 come from `firstWorld` and are named in saves. `npm run check` fails if they shift. New seeded things go in `enrich`.
+
 ## Files
-- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `grass`, and `registry` (every object)
-- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `engine`
+- `src/art/`: pure generators, no DOM. `palette`, `bitmap`, `noise`, `iso` (solids, turning, roofs, shadows), `terrain`, `shrine`, `house`, `tree`, `decor`, `works` (bridge, mill, lilies), `critters`, `grass`, and `registry` (every object)
+- `src/engine/`: `world` (seeded island), `edits` (commands, save), `chunks` + `bake.worker` + `makeWorker` (streaming), `atlas`, `shaders` (GLSL + WGSL), `grade` (24 h light), `sound`, `walker`, `life`, `weather`, `engine`
 - `src/ui/`: React shell, HUD, icons, thumbnails, sprite lab, dev panel. `src/store.ts`: zustand
 - `scripts/`: `check.ts`, `shots.mts` (Playwright), `preview.ts`, `standalone.mjs` (single HTML file)
 

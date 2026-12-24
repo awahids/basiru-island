@@ -3,10 +3,12 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Season } from "../art/palette";
 import { def, ITEMS, type Category, type ItemId } from "../art/registry";
 import { PRESET_HOURS, type TimeOfDay } from "../engine/grade";
+import type { Weather } from "../engine/weather";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { Icon, type IconName } from "./icons";
 import { drawThumb } from "./thumbs";
 
+const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
 const BRUSHES: Record<"Paths" | "Terrain", [Brush, string][]> = {
   Paths: [["path", "Dirt path"], ["plaza", "Stone slabs"]],
@@ -44,15 +46,21 @@ function TimeSlider() {
 }
 
 function SkyPanel() {
-  const season = useStore((s) => s.season), passing = useStore((s) => s.passing), set = useStore((s) => s.set);
+  const season = useStore((s) => s.season), passing = useStore((s) => s.passing), weather = useStore((s) => s.weather), set = useStore((s) => s.set);
   return (
-    <section className="glass panel" id="sky" aria-label="Time and season">
+    <section className="glass panel" id="sky" aria-label="Time, weather and season">
       <TimeSlider />
       <div className="row">
         <span />
         <div className="chips">
           {(Object.keys(PRESET_HOURS) as TimeOfDay[]).map((t) => <button key={t} onClick={() => set({ hour: PRESET_HOURS[t], passing: false })}>{t}</button>)}
           <button className="pass" aria-pressed={passing} onClick={() => set({ passing: !passing })}>Let time pass</button>
+        </div>
+      </div>
+      <div className="row">
+        <span id="weather">Weather</span>
+        <div className="chips" role="group" aria-labelledby="weather">
+          {WEATHERS.map((w) => <button key={w} aria-pressed={w === weather} onClick={() => set({ weather: w })}>{w}</button>)}
         </div>
       </div>
       <div className="row">
@@ -96,7 +104,7 @@ const Act = ({ icon, k, children, onClick, label }: { icon: IconName; k?: string
 
 /** What you can do right now, as tappable buttons. */
 function ContextBar() {
-  const { tool, selected, act, set } = useStore();
+  const { tool, selected, act, set, prompt } = useStore();
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches), press = touch ? "Tap" : "Click";
   if (!act) return null;
   const item = tool.kind === "item" ? tool.item : selected?.item;
@@ -110,6 +118,7 @@ function ContextBar() {
     return <div className="glass context"><p>{brushName(tool.brush)}: drag to paint</p><Act icon="minus" label="Smaller brush" onClick={() => size(-1)} /><output aria-label="Brush size">{tool.size}</output><Act icon="plus" label="Larger brush" onClick={() => size(1)} />{close}</div>;
   }
   if (selected) return <div className="glass context"><p>{def(selected.item).name}<small> drag to move</small></p>{edit}<Act icon="bin" onClick={act.remove} label="Remove">{!touch && "remove"}</Act>{close}</div>;
+  if (prompt) return <div className="glass context"><Act icon="hand" k={touch ? undefined : "E"} onClick={act.interact}>{prompt === "bell" ? "Ring the shrine bell" : "Feed the koi"}</Act></div>;
   return null;
 }
 
@@ -129,15 +138,15 @@ function Menu({ close }: { close: () => void }) {
 type Panel = "build" | "sky" | "menu" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), sound = useStore((s) => s.sound), notice = useStore((s) => s.notice);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompt = useStore((s) => s.prompt), sound = useStore((s) => s.sound), notice = useStore((s) => s.notice);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
   const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
   const busy = tool.kind !== "look";
   useEffect(() => {
     if (busy && innerHeight < 860 && innerWidth < 700) setPanel((p) => (p === "build" ? null : p));
-    if (busy || selected) setHint(false);
-  }, [busy, tool, selected]);
+    if (busy || selected || prompt) setHint(false);
+  }, [busy, tool, selected, prompt]);
   if (!ready) return <Loading />;
   const open = (p: Panel) => { setPanel(panel === p ? null : p); setHint(false); };
   const Tool = ({ icon, label, on, onClick, controls, disabled }: { icon: IconName; label: string; on?: boolean; onClick: () => void; controls?: string; disabled?: boolean }) =>
@@ -147,11 +156,12 @@ export function Hud() {
       <div className="glass bar zoom" role="group" aria-label="Zoom">
         <Tool icon="plus" label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
         <Tool icon="minus" label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
+        <Tool icon="person" label="Go to the villager" onClick={() => act?.find()} />
       </div>
       {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
         <ContextBar />
-        {hint && !panel && <p className="glass hint">Drag to look around. Open Build to decorate.</p>}
+        {hint && !panel && <p className="glass hint">{matchMedia("(pointer: coarse)").matches ? "Tap the ground to walk. Drag to look around." : "Walk with WASD or click the ground. Drag to look around."}</p>}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "menu" && <Menu close={() => setPanel(null)} />}
@@ -161,7 +171,7 @@ export function Hud() {
           <Tool icon="undo" label="Undo" disabled={!canUndo} onClick={() => act?.undo()} />
           <Tool icon="redo" label="Redo" disabled={!canRedo} onClick={() => act?.redo()} />
           <i />
-          <Tool icon="sun" label="Time and season" controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
+          <Tool icon="sun" label="Time, weather and season" controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
           <Tool icon={sound ? "sound" : "mute"} label={sound ? "Mute sound" : "Turn sound on"} onClick={() => set({ sound: !sound })} />
           <Tool icon="menu" label="Menu" controls="menu" on={panel === "menu"} onClick={() => open("menu")} />
         </div>

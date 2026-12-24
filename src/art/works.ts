@@ -1,0 +1,116 @@
+import { box, decal, gableRoof, type Solid } from "./iso";
+import { cell } from "./noise";
+import { Bitmap } from "./bitmap";
+import type { Sprite } from "./iso";
+import { R } from "./palette";
+
+const mod = (v: number, m: number) => ((v % m) + m) % m;
+
+// --- arched bridge: spans along a -----------------------------------------------------------------
+export const BRIDGE = { long: 104, wide: 24, rise: 15 };
+/** Height of the walkway above its banks. */
+export const bridgeDeck = (a: number): number => BRIDGE.rise * Math.max(0, 1 - (a / (BRIDGE.long / 2)) ** 2);
+const red = (f: string, lift = 0) => R.lacquer[Math.max(0, Math.min(3, (f === "top" ? 3 : f === "left" ? 2 : 1) + lift))];
+
+/** The bridge comes in two halves, so someone can walk between them: the deck with the far railing, and the near railing. */
+export function bridgeSolids(part: "whole" | "floor" | "near"): Solid[] {
+  const L = BRIDGE.long / 2, W = BRIDGE.wide / 2, { wood, bark, maple } = R;
+  const deck: Solid = {
+    hit(A, B) {
+      const zMax = Math.min(BRIDGE.rise + 3, L - A, W - B);
+      for (let z = zMax; z > -4; z -= 0.5) {
+        const a = A + z, b = B + z;
+        if (a < -L || b < -W) return null;
+        const top = bridgeDeck(a) + 1;
+        if (z <= top && z > top - 5) return { z, face: z !== zMax ? "top" : W - B < L - A ? "left" : "right" };
+      }
+      return null;
+    },
+    paint(a, _b, z, f) {
+      if (f === "left") return bridgeDeck(a) + 1 - z < 1.5 ? red("top") : red(bridgeDeck(a) + 1 - z < 3.5 ? "left" : "right");
+      if (f === "right") return red("right");
+      return mod(Math.floor(a + 200), 5) === 0 ? wood[1] : cell(a, 0, 5, 9, 88).id > 0.6 ? wood[3] : wood[2];
+    },
+    shades: (a, b) => Math.abs(a - 6) < L && b > -W - 4 && b < W + 2,
+  };
+  const rail = (at: number): Solid[] => {
+    const bar = (lift: number, thick: number): Solid => decal("b", at, (a, z) => {
+      const d = z - bridgeDeck(a) - lift;
+      return Math.abs(a) < L - 1 && d >= 0 && d < thick ? red(d > thick - 1 ? "top" : "left") : 0;
+    });
+    const posts = Array.from({ length: 9 }, (_, i) => {
+      const a = (i - 4) * ((L - 3) / 4), z = bridgeDeck(a), big = i % 4 === 0;
+      return box(a - 1.4, a + 1.4, at - 1.4, at + 1.4, z, z + (big ? 14 : 11), (_a, _b, q, f) => (big && q > z + 12 ? maple[f === "top" ? 4 : 3] : red(f)));
+    });
+    return [bar(8.5, 2), bar(4, 1.4), ...posts];
+  };
+  const piers = [-26, 0, 26].flatMap((a) => [box(a - 1.6, a + 1.6, W - 5, W - 2, -4, bridgeDeck(a) - 2, (_a, _b, z, f) => (z < 2 ? bark[f === "left" ? 1 : 0] : red(f, -1)))]);
+  return part === "near" ? rail(W - 1) : part === "floor" ? [...piers, deck, ...rail(-W + 2)] : [...piers, deck, ...rail(-W + 2), ...rail(W - 1)];
+}
+
+// --- watermill: thatched hut with a wheel on its +a side -------------------------------------------
+export const MILL = { frontage: 34, depth: 38, height: 20, wheel: 17 };
+export const MILL_FRAMES = 8;
+export function millSolids(frame: number, lit: boolean): Solid[] {
+  const { frontage, depth, height, wheel } = MILL, F = frontage / 2, D = depth / 2, top = 4 + height, { wood, bark, stone, paper, water, roof } = R;
+  const planks: Solid["paint"] = (a, b, z, f) => {
+    const h = z - 4, u = f === "left" ? a : b, dim = f === "left" ? 1 : 0;
+    if (h > height - 4) return bark[0];
+    if (f === "left" && Math.abs(a + 4) < 5 && h < 14) return Math.abs(a + 4) > 3.8 || h > 12.8 ? wood[0] : lit ? paper[1] : bark[mod(Math.floor(a), 3) ? 1 : 0];
+    if (f === "left" && Math.abs(a - 9) < 3 && h > 8 && h < 14) return mod(Math.floor(a), 2) ? wood[0] : lit ? paper[2] : roof[1];
+    return mod(Math.floor(u), 5) === 0 ? bark[dim] : wood[dim + (cell(u, h, 5, 14, 191).id > 0.6 ? 1 : 0)];
+  };
+  const thatch: Solid["paint"] = (a, run) => {
+    const q = cell(a, run, 3.2, 9, 172);
+    return run < 4 ? wood[mod(Math.floor(a), 8) < 2 ? 1 : 3] : wood[q.id > 0.72 ? 2 : q.id > 0.25 ? 3 : 4];
+  };
+  const cover = gableRoof({ halfA: F + 4, halfB: D + 5, rc: 0, eave: top, rise: 22, flare: 0, tiles: thatch, edge: [wood[1], wood[4]], barge: [wood[1], wood[2]], fringe: (a) => wood[mod(Math.floor(a), 3) ? 2 : 1] });
+  const gable: Solid = {
+    hit(A, B) {
+      const z = F - 1 - A, b = B + z;
+      return z >= top - 2 && z < cover.top(F - 1, b) - 1 && Math.abs(b) < D - 1 ? { z, face: "right" } : null;
+    },
+    paint: (_a, b) => (mod(Math.floor(b), 5) === 0 ? bark[0] : wood[1]),
+  };
+  const hub = 11, turn = (frame / MILL_FRAMES) * (Math.PI / 4);
+  const disc = (at: number, near: boolean): Solid => decal("a", at, (b, z) => {
+    const y = z - hub, r = Math.hypot(b, y);
+    if (r > wheel) return 0;
+    const spoke = mod(Math.atan2(y, b) + turn, Math.PI / 4), off = Math.min(spoke, Math.PI / 4 - spoke) * r;
+    if (r < 2.6) return near ? wood[3] : wood[1];
+    if (r > wheel - 2.6) return y < -8 ? wood[1] : wood[near ? (off < 1.4 ? 4 : 3) : 1];
+    if (off < 1) return wood[near ? 2 : 0];
+    if (Math.abs(r - wheel * 0.55) < 0.8) return wood[near ? 2 : 0];
+    return 0;
+  });
+  // Paddles between the two rims; the ones coming up are wet.
+  const paddles = Array.from({ length: 8 }, (_, i): Solid => {
+    const t = i * (Math.PI / 4) - turn, b = Math.cos(t) * (wheel - 1.5), z = hub + Math.sin(t) * (wheel - 1.5);
+    return box(F + 3, F + 9, b - 1.6, b + 1.6, z - 1.6, z + 1.6, (_a, _b, _z, f) => (z < hub - 4 && b > -6 ? water[f === "top" ? 5 : 4] : wood[f === "top" ? 4 : f === "left" ? 3 : 1]));
+  });
+  return [
+    box(-F, F, -D, D, 0, 4, (a, b, _z, f) => f === "top" ? stone[3] : mod(Math.floor(f === "left" ? a : b), 8) === 0 ? stone[0] : stone[f === "left" ? 2 : 1]),
+    box(-F + 1, F - 1, -D + 1, D - 1, 4, top, planks), gable, cover,
+    box(-F - 3, F + 3, -2.5, 2.5, top + 21, top + 25, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 2 : 1]),
+    ...[-10, 0, 10].map((a) => box(a - 1.2, a + 1.2, -5, 5, top + 25, top + 27, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 0])),
+    box(F, F + 11, -1.4, 1.4, hub - 1.4, hub + 1.4, (_a, _b, _z, f) => bark[f === "top" ? 3 : 1]),
+    disc(F + 3, false), ...paddles, disc(F + 9, true),
+  ];
+}
+
+// --- lily pads --------------------------------------------------------------------------------------
+export function lilySprite(variant: number): Sprite {
+  const ax = 17, ay = 9, bmp = new Bitmap(34, 20), pads = [[[-7, 1, 6], [5, -2, 5], [6, 5, 4]], [[0, 0, 7], [-10, -3, 4], [9, 4, 4]]][variant % 2];
+  for (const [cx, cy, r] of pads)
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const d = Math.hypot(x, y * 2), t = Math.atan2(y * 2, x);
+      if (d > r || (Math.abs(t - 0.6) < 0.32 && d > 1.2)) continue;
+      const rim = d > r - 1.2;
+      bmp.set(cx + x + ax, cy + y + ay, rim ? R.foliage[y < 0 || x < 0 ? 3 : 1] : R.foliage[x + y * 2 < -r * 0.3 ? 4 : x + y < r * 0.4 ? 3 : 2]);
+    }
+  const [fx, fy] = pads[0];
+  const s = variant % 2 ? R.plaster : R.sakura, x = fx + ax - 1, y = fy + ay - 2;
+  for (const [dx, dy, c] of [[0, 0, 4], [1, 0, 3], [2, 0, 4], [-1, -1, 3], [1, -1, 4], [3, -1, 3], [0, -2, 4], [2, -2, 4], [1, -3, 4], [1, 1, 2], [2, 1, 2], [0, 1, 2]]) bmp.set(x + dx, y + dy, s[c]);
+  bmp.set(x + 1, y - 1, R.paper[1]);
+  return { bmp, ax, ay };
+}

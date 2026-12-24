@@ -1,6 +1,6 @@
 // Both shaders work on the low-res target: one fragment = one art pixel, so everything they do is pixel-stable.
 // The world target holds palette INDICES in red, a shade flag in green (shadow sprites add to it)
-// and an editing tint in blue: 1 fits, 2 blocked, 3 selected. Colors only appear in the grade pass.
+// and an editing tint in blue: 1 fits, 2 blocked, 3 selected, 4 own light. Colors only appear in the grade pass.
 // WebGPU and WebGL versions are kept line for line; change them together.
 
 const glVertex = `#version 300 es
@@ -119,7 +119,7 @@ struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
 }`;
 
 // Palette rows: 0 graded, 1 one step darker (cloud), 2 two steps darker (cast shadow), 3 lamp-lit, 4 edge of the lamp light,
-// 5 fits, 6 blocked, 7 selected.
+// 5 fits, 6 blocked, 7 selected, 8 own light.
 const gradeGL = glHead + `
 uniform sampler2D uWorld;
 uniform sampler2D uPalette;

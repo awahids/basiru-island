@@ -44,12 +44,12 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   body { font-size: 20px; }
   .hud { width: calc(100vw - 16px); }
   .panel { width: 100%; padding: 8px 12px; }
-  .row { grid-template-columns: 52px minmax(0, 1fr); }
-  .time { grid-template-columns: 52px minmax(0, 1fr) 50px; }
+  .row { grid-template-columns: 58px minmax(0, 1fr); }
+  .time { grid-template-columns: 58px minmax(0, 1fr) 50px; }
   .row > span:empty { display: none; }
   .row:has(> span:empty) { grid-template-columns: minmax(0, 1fr); }
   .chips { flex-wrap: wrap; }
-  .panel button { flex: 1; padding: 0 4px; }
+  .panel button { flex: 1; padding: 0 3px; }
   .panel button.pass { flex: 1 0 100%; margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .notice b { animation: none; } }

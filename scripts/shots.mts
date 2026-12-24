@@ -19,9 +19,9 @@ for (const v of VIEWS) {
   await page.waitForSelector("[role=toolbar]", { timeout: 90_000 });
   const now = 2, zoom = v.zoom ?? now;
   for (let i = now; i !== zoom; i += Math.sign(zoom - now)) await page.getByRole("button", { name: zoom > now ? "Zoom in" : "Zoom out" }).click();
-  if (v.press) await page.getByRole("button", { name: "Time and season" }).click();
+  if (v.press) await page.getByRole("button", { name: "Time, weather and season" }).click();
   for (const name of v.press ?? []) await page.getByRole("button", { name, exact: false }).click();
-  if (v.press) await page.getByRole("button", { name: "Time and season" }).click();
+  if (v.press) await page.getByRole("button", { name: "Time, weather and season" }).click();
   if (v.panel) await page.getByRole("button", { name: v.panel }).click();
   await page.mouse.move(2, 2);
   await page.waitForTimeout(4500);

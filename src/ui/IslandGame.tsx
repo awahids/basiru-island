@@ -14,6 +14,7 @@ export default function IslandGame() {
       engine = e;
       if (gone) return e?.destroy();
       if (process.env.NODE_ENV === "development" && e) {
+        Object.assign(window, { island: e, islandStore: useStore }); // for play tests and the console
         const { openPanel } = await import("./devPanel");
         if (!gone) stopPanel = openPanel();
       }

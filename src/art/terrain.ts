@@ -130,15 +130,18 @@ export class Terrain {
       }
     // Stairs: stone steps with low side walls, cut into a cliff facing +b.
     for (const s of stairs) {
-      const ca = s.a * TILE, hw = (s.width * TILE) / 2, b0 = s.b * TILE, tread = 4, rise = LEVEL / s.steps, base = l(Math.floor(s.a), Math.floor(s.b + 1.6)) * LEVEL;
-      if (ca + 24 < pi * FU || ca - 24 > (pi + 1) * FU || b0 + 40 < pj * FU || b0 - 24 > (pj + 1) * FU) continue;
+      // Work in the flight's own axes: `across` it and `along` it, downhill.
+      const top = (s.turn ? s.a : s.b) * TILE, mid = (s.turn ? s.b : s.a) * TILE, hw = (s.width * TILE) / 2, tread = 4, rise = LEVEL / s.steps;
+      const base = (s.turn ? l(Math.floor(s.a + 1.6), Math.floor(s.b)) : l(Math.floor(s.a), Math.floor(s.b + 1.6))) * LEVEL, up = base + LEVEL;
+      const u0 = (s.turn ? pj : pi) * FU, v0 = (s.turn ? pi : pj) * FU;
+      if (mid + 24 < u0 || mid - 24 > u0 + FU || top + 40 < v0 || top - 24 > v0 + FU) continue;
       for (let y = 0; y < FN; y++)
         for (let x = 0; x < FN; x++) {
-          const a = pi * FU + x / G, b = pj * FU + y / G, side = Math.abs(a - ca), o = y * FN + x, up = base + LEVEL;
-          if (side > hw + 3 || b < b0 - 8 || b >= b0 + tread * s.steps) continue;
+          const along = v0 + (s.turn ? x : y) / G, side = Math.abs(u0 + (s.turn ? y : x) / G - mid), o = y * FN + x;
+          if (side > hw + 3 || along < top - 8 || along >= top + tread * s.steps) continue;
           const wall = side > hw;
-          if (b < b0) { if (H[o] >= up && b < b0 - 3) continue; H[o] = wall ? up + 2 : up; }
-          else H[o] = Math.max(base, Math.round(up - (Math.floor((b - b0) / tread) + 1) * rise)) + (wall ? 4 : 0);
+          if (along < top) { if (H[o] >= up && along < top - 3) continue; H[o] = wall ? up + 2 : up; }
+          else H[o] = Math.max(base, Math.round(up - (Math.floor((along - top) / tread) + 1) * rise)) + (wall ? 4 : 0);
           M[o] = STONE;
         }
     }
@@ -178,7 +181,7 @@ export class Terrain {
     const x = a - (p - 1) * WU, y = b - (q - 1) * WU, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, d = s[what], w = WU + 1, o = j * w + i;
     return (d[o] * (1 - u) + d[o + 1] * u) * (1 - v) + (d[o + w] * (1 - u) + d[o + w + 1] * u) * v;
   }
-  private freshAt(a: number, b: number): number {
+  freshAt(a: number, b: number): number {
     const i = Math.floor(a / TILE), j = Math.floor(b / TILE);
     if (!this.tile(this.world.mat, i, j)) return this.tile(this.world.fresh, i, j);
     for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (this.tile(this.world.fresh, i + p, j + q)) return 1;
