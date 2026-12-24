@@ -80,7 +80,7 @@ function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
         {tab === "Paths" || tab === "Terrain"
           ? BRUSHES[tab].map(([brush, name]) => {
             const on = tool.kind === "ground" && tool.brush === brush;
-            return <Card key={brush} name={name} what={{ brush }} on={on} onPick={() => pick({ kind: "ground", brush, size: brush === "path" ? 2 : 3 }, on)} />;
+            return <Card key={brush} name={name} what={{ brush }} on={on} onPick={() => pick({ kind: "ground", brush, size: 2 }, on)} />;
           })
           : ITEMS.filter((i) => def(i).category === (tab as Category)).map((item) => {
             const on = tool.kind === "item" && tool.item === item;

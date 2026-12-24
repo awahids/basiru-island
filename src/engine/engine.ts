@@ -453,8 +453,12 @@ export class Engine {
   private brushed(i: number, j: number, brush: Brush, startLevel: number): Tile | null {
     const n = this.world.size, k = j * n + i;
     if (i < 3 || j < 3 || i >= n - 3 || j >= n - 3) return null;
-    const t = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t.mat, reach = shapes ? 1 : 0;
-    for (let q = -reach; q <= reach; q++) for (let p = -reach; p <= reach; p++) if (this.grid.get(k + q * n + p)?.size && (shapes || brush === "paddy")) return null;
+    const t = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t.mat, rim = shapes ? 7 : 0;
+    // Smoothing moves an edge less than half a tile, so only objects closer than that are in the way.
+    if (shapes || brush === "paddy") for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) for (const id of this.grid.get(k + q * n + p) ?? []) {
+      const o = this.placed.get(id)!.prop, f = footprintOf(o.item, o.facing), a = o.a * TILE, b = o.b * TILE;
+      if (a + f.a1 > i * TILE - rim && a + f.a0 < (i + 1) * TILE + rim && b + f.b1 > j * TILE - rim && b + f.b0 < (j + 1) * TILE + rim) return null;
+    }
     if (this.world.stairs.some((s) => Math.abs(i + 0.5 - s.a) < s.width / 2 + 1.6 && j + 0.5 > s.b - 1.6 && j + 0.5 < s.b + 2.6)) return null;
     if (brush === "water") {
       let sea = false;
