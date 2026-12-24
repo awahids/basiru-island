@@ -18,6 +18,7 @@ for (const id of ITEMS)
   for (let variant = 0; variant < def(id).variants; variant++) for (let facing = 0; facing < def(id).facings; facing++) {
     for (let frame = 0; frame < def(id).frames; frame++) for (const winter of [false, true]) {
       const { bmp } = def(id).draw({ variant, frame, facing, winter, lit: winter });
+      assert(Number.isInteger(bmp.w) && Number.isInteger(bmp.h), `${id} has a fractional size`);
       assert(inPalette(bmp)); uncut(`${id} ${variant}:${facing}:${frame}`, bmp);
     }
     const s = drawShadow(id, variant, facing);

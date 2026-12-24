@@ -26,7 +26,7 @@ const slab = (frontage: number, depth: number, front = 0): Footprint => ({ a0: -
 
 /** Object made of iso solids: facings, snow and shadow come for free. */
 function built(name: string, category: Category, footprint: Footprint, tall: number, solids: (variant: number, lit: boolean) => Solid[], extra: Partial<SpriteDef> = {}): SpriteDef {
-  const reach = Math.max(footprint.a1, footprint.b1, -footprint.a0, -footprint.b0), half = Math.ceil(reach * 2 + 14);
+  const reach = Math.ceil(Math.max(footprint.a1, footprint.b1, -footprint.a0, -footprint.b0)), half = Math.ceil(reach * 2 + 14);
   const face = (s: Solid[], facing: number) => (facing % 2 ? turned(s) : s);
   return {
     name, category, footprint, variants: 1, frames: 1, facings: 2, lights: [],

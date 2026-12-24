@@ -29,10 +29,11 @@ for (const v of VIEWS) {
   await page.close();
 }
 const lab = await browser.newPage({ viewport: { width: 1900, height: 1200 } });
+lab.on("pageerror", (e) => console.error("sprites", e.message));
 const res = await lab.goto(`${url}/dev/sprites`);
 if (res?.ok()) {
   await lab.waitForSelector("canvas");
-  await lab.waitForTimeout(2500);
+  await lab.waitForTimeout(6000);
   await lab.screenshot({ path: `${out}/sprites.png`, fullPage: true });
 }
 await browser.close();
