@@ -80,7 +80,7 @@ export class Walker {
   }
 
   /** Plan a way to a spot (A* over half-tile cells), or to the closest reachable place. */
-  goTo(a: number, b: number): boolean {
+  goTo(a: number, b: number, reach = 26000): boolean {
     const n = this.ground.cells, key = (i: number, j: number) => j * n + i, plan = new Map<number, number | null>();
     const height = (i: number, j: number) => {
       if (i < 0 || j < 0 || i >= n || j >= n) return null;
@@ -101,7 +101,7 @@ export class Walker {
       return top;
     };
     let best = key(si, sj), bestFar = far(si, sj);
-    while (heap.length && done.size < 26000) {
+    while (heap.length && done.size < reach) {
       const [, k] = pop();
       if (done.has(k)) continue;
       done.add(k);

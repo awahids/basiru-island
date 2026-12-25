@@ -276,7 +276,7 @@ export function jukungSolids(variant: number): Solid[] {
   ];
 }
 
-// --- Samawa: the old palace, rice barns and race posts ----------------------------------------------
+// --- Sumbawa: the old palace, rice barns and race posts ----------------------------------------------
 const thatchTone = (u: number, z: number, base: number) => [R.bark[1], R.wood[1], R.wood[2], R.wood[3], R.wood[4]][Math.max(0, Math.min(4, base + (noise(u / 1.6, z / 9, 192) > 0.6 ? 1 : 0) - (noise(u / 2.2, z / 5, 193) < 0.3 ? 1 : 0)))];
 /** Half width and half depth of the palace. */
 export const LOKA = { F: 38, D: 32, tall: 90 };

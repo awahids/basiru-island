@@ -71,7 +71,10 @@ export class Terrain {
   /** Per tile, how many levels the smooth hills add at least and at most. */
   private readonly rise = new Map<number, [number, number]>();
 
+  private readonly volcanoes: World["hills"];
+
   constructor(readonly world: World) {
+    this.volcanoes = world.hills.filter((h) => h.crater);
     this.n = world.size;
     for (const h of world.hills) for (let j = Math.floor(h.b - h.r); j <= h.b + h.r; j++) for (let i = Math.floor(h.a - h.r); i <= h.a + h.r; i++) {
       let lo = 1e9, hi = 0;
@@ -349,7 +352,7 @@ export class Terrain {
         if (k === Kind.Grass) bmp.px[i] = grass(X, Y);
         else if (k === Kind.Sand) bmp.px[i] = sand(X, Y, this.toShore(a, b, "water"));
         else if (k === Kind.Mud) bmp.px[i] = mud(a, b, X, Y);
-        else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b, this.sunny(a, b));
+        else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b, this.sunny(a, b), hillAt(this.volcanoes, a, b));
         else if (k === Kind.Path) bmp.px[i] = step(path(X, Y), Math.min(0, Math.round(this.sunny(a, b) * 1.5)));
         else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y, this.isCut(a, b));
         else if (k === Kind.Rock) bmp.px[i] = rock(X, Y);
@@ -431,8 +434,10 @@ function grass(X: number, Y: number): number {
 }
 
 /** Dry island grassland: olive and straw in long drifts, with greener hollows. Never changes with the season. */
-function savanna(X: number, Y: number, a: number, b: number, sun: number): number {
+function savanna(X: number, Y: number, a: number, b: number, sun: number, high: number): number {
   const q = cell(X, Y, 7, 2.6, 171), v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12, lush = fbm(a / 60, b / 60, 173);
+  // The top of a volcano is bare ash and stone.
+  if (high + (q.id - 0.5) * 22 > 74) return R.stone[Math.max(0, Math.min(4, Math.round(1.8 + sun * 2 + (noise(X / 5, Y / 20, 174) - 0.5) * 1.6)))];
   // Dry gullies run down the hillsides.
   const tone = (v > 0.52 ? 4 : v > 0.3 ? 3 : 2) + (sun ? sun * 1.9 + (noise(X / 5, Y / 26, 174) - 0.5) * 1.6 : 0), k = Math.max(1, Math.min(4, Math.round(tone)));
   const gx = Math.floor(X / 9), oy = Y + Math.floor(hash(gx, 0, 175) * 5), gy = Math.floor(oy / 5), r = hash(gx, gy, 176), u = X - gx * 9 - 1 - Math.floor(hash(gx, gy, 177) * 6), w = oy - gy * 5;

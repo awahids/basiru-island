@@ -14,7 +14,7 @@
 - [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
 - [x] Pulau Kenawa from an aerial photo: savanna, walkable smooth hill, bent red pier, huts, mangroves, outrigger boats, Pak Salim
 - [x] Minimap, and a big map that shows an island or sails to it
-- [x] Pulau Samawa after Sumbawa and Bima: palace on 99 posts, Uma Lengge barns, buffalo race, storing rice, Pak Rahman, Udin and Ina Siti
+- [x] Sumbawa with its real coastline, Tambora and its crater, a road from Poto Tano to Sape: palace on 99 posts, Uma Lengge barns, buffalo race, storing rice, Pak Rahman, Udin and Ina Siti
 - [x] Leading the island for a year, council panel, Indonesian and English
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
@@ -116,10 +116,14 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `isWarm` marks the island: wide shallow shelf in the shore texture, no snow on objects. `Mat.Savanna` uses the `dry` ramp and `EVERGREEN`, which no season swaps.
 - The red pier is one object (`jetty`); its walkable deck is the distance to the `JETTY` line. New seeded objects count from 4,000,000, because players' own things in older saves start right after the 3,000,000 block.
 
-## Pulau Samawa
+## Sumbawa
 
-- A blend of Sumbawa (Samawa) and Bima (Mbojo), not a copy of one place. Sources: Istana Dalam Loka (1885, twin halls, 99 posts), Uma Lengge of Wawo (thatched barns on four posts), Barapan Kebo (a rider between two yoked buffalo in a flooded field, aiming for the saka). Everyday life only: no rites or spells are shown.
+- `COAST` in `world.ts` is the real shore of Sumbawa, Moyo and Sangeang from Natural Earth 10m (public domain), simplified to 0.008 degrees; `geo(lon, lat)` places things: 45 map pixels per degree, about 2.5 km per tile, north up on the screen. The sea grew from 192 to 272 tiles for it.
+- Changed on purpose: Bima Bay is wider so that a boat fits, Moyo sits two tiles west, Sangeang is half as big again, the arm south of Waworada Bay is widened to hold together. Kenawa keeps its own, much larger scale. Buildings are symbols, not to scale.
+- Things stand near their real places: palace in Sumbawa Besar, race field near Taliwang, barns at Wawo by Bima, pier at Poto Tano, Tambora on its peninsula.
+- Saves of 192 tiles load into the bigger sea; edits on the short-lived oval island are dropped, and a villager left in the sea wakes at the boat.
+- Sources for the buildings: Istana Dalam Loka (1885, twin halls, 99 posts), Uma Lengge of Wawo (thatched barns on four posts), Barapan Kebo (a rider between two yoked buffalo in a flooded field, aiming for the saka). Everyday life only: no rites or spells are shown.
 - `lokaSolids` really draws 99 posts. `Mat.Mud` is the race field; nobody can build on or repaint it.
 - The race is `Engine.team`: the pair runs along +a by itself, the player nudges it up or down (buttons, arrow keys, or tapping above and below). Simulated 4,000 times: never hits without steering, about 9 in 10 with quick reactions, 7 in 10 with slow ones. 30 coins for the middle, 15 for a touch.
 - Storing five bundles in a barn pays 15 coins, half as much again as selling them.
-- Seeded objects count from 5,000,000.
+- Seeded objects count from 6,000,000.

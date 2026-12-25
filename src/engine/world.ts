@@ -10,7 +10,8 @@ export type Prop = { id: number; item: ItemId; a: number; b: number; variant: nu
 /** Where boats land: the walkable end, and the boat's place beyond it. `turn` as for stairs. */
 export type Pier = { a: number; b: number; turn: 0 | 1; tip: { a: number; b: number }; boat: { a: number; b: number } };
 /** A smooth hill on top of the levels: center in tiles, radius in tiles, height in pixels. */
-export type Hill = { a: number; b: number; r: number; h: number };
+/** `crater`: share of the radius that is a hollow at the top. */
+export type Hill = { a: number; b: number; r: number; h: number; crater?: number };
 export type Tile = { mat: number; level: number; fresh: number };
 
 /** Plain data. Tiles are samples; the terrain draws smooth outlines between them. */
@@ -29,10 +30,10 @@ export type World = {
 /** Height of the smooth hills at a point in ground units. Gentle enough everywhere to walk up. */
 export function hillAt(hills: Hill[], a: number, b: number): number {
   let top = 0;
-  for (const { a: x, b: y, r, h } of hills) {
+  for (const { a: x, b: y, r, h, crater = 0 } of hills) {
     const t = Math.hypot(a / 16 - x, b / 16 - y) / r;
     // A cone with a rounded tip and a soft foot; neighbours meet in a valley.
-    if (t < 1) top = Math.max(top, h * (1 - Math.sqrt(t * t * 0.99 + 0.01)) ** 1.25);
+    if (t < 1) top = Math.max(top, h * (1 - Math.sqrt(Math.max(t, crater) ** 2 * 0.99 + 0.01)) ** 1.25 - (t < crater ? r * crater * 8 * (1 - (t / crater) ** 2) : 0));
   }
   return top;
 }
@@ -41,7 +42,7 @@ export const MAX_LEVEL = 3;
 export const PEAK = 9;
 /** The first island was made on a map this big; the sea around it came later. */
 export const SIZE = 128;
-export const WIDE = 192;
+export const WIDE = 272;
 /** Objects added to the island after the first version count from here. */
 const LATER = 1_000_000;
 /** The shrine terrace: everything near it is composed by hand. */
@@ -66,6 +67,9 @@ function curve(points: Point[]): Point[] {
   return out;
 }
 
+/** Distance from a point to a sampled line. */
+const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, (x - a) ** 2 + (y - b) ** 2); return Math.sqrt(d); };
+
 export const seededWorld = (): World => archipelago(enrich(firstWorld()));
 
 // --- the mountain: a snowy peak in the north where the river begins
@@ -79,7 +83,6 @@ export const FALLS = { a: 69.5, b: 29 };
 /** The original island. Saves refer to its object ids, so this part must keep giving the same list. */
 export function firstWorld(): World {
   const n = SIZE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n);
-  const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, (x - a) ** 2 + (y - b) ** 2); return Math.sqrt(d); };
   const inEll = (a: number, b: number, ca: number, cb: number, ra: number, rb: number) => ((a - ca) / ra) ** 2 + ((b - cb) / rb) ** 2;
 
   // Hand-placed lines: the stream runs from the north hills past the paddies to the sea; paths join the places.
@@ -289,7 +292,6 @@ function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, 
   const ends = [3.4, 4.6, 5.9, 7.2, 10.2, 11.6, 13, 14.6, 16.6];
   const river = curve([[out, 30.5], [72, 33], [77, 35.5], [79, 39]]);
   const trail = curve([[flight, 32.5], [60.5, 36], [66, 39.5], [70.6, 45], [71.6, 50], [71, 55.5]]);
-  const away = (line: Point[], a: number, b: number) => { let d = 1e9; for (const [x, y] of line) d = Math.min(d, Math.hypot(x - a, y - b)); return d; };
 
   for (let j = 3; j < n - 3; j++) for (let i = 3; i < n - 3; i++) {
     const a = i + 0.5, b = j + 0.5, k = at(i, j), d = climb(a, b) + (fbm(a / 6, b / 6, 501) - 0.5) * 5.5, foot = a > 54 && a < 82 && b > 27 && b < 37;
@@ -346,21 +348,33 @@ function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, 
 }
 
 // --- the sea and four more islands --------------------------------------------------------------------
-export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 }, KENAWA = { a: 154, b: 65 }, SAMAWA = { a: 152, b: 22 };
-/** The flooded field on Samawa where buffalo race toward +a, up to the post. */
-export const RACE = { a0: 140, a1: 163, b: 27 };
+export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 }, KENAWA = { a: 154, b: 65 }, SUMBAWA = { a: 227.5, b: 72.5 };
+/** Tile of a place on the real Sumbawa. The map lies on the screen as on paper: north is up. */
+const geo = (lon: number, lat: number): [number, number] => { const x = 155 + (lon - 117.97) * 45, y = 150 - (lat + 8.57) * 45; return [y + x / 2, y - x / 2]; };
+/** Coast of Sumbawa, Moyo and Sangeang from Natural Earth (public domain), in hundredths of a degree east of 116 and south of -8. */
+const COAST = [
+  [[320, 61], [317, 64], [319, 70], [318, 72], [315, 74], [312, 73], [311, 75], [308, 74], [297, 75], [293, 70], [290, 69], [288, 71], [281, 71], [279, 72], [276, 71], [270, 75], [273, 77], [282, 78], [293, 80], [295, 83], [293, 85], [285, 84], [283, 85], [276, 80], [271, 80], [246, 86], [241, 85], [239, 80], [244, 69], [241, 58], [240, 60], [239, 68], [234, 69], [230, 76], [216, 87], [214, 87], [208, 84], [204, 86], [203, 85], [200, 88], [189, 94], [186, 93], [184, 90], [177, 93], [173, 91], [152, 102], [139, 105], [133, 106], [119, 102], [117, 103], [113, 109], [101, 111], [95, 106], [91, 106], [76, 101], [73, 96], [75, 92], [74, 87], [78, 83], [82, 82], [82, 80], [79, 74], [77, 74], [77, 68], [75, 67], [79, 58], [83, 57], [84, 51], [88, 53], [98, 50], [113, 41], [112, 38], [119, 36], [122, 38], [126, 39], [135, 45], [143, 48], [143, 47], [144, 41], [152, 42], [156, 41], [158, 49], [159, 51], [161, 43], [163, 46], [165, 55], [170, 58], [174, 57], [174, 58], [177, 60], [177, 62], [179, 64], [176, 64], [178, 70], [181, 72], [188, 70], [190, 73], [194, 73], [197, 75], [208, 65], [216, 64], [219, 66], [224, 66], [228, 64], [229, 61], [227, 57], [223, 55], [221, 58], [213, 49], [212, 50], [208, 46], [206, 45], [200, 47], [195, 45], [182, 35], [177, 29], [170, 23], [172, 18], [174, 15], [190, 9], [196, 8], [198, 11], [200, 10], [207, 10], [215, 14], [217, 17], [218, 23], [225, 34], [227, 34], [231, 37], [236, 34], [240, 30], [246, 25], [250, 25], [253, 27], [258, 27], [265, 29], [269, 37], [266, 53], [267, 55], [273, 45], [272, 38], [275, 33], [281, 30], [286, 29], [297, 30], [300, 32], [302, 42], [305, 47], [303, 55], [305, 64], [308, 65], [313, 63], [314, 62], [313, 60], [316, 59], [317, 56]],
+  [[167, 15], [169, 17], [169, 18], [164, 22], [157, 36], [153, 38], [149, 35], [151, 30], [151, 28], [148, 25], [149, 18], [155, 15]],
+  [[309, 13], [313, 17], [314, 19], [310, 25], [305, 26], [302, 23], [302, 19], [304, 15]],
+] as const;
+/** The part of the sea where Sumbawa lies. */
+const inWest = (a: number, b: number): boolean => a - b > 90 && a + b > 236;
+/** The flooded field in the west of Sumbawa where buffalo race toward +a, up to the post. */
+export const RACE = { a0: 207, a1: 230, b: 101 };
+/** The old palace in Sumbawa Besar, and the first rice barn at Wawo near Bima. */
+export const PALACE = { a: 213, b: 81.5 }, BARNS = { a: 240.5, b: 49.5 };
 /** The islands in the order of their piers, with the middle of each. */
-export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Kenawa Island", ...KENAWA }, { name: "Samawa Island", ...SAMAWA }];
-/** Tiles around Kenawa and Samawa with shallow water, and where no snow settles: they are warm islands. */
+export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Kenawa Island", ...KENAWA }, { name: "Sumbawa", ...SUMBAWA, see: { a: PALACE.a, b: PALACE.b + 3 } }];
+/** Tiles around Kenawa and Sumbawa with shallow water, and where no snow settles: they are warm islands. */
 export const WARM = 28;
-export const isWarm = (a: number, b: number): boolean => Math.hypot(a - KENAWA.a, b - KENAWA.b) < WARM || Math.hypot(a - SAMAWA.a, b - SAMAWA.b) < 30;
+export const isWarm = (a: number, b: number): boolean => Math.hypot(a - KENAWA.a, b - KENAWA.b) < WARM || inWest(a, b);
 /** Tile under a pixel of the photo that Kenawa is traced from. */
 const spot = (px: number, py: number): Point => { const x = (px - 328) * 1.7, y = (py - 285) * 1.7; return [KENAWA.a + (y + x / 2) / 16, KENAWA.b + (y - x / 2) / 16]; };
 /** Footpaths over Kenawa's grass, too thin to be tiles. The first one climbs the hill. */
 const TRAILS = [[[352, 318], [330, 282], [312, 240], [290, 214], [262, 200], [238, 188], [215, 165]], [[312, 240], [360, 262], [420, 270], [462, 262]], [[330, 282], [286, 300], [240, 304]]].map((t) => curve(t.map(([x, y]) => spot(x, y))));
 /** Is this ground point on a footpath? */
 export const onTrail = (a: number, b: number): boolean => TRAILS.some((t, k) => t.some(([x, y]) => Math.abs(a / 16 - x) < 0.3 && Math.hypot(a / 16 - x, b / 16 - y) < (k ? 0.06 : 0.12)));
-/** Lay the first island into a wider sea, and add Harbor Isle, Quiet Isle, Pulau Kenawa and Pulau Samawa. */
+/** Lay the first island into a wider sea, and add Harbor Isle, Quiet Isle, Pulau Kenawa and Sumbawa. */
 function archipelago(old: World): World {
   const n = WIDE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n), { props } = old, at = (i: number, j: number) => j * n + i;
   for (let j = 0; j < old.size; j++) for (const [to, from] of [[mat, old.mat], [level, old.level], [fresh, old.fresh]]) to.set(from.subarray(j * old.size, (j + 1) * old.size), j * n);
@@ -454,24 +468,57 @@ function archipelago(old: World): World {
   for (const [x, y, v] of [[100, 166, 0], [112, 176, 1], [106, 154, 2], [124, 160, 0], [128, 182, 2], [136, 196, 0], [122, 200, 1], [142, 210, 1], [132, 216, 2], [150, 224, 0], [160, 236, 2], [150, 242, 1], [172, 248, 0], [184, 258, 1], [196, 270, 2], [206, 280, 0], [220, 296, 1], [234, 318, 2], [248, 312, 0], [324, 162, 1], [336, 168, 0],
     [340, 308, 2], [352, 330, 0], [300, 336, 1], [334, 350, 2], [286, 326, 0], [390, 345, 1], [380, 364, 0], [402, 362, 2], [416, 304, 1], [430, 310, 0], [456, 312, 2], [492, 282, 0], [500, 300, 1], [484, 262, 2], [512, 268, 1], [402, 188, 0], [414, 192, 2], [346, 366, 1]] as const) put("mangrove", x, y, v);
 
-  // --- Pulau Samawa: buffalo, an old palace on 99 posts and thatched rice barns, after Sumbawa and Bima
-  next = 5 * LATER;
-  for (let j = 4; j < 42; j++) for (let i = 126; i < 180; i++) {
-    const a = i + 0.5, b = j + 0.5, d = Math.hypot((a - SAMAWA.a) / 22, (b - SAMAWA.b) / 14.5) + (fbm(a / 8, b / 8, 741) - 0.5) * 0.3;
-    if (d < 1) mat[at(i, j)] = Math.abs(b - RACE.b) < 2 && a > RACE.a0 - 1 && a < RACE.a1 + 1 ? Mat.Mud : d > 0.88 ? Mat.Sand : Mat.Savanna;
+  // --- Sumbawa: the real coast, with things standing about where they stand in life
+  next = 6 * LATER;
+  const fjord = curve([geo(118.72, -8.24), geo(118.69, -8.33), geo(118.68, -8.42), geo(118.65, -8.49)]);
+  for (const [r, ring] of COAST.entries()) {
+    // Moyo moves two tiles west, so that the strait beside it stays open.
+    // Sangeang is drawn half as big again, so that its cone can be seen.
+    const line = ring.map(([x, y]) => (r === 2 ? geo(119.08 + ((x - 308) / 100) * 1.5, -8.2 - ((y - 19.5) / 100) * 1.5) : geo(116 + (r === 1 ? -0.045 : 0) + x / 100, -8 - y / 100)));
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const a = i + 0.5, b = j + 0.5;
+      if (!inWest(a, b)) continue;
+      let inside = false, d = 99;
+      line.forEach(([x, y], k) => {
+        const [u, v] = line[(k || line.length) - 1], t = Math.max(0, Math.min(1, ((a - u) * (x - u) + (b - v) * (y - v)) / ((x - u) ** 2 + (y - v) ** 2 || 1)));
+        if (y > b !== v > b && a < ((u - x) * (b - y)) / (v - y) + x) inside = !inside;
+        d = Math.min(d, Math.hypot(a - u - (x - u) * t, b - v - (y - v) * t));
+      });
+      // The thin arm south of Waworada Bay is narrower than a tile in places; it is widened to hold together.
+      // Bima Bay is a narrow fjord; here it is wide enough for a boat.
+      if (away(fjord, a, b) < 1.9) continue;
+      if (inside || (d < 0.9 && a - b > 187 && a - b < 192 && a + b > 312)) mat[at(i, j)] = d < 1.25 + (fbm(a / 6, b / 6, 751) - 0.5) * 1.6 ? Mat.Sand : Mat.Savanna;
+    }
   }
-  w.hills.push({ a: 162, b: 13.5, r: 5.6, h: 64 }, { a: 167, b: 17, r: 3.8, h: 34 });
-  lay([[135, 22], [142, 21.6], [150, 22], [158, 22.4], [166, 24]], Mat.Path, 1.05);
-  lay([[150, 22], [150, 19.4]], Mat.Path, 1.4);
-  lay([[166, 24], [166, 28], [166, 33]], Mat.Path, 1.05);
-  pier(166, 27, 0);
-  add("dalamLoka", 150, 15.75);
-  for (const [a, b] of [[135.5, 19], [138.5, 19], [141.5, 19], [137, 15.5], [140, 15.5]]) add("umaLengge", a, b);
-  add("saka", RACE.a1, RACE.b); for (const [k, a] of [142, 146, 150, 154, 158].entries()) add("saka", a, 24.5, 1 + (k % 3));
-  add("beachHut", 156.5, 19.5, 1); add("beachHut", 144.5, 11.75, 0, 1); add("beachHut", 161.5, 20, 1, 1); add("beachHut", 156.5, 12.5, 1);
-  add("buffalo", 144.5, 31, 0); add("buffalo", 147.25, 31.5, 1, 1); add("buffalo", 153, 30.75, 0, 1); add("bench", 158.5, 24.25);
-  for (const [a, b, v] of [[134, 24, 0], [133.5, 28, 1], [138, 30.5, 0], [141, 32, 1], [150, 33, 0], [157, 31, 1], [160.5, 31.5, 0], [163, 31, 1], [169.5, 26, 0], [170, 22, 1], [133, 16, 1], [138, 11.5, 0], [145, 10, 1], [151, 9.5, 0], [154.5, 16.5, 1], [145.5, 18.5, 0], [168.5, 30, 1]]) add("palm", a, b, v);
-  for (const [a, b, v] of [[135, 12, 0], [142, 11, 1], [156, 9, 2], [170, 19, 1], [131.5, 21, 2], [172, 25, 0]]) add("mangrove", a, b, v);
+  // Fill holes of a single tile.
+  for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) if (inWest(i, j) && !mat[at(i, j)] && [1, -1, n, -n].filter((q) => mat[at(i, j) + q]).length > 2) mat[at(i, j)] = Mat.Sand;
+  // Tambora with its crater first, then the hills of the west, the middle and Bima, and the cone of Sangeang.
+  for (const [lon, lat, r, h, crater] of [[117.96, -8.23, 9, 150, 0.25], [117.2, -8.47, 5, 58], [117.36, -8.68, 4, 40], [117.62, -8.72, 4.2, 46], [116.98, -8.93, 3.8, 38], [118.52, -8.34, 4.4, 50], [118.9, -8.38, 4.6, 54], [118.6, -8.72, 3.6, 34], [119.08, -8.2, 3.6, 58, 0.2], [117.53, -8.2, 2.6, 22]] as const) { const [a, b] = geo(lon, lat); w.hills.push({ a, b, r, h, crater }); }
+  // The road from Poto Tano by Sumbawa Besar and Dompu to Bima and Sape, and the way up Tambora.
+  const road = (points: Point[], wide = 1.05) => lay(points.map(([lon, lat]) => geo(lon, lat)), Mat.Path, wide);
+  road([[116.84, -8.6], [116.98, -8.58], [117.2, -8.6], [117.42, -8.57], [117.56, -8.6], [117.72, -8.76], [117.95, -8.78], [118.13, -8.75], [118.24, -8.68], [118.32, -8.61], [118.46, -8.56], [118.6, -8.55], [118.74, -8.54], [118.87, -8.57], [119.0, -8.65]]);
+  road([[116.9, -8.59], [116.9, -8.625]]); road([[118.32, -8.6], [118.29, -8.48], [118.2, -8.38], [118.06, -8.31], [117.99, -8.27]], 0.8);
+  for (let j = RACE.b - 2; j < RACE.b + 2; j++) for (let i = RACE.a0 - 1; i < RACE.a1 + 1; i++) mat[at(i, j)] = Mat.Mud;
+  pier(...geo(116.86, -8.6), 0);
+  const set = (item: ItemId, lon: number, lat: number, variant = 0, facing = 0) => { const [a, b] = geo(lon, lat); add(item, Math.round(a * 4) / 4, Math.round(b * 4) / 4, variant, facing); };
+  add("dalamLoka", PALACE.a, PALACE.b);
+  road([[117.42, -8.57], [117.42, -8.55]], 1.4);
+  for (const [k, [x, y]] of [[0, 0], [3, 0], [6, 0], [1.5, -3.5], [4.5, -3.5]].entries()) add("umaLengge", BARNS.a + x, BARNS.b + y, k);
+  add("saka", RACE.a1, RACE.b); for (let k = 0; k < 5; k++) add("saka", RACE.a0 + 2 + k * 4, RACE.b - 2.5, 1 + (k % 3));
+  // Taliwang, Sumbawa Besar, Dompu, Bima and Calabai.
+  for (const [lon, lat, v, f] of [[116.86, -8.79, 0, 0], [116.95, -8.82, 1, 1], [116.86, -8.88, 1, 0], [117.29, -8.55, 1, 0], [117.54, -8.55, 0, 0], [117.51, -8.64, 1, 1], [118.4, -8.52, 1, 0], [118.48, -8.5, 0, 1], [118.52, -8.6, 1, 0], [118.41, -8.62, 1, 1], [118.8, -8.6, 1, 1], [118.73, -8.61, 1, 0], [117.83, -8.36, 1, 0], [118.96, -8.58, 1, 0]] as const) set("beachHut", lon, lat, v, f);
+  for (const [lon, lat, v, f] of [[117.06, -8.68, 0, 0], [117.12, -8.71, 1, 1], [117.1, -8.65, 0, 1], [117.92, -8.85, 0, 0], [117.98, -8.83, 1, 0], [118.48, -8.67, 0, 1], [118.53, -8.64, 0, 0], [118.57, -8.47, 1, 1]] as const) set("buffalo", lon, lat, v, f);
+  set("bench", 117.47, -8.59); set("jukung", 117.37, -8.31, 0); set("jukung", 118.69, -8.29, 1, 1); set("jukung", 117.9, -8.58, 1);
+  // Palms along the beaches, mangroves where the sea is quiet, a few palms inland.
+  const saleh = geo(117.9, -8.6), bima = geo(118.7, -8.4);
+  for (let j = 2; j < n - 3; j++) for (let i = 2; i < n - 3; i++) {
+    const m = mat[at(i, j)], a = i + 0.5, b = j + 0.5, h = hash(i, j, 760);
+    if (!isWarm(a, b) || Math.hypot(a - KENAWA.a, b - KENAWA.b) < 25 || (m !== Mat.Sand && m !== Mat.Savanna) || hillAt(w.hills, a * 16, b * 16)) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => [Mat.Path, Mat.Mud].includes(mat[at(i + p, j + q)])) || w.piers.some((p) => Math.hypot(p.a - a, p.b - b) < 5) || (a > RACE.a0 - 3 && a < RACE.a1 + 4 && Math.abs(b - RACE.b - 1.5) < 4.5)) continue;
+    const quiet = Math.hypot(a - saleh[0], b - saleh[1]) < 17 || Math.hypot(a - bima[0], b - bima[1]) < 8;
+    const item: ItemId | null = m === Mat.Sand ? (h < 0.2 ? (quiet && h < 0.13 ? "mangrove" : "palm") : null) : h < 0.03 ? "palm" : h < 0.045 ? "mangrove" : null;
+    if (item && !inUse(a, b, 2.2) && !(Math.abs(a - PALACE.a) < 5 && Math.abs(b - PALACE.b - 1.5) < 5)) add(item, a, b, Math.floor(hash(i, j, 761) * 2.99));
+  }
   return w;
 }
 /** The other lantern of the story. */

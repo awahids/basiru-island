@@ -140,7 +140,7 @@ export class Engine {
   private readonly body: Body;
   private readonly people: Person[] = [];
   private fishing: Fishing | null = null;
-  /** The buffalo team on Samawa: where it is, which way it goes, and the race, if the player rides. */
+  /** The buffalo team on Sumbawa: where it is, which way it goes, and the race, if the player rides. */
   private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
   private readonly floatView = new PixiSprite({ visible: false });
   /** The "!" over the villager's head. */
@@ -287,6 +287,8 @@ export class Engine {
     }
     store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [], scene: null });
     this.standLantern();
+    // Where an island was in an older version there may be sea now: wait at the boat instead.
+    if (this.ground.at(this.walker.a, this.walker.b) === null) { const { tip } = this.world.piers[this.story.pier]; Object.assign(this.walker, { a: tip.a * TILE, b: tip.b * TILE }); }
     this.checkFooting();
     this.cam = { x: this.walker.a - this.walker.b, y: (this.walker.a + this.walker.b) / 2 - this.walker.h - 14 };
     this.marks.addChild(this.floatView);
@@ -1775,7 +1777,7 @@ export class Engine {
   private sail(place: number): void {
     const { boat } = this.world.piers[place];
     if (!this.sailing) return;
-    this.walker.goTo(boat.a * TILE, boat.b * TILE);
+    this.walker.goTo(boat.a * TILE, boat.b * TILE, 160000);
     this.find();
   }
   private where(): Whereabouts {

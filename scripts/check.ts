@@ -16,7 +16,7 @@ import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, s
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
+import { BARNS, firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -130,6 +130,14 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const top = m.hills[0], h = (a: number, b: number) => hillAt(m.hills, a * 16, b * 16);
   assert(h(top.a, top.b) > 80 && h(KENAWA.a, KENAWA.b) === 0);
   for (let d = 0; d < 9; d += 0.05) for (const [x, y] of [[1, 0], [0, 1], [0.7, 0.7]]) assert(Math.abs(h(top.a + d * x, top.b + d * y) - h(top.a + (d + 1 / 16) * x, top.b + (d + 1 / 16) * y)) < 2);
+  // Sumbawa: one piece of land from the pier to the barns, with its bays open to the sea.
+  {
+    const flood = (k0: number, land: boolean) => { const seen = new Set([k0]); for (const q of seen) for (const d of [1, -1, n, -n]) if (q + d >= 0 && q + d < n * n && !!m.mat[q + d] === land) seen.add(q + d); return seen; };
+    const tile = (a: number, b: number) => Math.floor(b) * n + Math.floor(a), port = m.piers[4], land = flood(tile(port.a, port.b - 4), true), sea = flood(tile(port.boat.a, port.boat.b), false);
+    for (const p of [PALACE, BARNS, { a: RACE.a1, b: RACE.b }, m.hills.find((q) => q.r === 9)!]) assert(land.has(tile(p.a, p.b)), "all of Sumbawa can be walked");
+    for (const p of m.props.values()) if (p.item === "jukung") assert(sea.has(tile(p.a, p.b)), "Saleh Bay and Bima Bay are open");
+    for (const q of m.hills) for (let d = 0; d < q.r; d += 0.25) assert(Math.abs(h(q.a + d, q.b) - h(q.a + d + 0.5, q.b)) < 11, "every hill can be climbed");
+  }
   for (const p of m.props.values()) assert(p.id < 4e6 === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
   assert.equal(lokaSolids(false).length, 99 + 2 + 6 + 1 + 2 + 5, "the palace stands on 99 posts");
   for (let a = RACE.a0; a < RACE.a1; a++) for (const b of [RACE.b - 1, RACE.b, RACE.b + 1]) assert.equal(m.mat[Math.floor(b) * n + Math.floor(a)], Mat.Mud, "the race field is whole");

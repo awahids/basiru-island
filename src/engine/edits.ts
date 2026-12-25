@@ -61,12 +61,14 @@ export function load(w: World): "none" | "loaded" | "damaged" {
   if (!text) return "none";
   try {
     const d = JSON.parse(text) as Save, n = d.size * d.size;
-    const ok = d.version === 1 && (d.size === w.size || d.size === SIZE) && Array.isArray(d.tiles) && Array.isArray(d.props)
+    const ok = d.version === 1 && (d.size === w.size || d.size === 192 || d.size === SIZE) && Array.isArray(d.tiles) && Array.isArray(d.props)
       && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 9) && whole(t[2], 0, PEAK) && whole(t[3], 0, 1))
       && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, d.size));
     if (!ok) return "damaged";
-    for (const [q, mat, level, fresh] of d.tiles) if (d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
-    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else w.props.set(p.id, d.peak || !onMountain(p.a, p.b) ? p : { ...p, ...freeGround(w, p) });
+    // For one short version an oval island lay here; now it is open sea, and Sumbawa lies in the south-east.
+    const gone = (a: number, b: number) => d.size === 192 && a > 122 && b < 42;
+    for (const [q, mat, level, fresh] of d.tiles) if (!gone(q % d.size, Math.floor(q / d.size))) if (d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
+    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, d.peak || !onMountain(p.a, p.b) ? p : { ...p, ...freeGround(w, p) });
     return "loaded";
   } catch { return "damaged"; }
 }
