@@ -681,7 +681,21 @@ export class Engine {
   /** Where somebody lives and works. The keepers go with their building; without it they stay where it was, Yuki by the old lantern. */
   private postOf(id: PersonId): Spot {
     const { home } = PEOPLE[id], now = id === "yuki" ? this.shrine : id === "hamid" || id === "naya" ? this.places.pray : null;
-    return now ? postBy(home, id === "yuki" ? FIRST_SHRINE : FIRST_MUSALA, now) : home;
+    if (!now) return home;
+    const at = postBy(home, id === "yuki" ? FIRST_SHRINE : FIRST_MUSALA, now), key = `${now.a},${now.b},${now.facing},${id}`;
+    let spot = this.posts.get(key);
+    if (!spot) this.posts.set(key, (spot = this.besideOf(now, at)));
+    return spot;
+  }
+  private posts = new Map<string, Spot>();
+  /** The free spot nearest to `at` that is on the same level as the building: on a hill, not at the foot of the cliff. */
+  private besideOf(prop: Prop, at: Spot): Spot {
+    const level = this.ground.at(prop.a * TILE, prop.b * TILE);
+    for (let r = 0; r < 8; r += 0.5) for (let t = 0; t < 6.28; t += r ? 0.39 : 7) {
+      const a = at.a + Math.cos(t) * r, b = at.b + Math.sin(t) * r;
+      if (this.ground.at(a * TILE, b * TILE) === level && !this.ground.blocked(a * TILE, b * TILE, 6)) return { a, b };
+    }
+    return at;
   }
   /** Put someone at home, for example when they come back from a journey. */
   private bringHome(id: PersonId): void { const { w } = this.people.find((p) => p.id === id)!, h = this.homeOf(id); Object.assign(w, { a: h.a * TILE, b: h.b * TILE, way: [] }); w.settle(); }
@@ -712,7 +726,10 @@ export class Engine {
           // No long detours, such as around a terrace.
           let long = 0, at: Spot = w;
           for (const q of w.way) { long += Math.hypot(q.a - at.a, q.b - at.b); at = q; }
-          if (long > 120 && !trip && Math.hypot(w.a - home.a * TILE, w.b - home.b * TILE) < 80) w.way = [];
+          const off = (q: Spot) => Math.hypot(q.a - home.a * TILE, q.b - home.b * TILE), up = Math.abs((this.ground.at(home.a * TILE, home.b * TILE) ?? w.h) - w.h) > 12;
+          if (long > 120 && !trip && off(w) < 80 && !up) w.way = [];
+          // The house was moved to where no stairs lead: then they are simply there.
+          else if (!trip && (up || off(w) > 80) && off(w) < 480 && (off(at) > 80 || Math.abs((this.ground.at(at.a, at.b) ?? 0) - (this.ground.at(home.a * TILE, home.b * TILE) ?? 0)) > 12)) this.bringHome(p.id);
         }
         w.update(dt, null);
       }
