@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "preview": "next build && npx wrangler dev",
+    "deploy": "next build && npx wrangler deploy",
     "typecheck": "tsc --noEmit",
     "check": "tsx scripts/check.ts",
     "check:account": "tsx scripts/account.mts",

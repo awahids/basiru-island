@@ -32,13 +32,21 @@ Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undo
 
 Read `docs/STYLE.md` and `docs/PLAN.md` first.
 
+## Deploy (Cloudflare Workers)
+
+The build is plain files in `out/`; `wrangler.jsonc` lets Cloudflare serve them without a Worker script.
+
+- From your machine: `npx wrangler login` once, then `npm run deploy`. `npm run preview` runs the same thing locally on Cloudflare's runtime.
+- From GitHub: Workers & Pages > Create > this repository. Build command `npm run build`, deploy command `npx wrangler deploy`, production branch `master`.
+- The two Supabase variables are read while building. On Cloudflare they go under Settings > Build > Build variables and secrets, not under the Worker's own variables. Locally `.env.local` is enough.
+
 ## Accounts
 
 Without settings the game has no accounts and no limit. With Supabase, guests play for 30 minutes (only time on the island counts) and then log in with Google. What they did moves into the account.
 
 1. Create a project on supabase.com. In the SQL editor, run `supabase/migrations/20261225000000_saves.sql`.
 2. In Google Cloud, create an OAuth client of type *Web application*. Authorized redirect URI: `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
-3. In Supabase, under Authentication, turn on the Google provider with that client's id and secret, and add the game's addresses (`http://localhost:3000`, and the real one) to the redirect URLs.
+3. In Supabase, under Authentication, turn on the Google provider with that client's id and secret, and add the game's addresses (`http://localhost:3000`, and the real one, such as `https://basiru-island.YOU.workers.dev`) to the redirect URLs.
 4. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable key. Set the same two variables where you host it.
 
 The publishable key may be public; the access rules in the SQL file protect the saves. The Google secret and Supabase's secret key never belong in this repository.

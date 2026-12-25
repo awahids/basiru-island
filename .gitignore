@@ -10,3 +10,4 @@ dist
 !.env.example
 # Not ours to publish.
 docs/references
+.wrangler
