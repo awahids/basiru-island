@@ -55,7 +55,7 @@ export function BigMap({ close }: { close: () => void }) {
     <section className="glass panel map" id="map" aria-label={t("Map")}>
       <div className="chart" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = X0 + ((e.clientX - r.left) / r.width) * W, y = Y0 + ((e.clientY - r.top) / r.height) * H; act?.look({ a: y + x / 2, b: y - x / 2 }); }}>
         <Picture />
-        {PLACES.map((p, i) => <button key={p.name} style={at(p)} onClick={(e) => { e.stopPropagation(); if (sailing) act?.sail(i); else act?.look("see" in p ? p.see : p); close(); }}>{t(p.name)}</button>)}
+        {PLACES.map((p, i) => <button key={p.name} style={at(p)} onClick={(e) => { e.stopPropagation(); if (sailing) act?.sail(i); else act?.look("see" in p && act.where().view.w < 1500 ? p.see : p); close(); }}>{t(p.name)}</button>)}
       </div>
       <p>{t(sailing ? "Tap an island to sail there." : "Tap an island to look at it. The yellow dot is you.")} {!owned && t("To visit, you need a boat from Kenji at the south beach.")}{owned && !sailing && t("To visit, board your boat, then open this map again.")}</p>
     </section>

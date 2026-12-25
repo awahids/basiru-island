@@ -220,4 +220,5 @@ export const ID: Record<string, string> = {
   "She knows. She says thank you by pretending not to.": "Dia tahu. Cara dia berterima kasih adalah pura-pura tidak tahu.",
   "Two more loads for the barns. A full roof makes a quiet village.": "Dua kali simpan lagi untuk lumbung. Lumbung penuh, kampung tenang.",
   "Listen. Not one worried voice.": "Dengar. Tidak ada satu pun suara yang cemas.",
+  "Light mode is on. Zoom in for more speed": "Mode ringan aktif. Perbesar tampilan supaya lebih lancar",
 };

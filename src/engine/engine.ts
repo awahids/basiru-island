@@ -31,7 +31,7 @@ import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, RA
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 const HEART = -2, SECOND_HEART = -3;
 const TICK = 1 / 12; // animation clock: every sprite and water frame changes on this beat
-const MAX_LAMPS = 24;
+const MAX_LAMPS = 48;
 /** Real seconds for one island day while time passes. */
 const DAY_SECONDS = 240;
 /** Real seconds one season lasts when they change by themselves. */
@@ -975,7 +975,7 @@ export class Engine {
     if (!team.race && team.a > home) { team.way = -1; team.a = Math.max(home, team.a - 46 * dt); team.b += (RACE.b * TILE - team.b) * Math.min(1, dt); if (team.a === home) team.way = 1; }
     const moving = !!team.race || team.a > home, X = team.a - team.b, Y = (team.a + team.b) / 2;
     team.run = moving ? team.run + dt * (team.race ? 5 + team.race.v / 9 : 5) : 0;
-    this.oxen.visible = Math.abs(X - this.cam.x) < 1400 && Math.abs(Y - this.cam.y) < 1000;
+    this.oxen.visible = Math.abs(X - this.cam.x) < 2800 && Math.abs(Y - this.cam.y) < 1600;
     if (!this.oxen.visible) return;
     const frame = moving ? 1 + (Math.floor(team.run) % 4) : 0, e = this.atlas.get(`team:${team.way}:${frame}`, () => teamSprite(team.way, frame));
     this.oxen.texture = e.texture;
@@ -1766,7 +1766,7 @@ export class Engine {
     if (p.time < 5) return;
     p.bad = p.frames / p.time < 40 ? p.bad + 1 : 0;
     p.frames = p.time = 0;
-    if (p.bad > 1) { this.store.setState({ light: true }); this.toast(t("Light mode is on for a smoother island")); }
+    if (p.bad > 1) { this.store.setState({ light: true }); this.toast(this.zoom < 2 ? t("Light mode is on. Zoom in for more speed") : t("Light mode is on for a smoother island")); }
   }
   /** Show another island. The view comes back as soon as the villager walks. */
   private look({ a, b }: { a: number; b: number }): void {

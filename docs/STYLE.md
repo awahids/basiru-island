@@ -11,7 +11,7 @@ Source of truth for the look. If code and this file disagree, fix one of them. T
 | `ref-6-placing`, `ref-7-village` | Navy-violet roofs, lacquer beams, cream walls, warm pale plaza. Cast shadows are large, blue-teal and about two steps darker. Dark green panels, pixel font, red for "on". |
 
 ## Pixels
-- One world target texel = one art pixel. On screen it is an integer block of device pixels (`round(zoom × DPR)`).
+- One world target texel = one art pixel. On screen it is an integer block of device pixels (`round(zoom × DPR)`). Zoom steps are 1 to 5, and 0.5 where the screen has at least 1.5 device pixels per CSS pixel, so no art pixel is ever dropped. Windows from 900 px wide open at 1, phones at 2.
 - Sprites, camera, particles and cloud drift sit on whole art pixels. Only the final blit is offset by the camera's fraction.
 - No runtime rotation, fractional scale, transparency or blur in the world. Motion = swapping frames or whole-pixel offsets.
 

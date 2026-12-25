@@ -7,8 +7,10 @@ import { freshStory, type PersonId, type Story } from "./engine/story";
 import type { SceneId } from "./engine/tale";
 import type { Weather } from "./engine/weather";
 
-export const MIN_ZOOM = 2;
+/** Half size only where the screen has at least two pixels to draw one: every art pixel stays whole. */
+export const MIN_ZOOM = typeof devicePixelRatio !== "undefined" && devicePixelRatio >= 1.5 ? 0.5 : 1;
 export const MAX_ZOOM = 5;
+const STEPS = [0.5, 1, 2, 3, 4, 5].filter((z) => z >= MIN_ZOOM);
 export type Brush = "path" | "plaza" | "grass" | "sand" | "water" | "paddy" | "raise" | "lower" | "flatten";
 export type Tool =
   | { kind: "look" }
@@ -81,6 +83,7 @@ type State = {
   wind: number;
   clouds: number;
   set(patch: Partial<Omit<State, "set">>): void;
+  /** One step toward a zoom. */
   setZoom(z: number): void;
 };
 
@@ -90,23 +93,26 @@ export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
 type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", zoom: MIN_ZOOM, music: true, light: null, lang: typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en", spot: null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** Monitors open wide, phones closer. */ zoom: typeof innerWidth !== "undefined" && innerWidth >= 900 ? 1 : 2, music: true, light: null, lang: typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en", spot: null };
 export function recall(): Kept {
   try {
-    const k = { ...NEW, ...(JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept>) };
+    const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true };
+    // Before the wide view existed the closest thing to it was 2, so that number says nothing about taste.
+    if (!old.wide) delete old.zoom;
+    const k = { ...NEW, ...old };
     const ok = ["en", "id"].includes(k.lang) && Number.isFinite(k.hour) && k.hour >= 0 && k.hour < 24 && ["spring", "summer", "autumn", "winter"].includes(k.season) && ["auto", "clear", "rain", "snow", "windy"].includes(k.weather)
-      && Number.isInteger(k.zoom) && k.zoom >= MIN_ZOOM && k.zoom <= MAX_ZOOM && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
+      && STEPS.includes(k.zoom) && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
     return ok ? k : NEW;
   } catch { return NEW; }
 }
-export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify(k)); } catch { /* not kept */ } };
+export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify({ ...k, wide: true })); } catch { /* not kept */ } };
 const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
   tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), act: null, wind: 1, clouds: 0.3,
   set,
-  setZoom: (z) => set({ zoom: Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(z))) }),
+  setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));
 setLang(useStore.getState().lang);
 useStore.subscribe((s) => setLang(s.lang));

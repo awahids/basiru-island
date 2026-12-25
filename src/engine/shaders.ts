@@ -141,7 +141,7 @@ uniform vec2 uOrigin;
 uniform vec2 uCloud;        // whole-pixel drift
 uniform float uCover;
 uniform float uGlow;
-uniform vec4 uLights[24];    // world x, y, radius, on
+uniform vec4 uLights[48];    // world x, y, radius, on
 void main() {
   ivec2 px = ivec2(floor(vPx)), p = px + ivec2(uOrigin);
   vec4 seen = texelFetch(uWorld, px, 0);
@@ -154,7 +154,7 @@ void main() {
   if (cloud + (b - 0.5) * 0.035 > 1.0 - uCover) row = max(row, 1);
   float glow = 0.0;
   // Lamps are sorted nearest first; the first empty slot ends the list. By day there is nothing to do.
-  for (int i = 0; i < 24 && uGlow > 0.0 && uLights[i].w > 0.0; i++) {
+  for (int i = 0; i < 48 && uGlow > 0.0 && uLights[i].w > 0.0; i++) {
     vec2 r = (vec2(p) - uLights[i].xy) * vec2(1.0, 1.55);
     glow = max(glow, uLights[i].w * (1.0 - length(r) / max(uLights[i].z, 1.0)));
   }
@@ -165,7 +165,7 @@ void main() {
   outColor = vec4(texelFetch(uPalette, ivec2(index, row), 0).rgb, 1.0);
 }`;
 const gradeGPU = gpuHead + `
-struct U { uLights: array<vec4<f32>, 24>, uOrigin: vec2<f32>, uCloud: vec2<f32>, uCover: f32, uGlow: f32 }
+struct U { uLights: array<vec4<f32>, 48>, uOrigin: vec2<f32>, uCloud: vec2<f32>, uCover: f32, uGlow: f32 }
 @group(2) @binding(0) var<uniform> grade: U;
 @group(2) @binding(1) var uWorld: texture_2d<f32>;
 @group(2) @binding(2) var uPalette: texture_2d<f32>;
@@ -181,7 +181,7 @@ struct U { uLights: array<vec4<f32>, 24>, uOrigin: vec2<f32>, uCloud: vec2<f32>,
   let cloud = textureLoad(uPattern, c, 0).a;
   if (cloud + (b - 0.5) * 0.035 > 1.0 - grade.uCover) { row = max(row, 1); }
   var glow = 0.0;
-  for (var i = 0; i < 24; i++) {
+  for (var i = 0; i < 48; i++) {
     let l = grade.uLights[i];
     if (grade.uGlow <= 0.0 || l.w <= 0.0) { break; }
     let r = (vec2<f32>(p) - l.xy) * vec2<f32>(1.0, 1.55);

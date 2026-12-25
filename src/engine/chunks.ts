@@ -87,7 +87,7 @@ export class Chunks {
         s.busy = `${c.cx},${c.cy}`;
         s.w.postMessage({ type: "bake", key: s.busy, cx: c.cx, cy: c.cy } satisfies Ask);
       }
-      if (this.chunks.size > KEEP * 2) this.evict();
+      if (this.chunks.size > this.keep * 2) this.evict();
       // While loading nothing is on screen yet, so this thread helps out too.
       if (!all) return this.visible.length ? done / this.visible.length : 1;
     }
@@ -106,7 +106,7 @@ export class Chunks {
       this.install(this.job.chunk, r.value);
       this.job = null;
     }
-    if (this.chunks.size > KEEP * 2) this.evict();
+    if (this.chunks.size > this.keep * 2) this.evict();
     return this.visible.length ? done / this.visible.length : 1;
   }
 
@@ -134,9 +134,11 @@ export class Chunks {
     c.view.layer.destroy();
     c.view = null;
   }
+  /** A wide view on a big monitor shows more pieces than the usual limit. */
+  private get keep(): number { return Math.max(KEEP, this.visible.length * 1.5); }
   private evict(): void {
     const old = [...this.chunks].filter(([, c]) => c.seen < this.tick && !c.pending && c !== this.job?.chunk).sort((p, q) => p[1].seen - q[1].seen);
-    for (const [key, c] of old.slice(0, this.chunks.size - KEEP)) { this.drop(c); this.chunks.delete(key); }
+    for (const [key, c] of old.slice(0, this.chunks.size - this.keep)) { this.drop(c); this.chunks.delete(key); }
   }
 
   /** Something in this world pixel rectangle changed: redraw it, keeping the old picture until the new one is ready. */
