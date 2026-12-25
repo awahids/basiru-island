@@ -311,7 +311,7 @@ export class Life {
       const p = this.s.terrain.pick(v.x + v.w * (0.15 + Math.random() * 0.7), v.y + v.h * (0.2 + Math.random() * 0.55)), out: Bird["perch"][] = [];
       for (let i = 0; i < 14 && out.length < FLOCK; i++) {
         const a = p.a + (Math.random() - 0.5) * 60, b = p.b + (Math.random() - 0.5) * 60, m = this.s.terrain.mat(a, b), h = this.s.terrain.height(a, b);
-        if (m >= Mat.Sand && m <= Mat.Paddy && h === p.h && !this.s.covered(a, b) && out.every((q) => Math.hypot(q!.a - a, q!.b - b) > 9)) out.push({ a, b, z: h, top: 0 });
+        if (m >= Mat.Sand && m !== Mat.Rock && m !== Mat.Snow && h === p.h && !this.s.covered(a, b) && out.every((q) => Math.hypot(q!.a - a, q!.b - b) > 9)) out.push({ a, b, z: h, top: 0 });
       }
       if (out.length === FLOCK) return out;
     }

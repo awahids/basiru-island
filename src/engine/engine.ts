@@ -10,7 +10,7 @@ import { fbm, hash, noise } from "../art/noise";
 import { PALETTE_SIZE, R, type Season } from "../art/palette";
 import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
 import { STONE, Terrain } from "../art/terrain";
-import { boatSprite, BRIDGE, bridgeDeck, PIER } from "../art/works";
+import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../art/works";
 import { keep, recall, rememberSound, type Brush, type Prompt, type Store } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
@@ -25,7 +25,7 @@ import { calm, change, crisis, decide, freshRule, NODES, relieve, type Meter, ty
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { FALLS, HARBOR, Mat, SECOND, MAX_LEVEL, PEAK, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 const HEART = -2, SECOND_HEART = -3;
@@ -299,7 +299,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (place) => this.look(place), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -312,8 +312,10 @@ export class Engine {
     return { x: Math.round(a - b), y: Math.round((a + b) / 2 - this.terrain.height(a, b)) };
   }
   /** The sprite an object shows now: way it sways, lamps on or off, snow or not. */
-  private lookUp(p: Pick<Prop, "item" | "variant" | "facing">, frame: number, style: Style = {}): AtlasEntry {
-    const d = def(p.item), winter = this.store.getState().season === "winter", lit = this.lit && d.lights.length > 0;
+  /** Does snow settle here? */
+  private cold(p: { a: number; b: number }): boolean { return this.store.getState().season === "winter" && !isWarm(p.a, p.b); }
+  private lookUp(p: Pick<Prop, "item" | "a" | "b" | "variant" | "facing">, frame: number, style: Style = {}): AtlasEntry {
+    const d = def(p.item), winter = this.cold(p), lit = this.lit && d.lights.length > 0;
     const variant = p.variant % d.variants, facing = p.facing % d.facings;
     return this.atlas.get([p.item, variant, frame, facing, lit ? "lit" : "", winter ? "winter" : "", style.tint ?? "", style.sheer ? "sheer" : ""].join(":"),
       () => d.draw({ variant, frame, facing, lit, winter }), style);
@@ -364,10 +366,10 @@ export class Engine {
     p.entry = this.lookUp(p.prop, p.frame, style);
     const { layers } = def(p.prop.item);
     if (layers) {
-      const winter = this.store.getState().season === "winter", look = { variant: 0, frame: 0, facing: p.prop.facing % 2, lit: this.lit, winter };
-      const part = (name: "floor" | "near") => this.atlas.get([p.prop.item, name, look.facing, winter, style.tint ?? ""].join(":"), () => layers[name](look), { tint: style.tint });
+      const winter = this.cold(p.prop), look = { variant: 0, frame: 0, facing: p.prop.facing % 2, lit: this.lit, winter };
+      const part = (name: "floor" | "near") => this.atlas.get([p.prop.item, name, look.facing, winter, style.tint ?? ""].join(":"), () => layers[name]!(look), { tint: style.tint });
       this.dress(p.sprites, part("floor"), p.prop, p.x, y, true);
-      this.dress(p.near, part("near"), p.prop, p.x, y);
+      if (layers.near) this.dress(p.near, part("near"), p.prop, p.x, y);
     } else this.dress(p.sprites, p.entry, p.prop, p.x, y);
     for (const s of p.sprites) s.visible = p.shown;
     for (const s of p.near) s.visible = p.shown;
@@ -420,7 +422,7 @@ export class Engine {
     const [t0, t1, s0, s1] = alongA ? [f.a0, f.a1, f.b0, f.b1] : [f.b0, f.b1, f.a0, f.a1];
     for (const t of [t0 + 2, t1 - 2]) for (const s of [s0 + 4, 0, s1 - 4]) {
       const m = this.terrain.mat(...end(t, s));
-      if (m === Mat.Water || m > Mat.Paddy || this.terrain.height(...end(t, s))) return false;
+      if (m === Mat.Water || m === Mat.Rock || m === Mat.Snow || this.terrain.height(...end(t, s))) return false;
     }
     let wet = false;
     for (let t = t0 + 8; t < t1 - 8; t += 4) { if (this.terrain.mat(...end(t, 0)) === Mat.Water) wet = true; if (this.terrain.height(...end(t, 0))) return false; }
@@ -439,8 +441,9 @@ export class Engine {
     const deck = (a: number, b: number): number | null => {
       for (const id of this.grid.get(Math.floor(b / TILE) * n + Math.floor(a / TILE)) ?? []) {
         const { prop } = this.placed.get(id)!;
-        if (prop.item !== "bridge" && prop.item !== "pier") continue;
+        if (prop.item !== "bridge" && prop.item !== "pier" && prop.item !== "jetty") continue;
         const da = a - prop.a * TILE, db = b - prop.b * TILE, [t, s] = prop.facing % 2 ? [db, da] : [da, db];
+        if (prop.item === "jetty") { if (jettyAway(da, db) < JETTY_WIDE) return PIER.deck; continue; }
         if (prop.item === "pier") { if (Math.abs(t) <= PIER.long / 2 && Math.abs(s) <= PIER.wide / 2) return PIER.deck; continue; }
         if (Math.abs(t) <= BRIDGE.long / 2 && Math.abs(s) <= BRIDGE.wide / 2) return bridgeDeck(t);
       }
@@ -468,14 +471,14 @@ export class Engine {
           const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
           if (side < hw + 8 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
         }
-        return this.world.mat[k] ? this.world.level[k] * LEVEL : null;
+        return this.world.mat[k] ? this.world.level[k] * LEVEL + Math.round(hillAt(this.world.hills, a, b)) : null;
       },
     };
   }
   /** Salt water with room for the hull. */
   private makeSea(): Ground {
     const { world, grid } = this, n = world.size, span = n * TILE;
-    const open = (i: number, j: number) => { const k = j * n + i; if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2 || world.mat[k] || world.fresh[k]) return false; for (const id of grid.get(k) ?? []) if (this.placed.get(id)?.prop.item === "pier") return false; return true; };
+    const open = (i: number, j: number) => { const k = j * n + i; if (i < 2 || j < 2 || i >= n - 2 || j >= n - 2 || world.mat[k] || world.fresh[k]) return false; for (const id of grid.get(k) ?? []) { const p = this.placed.get(id)?.prop; if (p?.item === "pier" || p?.item === "jukung" || (p?.item === "jetty" && jettyAway((i + 0.5 - p.a) * TILE, (j + 0.5 - p.b) * TILE) < JETTY_WIDE + 8)) return false; } return true; };
     return {
       cells: n * 2, blocked: () => false,
       at: (a, b) => {
@@ -560,7 +563,7 @@ export class Engine {
     w.settle();
     this.tell({ ...this.story, pier });
     this.sound.play("place");
-    this.toast(t(["Home", "Harbor Isle", "Quiet Isle"][pier]));
+    this.toast(t(PLACES[pier].name));
   }
   /** The harbour market pays better for fish. */
   private rate(): number { return Math.hypot(this.walker.a / TILE - HARBOR.a, this.walker.b / TILE - HARBOR.b) < 24 && !this.sailing ? 1.5 : 1; }
@@ -1216,7 +1219,7 @@ export class Engine {
     const n = this.world.size, k = j * n + i;
     if (i < 3 || j < 3 || i >= n - 3 || j >= n - 3) return null;
     // The mountain and the river on it are solid.
-    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] > Mat.Paddy || (!this.world.mat[k] && this.world.level[k])) return null;
+    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] === Mat.Rock || this.world.mat[k] === Mat.Snow || hillAt(this.world.hills, (i + 0.5) * TILE, (j + 0.5) * TILE) > 0 || (!this.world.mat[k] && this.world.level[k])) return null;
     const t = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t.mat, rim = shapes ? 7 : 0;
     // Smoothing moves an edge less than half a tile, so only objects closer than that are in the way.
     if (shapes || brush === "paddy") for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) for (const id of this.grid.get(k + q * n + p) ?? []) {
@@ -1695,6 +1698,13 @@ export class Engine {
     p.bad = p.frames / p.time < 40 ? p.bad + 1 : 0;
     p.frames = p.time = 0;
     if (p.bad > 1) { this.store.setState({ light: true }); this.toast(t("Light mode is on for a smoother island")); }
+  }
+  /** Show another island. The view comes back as soon as the villager walks. */
+  private look(place: number): void {
+    const { a, b } = PLACES[place];
+    this.follow = null;
+    this.velocity = { x: 0, y: 0 };
+    this.cam.x = (a - b) * TILE; this.cam.y = ((a + b) / 2) * TILE;
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

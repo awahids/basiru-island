@@ -167,4 +167,12 @@ export const ID: Record<string, string> = {
   "The seal is yours for another year.": "Stempel tetap di tanganmu setahun lagi.", "Ren leads the island now. You mend what breaks.": "Ren memimpin pulau sekarang. Kamu memperbaiki yang rusak.", "You still lead. The island is rich, and quieter than it was.": "Kamu masih memimpin. Pulau ini kaya, dan lebih sepi dari dulu.", "Seven houses share the seal. They argue every week, and it works.": "Tujuh rumah berbagi stempel. Tiap minggu mereka berdebat, dan berhasil.", "{yes} of {all} votes": "{yes} dari {all} suara",
   "Thank you. The granary is a little fuller": "Terima kasih. Lumbung sedikit lebih penuh", "Thank you. The treasury is a little fuller": "Terima kasih. Kas sedikit lebih penuh", "Not enough in your bag": "Isi tasmu tidak cukup", "You now lead the island": "Sekarang kamu memimpin pulau", "The island has changed": "Pulau ini berubah", "Year {n}": "Tahun ke-{n}", "Favours raise Joy, trees raise Nature.": "Membantu warga menaikkan Kebahagiaan, menanam pohon menaikkan Alam.",
   "Language": "Bahasa",
+  "Mangrove": "Bakau", "Beach hut": "Pondok pantai", "Outrigger boat": "Perahu jukung", "Red pier": "Dermaga merah", "Kenawa Island": "Pulau Kenawa", "Look at an island": "Lihat pulau",
+  "Pak Salim": "Pak Salim", "keeper of Kenawa": "penjaga Kenawa",
+  "Welcome to Kenawa! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.": "Selamat datang di Kenawa! Tidak ada mata air, tidak ada sawah, cuma rumput dan angin. Bawakan dua ikan, nanti saya nyalakan sabut kelapa.",
+  "Grilled, with lime and chilli. Eat with your hands. The sea will wash them.": "Dibakar, pakai jeruk limau dan cabai. Makan pakai tangan saja. Nanti laut yang mencucinya.",
+  "The waves take a little of the beach every year. Three mangroves near the huts would hold it.": "Tiap tahun ombak mengambil sedikit pantai ini. Tiga bakau di dekat pondok bisa menahannya.",
+  "In ten years they'll be taller than me. That isn't hard, but still.": "Sepuluh tahun lagi mereka lebih tinggi dari saya. Memang tidak sulit, tapi tetap saja.",
+  "Guests climb the hill before dawn and come down with weak knees. Could you put a bench near the village?": "Tamu naik bukit sebelum subuh, lalu turun dengan lutut gemetar. Bisa taruh satu bangku di dekat pondok?",
+  "Go up yourself tomorrow. When the sun comes, the whole grass turns gold.": "Besok naiklah sendiri. Begitu matahari muncul, seluruh padang rumput jadi emas.",
 };

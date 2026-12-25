@@ -49,3 +49,7 @@ Allowed: borders between grass tones, rims of cloud and drop shadows, borders be
 
 ## UI
 Dark green glass (`rgb(24 42 36 / .78)`), Jersey 10 pixel font, 15×15 pixel icons in cream, lacquer red `#c43a30` for anything switched on. Targets are at least 44 px. Works from 360 px wide.
+
+## Kenawa
+
+Savanna: straw and olive (`dry`) in long drifts, yellow-green hollows, dark gullies running down the hill, trails 1 to 3 px wide. Leaves use `EVERGREEN`. Roofs are slate blue or bleached sheet metal with ribs from ridge to eave. The pier keeps the lacquer red of the bridge, but with darker planks and light kerbs.

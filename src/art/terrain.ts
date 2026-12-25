@@ -1,8 +1,8 @@
-import { Mat, PEAK, type World } from "../engine/world";
+import { hillAt, isWarm, Mat, onTrail, PEAK, type World } from "../engine/world";
 import { Bitmap, cleanup } from "./bitmap";
 import { LEVEL, SUN, TILE } from "./iso";
 import { bayer, cell, fbm, hash, noise } from "./noise";
-import { R, step } from "./palette";
+import { EVERGREEN, R, step } from "./palette";
 
 /** Heightfield samples per ground unit. 2 keeps organic edges free of 2 px stair-steps. */
 const G = 2;
@@ -13,13 +13,13 @@ const WT = 8, WU = WT * TILE;
 /** Shore distances are exact up to this many units; beyond it is open sea. */
 const REACH = 85;
 /** Material of stairs. */
-export const STONE = 9;
+export const STONE = 10;
 /** Terrain is baked in square pieces of the screen plane, so culling and caching are trivial. */
 export const CHUNK = 256;
 /** Extra rim around a piece, so edges, cleanup and contact lines see their neighbours. */
 const RIM = 10;
 
-export const enum Kind { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Cliff, Stone }
+export const enum Kind { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Savanna, Cliff, Stone }
 export type TuftSpot = { x: number; y: number; a: number; b: number; key: number };
 export type ChunkBake = {
   /** RGBA: palette index, shade flag, 0, opaque where there is land. */
@@ -68,8 +68,16 @@ export class Terrain {
   private readonly fields: (Field | undefined)[];
   private readonly shores: (Shore | undefined)[];
 
+  /** Per tile, how many levels the smooth hills add at least and at most. */
+  private readonly rise = new Map<number, [number, number]>();
+
   constructor(readonly world: World) {
     this.n = world.size;
+    for (const h of world.hills) for (let j = Math.floor(h.b - h.r); j <= h.b + h.r; j++) for (let i = Math.floor(h.a - h.r); i <= h.a + h.r; i++) {
+      let lo = 1e9, hi = 0;
+      for (let q = 0; q <= 4; q++) for (let p = 0; p <= 4; p++) { const v = hillAt(world.hills, (i + p / 4) * TILE, (j + q / 4) * TILE); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      if (hi) this.rise.set(j * this.n + i, [Math.floor(lo / LEVEL), Math.ceil((hi + 2) / LEVEL)]);
+    }
     this.pages = world.size / FT + 4;
     this.fields = new Array(this.pages ** 2);
     this.shorePages = world.size / WT + 2;
@@ -108,14 +116,14 @@ export class Terrain {
             // B-spline interpolation. The world-space wobble makes it look hand drawn, and because it never
             // depends on the tile or the page there is no seam to hide.
             const wx = spline((x - ti * cells) / cells - 0.5), wy = spline((y - tj * cells) / cells - 0.5);
-            let dry = 0, green = 0, pathy = 0, paved = 0, farmed = 0, rocky = 0, snowy = 0;
+            let dry = 0, green = 0, pathy = 0, paved = 0, farmed = 0, rocky = 0, snowy = 0, golden = 0;
             tall.fill(0);
             for (let k = 0; k < 9; k++) {
               const t = near[k], f = wx[k % 3] * wy[(k / 3) | 0];
               if (t.m >= Mat.Sand) dry += f;
               if (t.m >= Mat.Grass) green += f;
-              if (t.m === Mat.Path) pathy += f; else if (t.m === Mat.Plaza) paved += f; else if (t.m === Mat.Paddy) farmed += f;
-              if (t.m >= Mat.Rock) rocky += f;
+              if (t.m === Mat.Path) pathy += f; else if (t.m === Mat.Plaza) paved += f; else if (t.m === Mat.Paddy) farmed += f; else if (t.m === Mat.Savanna) golden += f;
+              if (t.m === Mat.Rock || t.m === Mat.Snow) rocky += f;
               if (t.m === Mat.Snow) snowy += f;
               tall[t.l] += f;
             }
@@ -130,12 +138,15 @@ export class Terrain {
             let v = green < 1 && green + soft * 0.5 + crisp * 0.16 < 0.5 ? Mat.Sand : Mat.Grass;
             if (farmed + crisp * 0.06 >= 0.5 && v === Mat.Grass) v = Mat.Paddy;
             if (rocky + crisp * 0.3 >= 0.36) v = snowy + crisp * 0.3 >= rocky * 0.5 ? Mat.Snow : Mat.Rock;
+            if (v === Mat.Grass && golden + pathy + paved + soft * 0.3 >= 0.5 && golden) v = Mat.Savanna;
             if (pathy + soft * 0.16 + crisp * 0.2 >= 0.5) v = Mat.Path;
             if (paved + soft * 0.12 >= 0.5) v = Mat.Plaza;
             M[o] = v;
           }
         }
       }
+    if (this.world.hills.some((h) => h.a + h.r > pi * FT && h.a - h.r < (pi + 1) * FT && h.b + h.r > pj * FT && h.b - h.r < (pj + 1) * FT))
+      for (let o = 0; o < H.length; o++) if (M[o]) H[o] += Math.round(hillAt(this.world.hills, pi * FU + (o % FN) / G, pj * FU + Math.floor(o / FN) / G));
     // Stairs: stone steps with low side walls, cut into a cliff facing +b.
     for (const s of stairs) {
       // Work in the flight's own axes: `across` it and `along` it, downhill.
@@ -230,9 +241,9 @@ export class Terrain {
       const i0 = Math.floor((Y + z + X / 2 - r) / TILE) - 1, i1 = Math.floor((Y + z + X / 2 + r) / TILE) + 1;
       const j0 = Math.floor((Y + z - X / 2 - r) / TILE) - 1, j1 = Math.floor((Y + z - X / 2 + r) / TILE) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const l = this.tile(this.world.level, i, j);
-        if (l < lo) lo = l;
-        if (l > hi) hi = l;
+        const l = this.tile(this.world.level, i, j), up = this.rise.get(j * this.n + i);
+        lo = Math.min(lo, l + (up?.[0] ?? 0));
+        hi = Math.max(hi, l + (up?.[1] ?? 0));
       }
     }
     return [lo, hi];
@@ -243,9 +254,16 @@ export class Terrain {
     let hi = 0;
     for (let t = 0; t <= PEAK * LEVEL; t += TILE) {
       const i = Math.floor((a - SUN.a * t) / TILE), j = Math.floor((b - SUN.b * t) / TILE);
-      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
+      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q) + (this.rise.get((j + q) * this.n + i + p)?.[1] ?? 0); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
     }
     return hi;
+  }
+
+  /** How much a hillside faces the sun: 0 on level ground, up to about 1 either way. */
+  private sunny(a: number, b: number): number {
+    if (!this.rise.has(Math.floor(b / TILE) * this.n + Math.floor(a / TILE))) return 0;
+    const { hills } = this.world, da = hillAt(hills, a + 2, b) - hillAt(hills, a - 2, b), db = hillAt(hills, a, b + 2) - hillAt(hills, a, b - 2);
+    return ((da * SUN.a + db * SUN.b) / 4 / Math.hypot(SUN.a, SUN.b)) * 1.1;
   }
 
   /** Nothing but open sea in this piece. */
@@ -295,11 +313,13 @@ export class Terrain {
               // Water just below a fall boils.
               for (let t = 2; t < 13 && !fall[i]; t += 3) if (this.height(a, b - t) > hh + 4 && this.mat(a, b - t) === Mat.Water) fall[i] = 128;
               const d = this.toShore(a, b, "land");
-              dist[i] = Math.min(255, Math.round(d * 3));
+              // Kenawa stands on a wide shelf of clear, shallow water: its shore counts as nearer than it is.
+              dist[i] = Math.min(255, Math.round((d > 6 && isWarm(a / TILE, b / TILE) ? 6 + (d - 6) * 0.4 : d) * 3));
               if (d < REACH) fresh[i] = this.freshAt(a, b);
               continue;
             }
-            const face = hh - z >= 1;
+            // On a smooth hill the ray always lands a little inside; that is a slope, not a wall.
+            const face = hh - z >= (this.rise.has(Math.floor(b / TILE) * this.n + Math.floor(a / TILE)) ? 5 : 1);
             kind[i] = m === STONE ? Kind.Stone : face ? Kind.Cliff : m;
             if (!face) continue;
             below[i] = hh - z;
@@ -327,7 +347,8 @@ export class Terrain {
         const i = y * w + x, k = kind[i], a = A[i], b = B[i], X = x + x0, Y = Math.round((a + b) / 2);
         if (k === Kind.Grass) bmp.px[i] = grass(X, Y);
         else if (k === Kind.Sand) bmp.px[i] = sand(X, Y, this.toShore(a, b, "water"));
-        else if (k === Kind.Path) bmp.px[i] = path(X, Y);
+        else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b, this.sunny(a, b));
+        else if (k === Kind.Path) bmp.px[i] = step(path(X, Y), Math.min(0, Math.round(this.sunny(a, b) * 1.5)));
         else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y, this.isCut(a, b));
         else if (k === Kind.Rock) bmp.px[i] = rock(X, Y);
         else if (k === Kind.Snow) bmp.px[i] = snow(X, Y);
@@ -353,18 +374,19 @@ export class Terrain {
         if (k === Kind.Water) continue;
         let c = src[i], down = 0;
         const above = K(x, y - 1), under = K(x, y + 1);
-        if (k === Kind.Grass) {
-          if (soft(under)) c = R.grass[1];
+        if (k === Kind.Grass || k === Kind.Savanna) {
+          const ramp = k === Kind.Grass ? R.grass : R.dry;
+          if (soft(under)) c = ramp[1];
           else if (under === Kind.Water) c = R.earth[1];
-          else if (K(x, y + 2) === Kind.Water) c = R.grass[1];
-          else if (soft(K(x, y + 2))) c = R.grass[2];
-          else if (soft(above) || soft(K(x - 1, y)) || under === Kind.Cliff) c = R.grass[4];
+          else if (K(x, y + 2) === Kind.Water) c = ramp[1];
+          else if (soft(K(x, y + 2))) c = ramp[2];
+          else if (soft(above) || soft(K(x - 1, y)) || under === Kind.Cliff) c = ramp[4];
         }
         if (k === Kind.Rock || k === Kind.Snow) {
           const ramp = k === Kind.Rock ? R.stone : R.snow;
           if (under === Kind.Water) c = R.stone[0]; else if (under === Kind.Cliff) c = ramp[4]; else if (above === Kind.Cliff) c = ramp[1];
         }
-        if (soft(k) && above === Kind.Grass) down = 1;
+        if (soft(k) && (above === Kind.Grass || above === Kind.Savanna)) down = 1;
         if ((k === Kind.Grass || soft(k)) && (above === Kind.Cliff || K(x, y - 2) === Kind.Cliff)) down = 2;
         ground[o] = down ? step(c, -down) : c;
         ground[o + 3] = 255;
@@ -404,6 +426,18 @@ function grass(X: number, Y: number): number {
     if (r < 0.02 && u === 5 && w === 0) return R.sakura[3];
   }
   return R.grass[tone];
+}
+
+/** Dry island grassland: olive and straw in long drifts, with greener hollows. Never changes with the season. */
+function savanna(X: number, Y: number, a: number, b: number, sun: number): number {
+  const q = cell(X, Y, 7, 2.6, 171), v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12, lush = fbm(a / 60, b / 60, 173);
+  // Dry gullies run down the hillsides.
+  const tone = (v > 0.52 ? 4 : v > 0.3 ? 3 : 2) + (sun ? sun * 1.9 + (noise(X / 5, Y / 26, 174) - 0.5) * 1.6 : 0), k = Math.max(1, Math.min(4, Math.round(tone)));
+  const gx = Math.floor(X / 9), oy = Y + Math.floor(hash(gx, 0, 175) * 5), gy = Math.floor(oy / 5), r = hash(gx, gy, 176), u = X - gx * 9 - 1 - Math.floor(hash(gx, gy, 177) * 6), w = oy - gy * 5;
+  if (onTrail(a, b)) return step(R.earth[3], sun < -0.2 ? -1 : 0);
+  if (r < 0.2 && u === (w === 1 ? 1 : 0) && (w === 1 || w === 2)) return R.dry[Math.max(0, k - 1)]; // blade
+  if (lush + (q.id - 0.5) * 0.1 > 0.6) return EVERGREEN[sun ? k : k > 2 ? 4 : 3];
+  return R.dry[k];
 }
 
 /** Pale slabs laid along the ground axes, with a darker walk leading from the steps to the shrine. */

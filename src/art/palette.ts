@@ -42,6 +42,9 @@ export const R = Object.fromEntries(
   Object.entries(RAMP_HEX).map(([k, v]) => [k, v.map((h) => hexes.indexOf(h))]),
 ) as Record<RampName, number[]>;
 
+/** Leaves that share no color with grass, so they stay green in every season. */
+export const EVERGREEN = [R.foliage[0], R.conifer[1], R.foliage[2], R.foliage[3], R.conifer[4]];
+
 // One step down or up a color's own ramp. Shared colors follow the first ramp that lists them.
 const DARK = new Uint8Array(PALETTE_SIZE).map((_, i) => i);
 const LIGHT = DARK.slice();
@@ -52,6 +55,8 @@ for (const ramp of Object.values(R).reverse())
   });
 DARK[R.sand[0]] = R.earth[1];
 DARK[R.grass[0]] = R.foliage[0];
+// The next darker leaf green would turn to snow in winter; this one looks the same and does not.
+DARK[R.foliage[2]] = R.conifer[1];
 DARK[R.slab[0]] = R.stone[0];
 
 /** Move `n` steps along the ramp: negative is darker. */

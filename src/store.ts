@@ -29,6 +29,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** The matter before the council: who brings it, null if it comes by itself, or none. */
   matter(): { who: PersonId | null } | null;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
+  look(place: number): void;
   measure(): Promise<{ fps: number; slow: number; via: string; size: string }>;
   progress(id: PersonId): { have: number; need: number };
   sell(): void;

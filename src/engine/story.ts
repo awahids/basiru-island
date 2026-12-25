@@ -19,6 +19,7 @@ export const PEOPLE = {
   sayo: { name: "Sayo", role: "your grandmother", who: 10, home: { a: 47.2, b: 48.8 } },
   /** Comes with the boats from the far reef, if she is let in. */
   aoi: { name: "Aoi", role: "carpenter", who: 11, home: { a: 50.2, b: 105 } },
+  salim: { name: "Pak Salim", role: "keeper of Kenawa", who: 12, home: { a: 166.8, b: 72.4 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
@@ -89,6 +90,11 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "near", item: "pine", n: 2 }, coins: 30, ask: "Whoever built these doors had never met a door. Bring me some bamboo's worth of shade: two pines near my house will do.", thanks: "Good. Now it smells like a workshop." },
     { need: { kind: "fish", fish: "aji", n: 2 }, coins: 30, ask: "On the reef we ate mackerel on the first cool day of the year. Two would be enough for all of us.", thanks: "Nobody spoke while we ate. That's the highest praise we have." },
     { need: { kind: "rice", n: 4 }, coins: 24, ask: "Four bundles of rice. I'd like to be the one who cooks for the neighbours, this once.", thanks: "They came. All of them. I ran out of bowls." },
+  ],
+  salim: [
+    { need: { kind: "fish", fish: "any", n: 2 }, coins: 28, ask: "Welcome to Kenawa! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.", thanks: "Grilled, with lime and chilli. Eat with your hands. The sea will wash them." },
+    { need: { kind: "near", item: "mangrove", n: 3 }, coins: 34, ask: "The waves take a little of the beach every year. Three mangroves near the huts would hold it.", thanks: "In ten years they'll be taller than me. That isn't hard, but still." },
+    { need: { kind: "near", item: "bench", n: 1 }, coins: 30, ask: "Guests climb the hill before dawn and come down with weak knees. Could you put a bench near the village?", thanks: "Go up yourself tomorrow. When the sun comes, the whole grass turns gold." },
   ],
 };
 /** After the written requests each person keeps asking for small things. */
@@ -206,7 +212,7 @@ export function loadStory(): Story {
       if (s.tale.step === 4) s.tale.chapter ||= 1;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
+      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }

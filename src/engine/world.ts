@@ -1,7 +1,7 @@
 import type { ItemId } from "../art/registry";
 import { fbm, hash, noise } from "../art/noise";
 
-export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow }
+export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Savanna }
 /** Top edge of a flight. It leads down toward +b, or toward +a when `turn` is 1. */
 /** Each step is 4 px high and 4 units deep. */
 export type Stairs = { a: number; b: number; width: number; steps: number; turn: 0 | 1 };
@@ -9,6 +9,8 @@ export type Stairs = { a: number; b: number; width: number; steps: number; turn:
 export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
 /** Where boats land: the walkable end, and the boat's place beyond it. `turn` as for stairs. */
 export type Pier = { a: number; b: number; turn: 0 | 1; tip: { a: number; b: number }; boat: { a: number; b: number } };
+/** A smooth hill on top of the levels: center in tiles, radius in tiles, height in pixels. */
+export type Hill = { a: number; b: number; r: number; h: number };
 export type Tile = { mat: number; level: number; fresh: number };
 
 /** Plain data. Tiles are samples; the terrain draws smooth outlines between them. */
@@ -22,7 +24,18 @@ export type World = {
   walk: number;
   props: Map<number, Prop>;
   piers: Pier[];
+  hills: Hill[];
 };
+/** Height of the smooth hills at a point in ground units. Gentle enough everywhere to walk up. */
+export function hillAt(hills: Hill[], a: number, b: number): number {
+  let top = 0;
+  for (const { a: x, b: y, r, h } of hills) {
+    const t = Math.hypot(a / 16 - x, b / 16 - y) / r;
+    // A cone with a rounded tip and a soft foot; neighbours meet in a valley.
+    if (t < 1) top = Math.max(top, h * (1 - Math.sqrt(t * t * 0.99 + 0.01)) ** 1.25);
+  }
+  return top;
+}
 /** Highest ground a player can make, and the top of the mountain. */
 export const MAX_LEVEL = 3;
 export const PEAK = 9;
@@ -33,6 +46,8 @@ export const WIDE = 192;
 const LATER = 1_000_000;
 /** The shrine terrace: everything near it is composed by hand. */
 const HOME = { a: 50, b: 46 };
+/** The bend of Kenawa's pier, in ground units from its first post. */
+export const JETTY: Point[] = [[0, 0], [66, 92], [80, 164], [46, 244]];
 export const START = { a: HOME.a + 0.5, b: HOME.b + 2 };
 /** Where the villager wakes up: on the walk in front of the shrine. */
 export const WAKE = { a: HOME.a, b: HOME.b + 3.4 };
@@ -178,7 +193,7 @@ export function firstWorld(): World {
   wander(2.2, 360, (a, b, h, i, j) => (h < 0.75 * Math.max(0, noise(a / 8, b / 8, 303) - 0.3) ? ["flowers", Math.floor(noise(a / 14, b / 14, 304) * 2.99), 0.5] : null), 0);
   wander(3.4, 370, (_a, _b, h, i, j) => (h < 0.24 ? ["rocks", v(i, j, 3), 0.7] : null), 0);
 
-  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props, piers: [] };
+  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props, piers: [], hills: [] };
 }
 
 /** Later additions: the east path with its bridge, the watermill, lily pads, and stairs that make every hill reachable. */
@@ -330,13 +345,24 @@ function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, 
   return (i, j) => climb(i, j) < 21 || level[at(i, j)] > MAX_LEVEL;
 }
 
-// --- the sea and two more islands --------------------------------------------------------------------
-export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 };
-/** Lay the first island into a wider sea, and add Harbor Isle and Quiet Isle to the south. */
+// --- the sea and three more islands --------------------------------------------------------------------
+export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 }, KENAWA = { a: 154, b: 65 };
+/** The islands in the order of their piers, with the middle of each. */
+export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Kenawa Island", ...KENAWA }];
+/** Tiles around Kenawa with shallow water, and where no snow settles: it is a warm island. */
+export const WARM = 28;
+export const isWarm = (a: number, b: number): boolean => Math.hypot(a - KENAWA.a, b - KENAWA.b) < WARM;
+/** Tile under a pixel of the photo that Kenawa is traced from. */
+const spot = (px: number, py: number): Point => { const x = (px - 328) * 1.7, y = (py - 285) * 1.7; return [KENAWA.a + (y + x / 2) / 16, KENAWA.b + (y - x / 2) / 16]; };
+/** Footpaths over Kenawa's grass, too thin to be tiles. The first one climbs the hill. */
+const TRAILS = [[[352, 318], [330, 282], [312, 240], [290, 214], [262, 200], [238, 188], [215, 165]], [[312, 240], [360, 262], [420, 270], [462, 262]], [[330, 282], [286, 300], [240, 304]]].map((t) => curve(t.map(([x, y]) => spot(x, y))));
+/** Is this ground point on a footpath? */
+export const onTrail = (a: number, b: number): boolean => TRAILS.some((t, k) => t.some(([x, y]) => Math.abs(a / 16 - x) < 0.3 && Math.hypot(a / 16 - x, b / 16 - y) < (k ? 0.06 : 0.12)));
+/** Lay the first island into a wider sea, and add Harbor Isle, Quiet Isle and Pulau Kenawa. */
 function archipelago(old: World): World {
   const n = WIDE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n), { props } = old, at = (i: number, j: number) => j * n + i;
   for (let j = 0; j < old.size; j++) for (const [to, from] of [[mat, old.mat], [level, old.level], [fresh, old.fresh]]) to.set(from.subarray(j * old.size, (j + 1) * old.size), j * n);
-  const w: World = { ...old, size: n, mat, level, fresh, piers: [] };
+  const w: World = { ...old, size: n, mat, level, fresh, piers: [], hills: [] };
   let next = 3 * LATER;
   const add = (item: ItemId, a: number, b: number, variant = 0, facing = 0) => { props.set(next, { id: next, item, a, b, variant, facing }); next++; };
   const inUse = (a: number, b: number, r: number) => [...props.values()].some((p) => p.id >= 3 * LATER && Math.hypot(p.a - a, p.b - b) < r + (["farmhouse", "kura", "stall", "heartLantern"].includes(p.item) ? 2.2 : 0));
@@ -397,6 +423,34 @@ function archipelago(old: World): World {
   };
   grow(HARBOR, 20, 720, (h) => (h < 0.07 ? "sakura" : h < 0.09 ? "pine" : h < 0.24 ? "bush" : h < 0.4 ? "flowers" : h < 0.43 ? "rocks" : null));
   grow(QUIET, 16, 730, (h) => (h < 0.44 ? "bamboo" : h < 0.5 ? "pine" : h < 0.56 ? "bush" : h < 0.6 ? "rocks" : h < 0.68 ? "flowers" : null));
+
+  // --- Pulau Kenawa, traced from an aerial photo of the real one in Sumbawa. Points are pixels of that photo.
+  next = 4 * LATER;
+  const shore = curve(([[118, 190], [133, 238], [163, 272], [204, 316], [250, 356], [300, 387], [350, 406], [395, 413], [440, 399], [482, 376], [512, 346], [531, 310], [538, 270], [528, 238], [500, 214], [450, 194], [400, 181], [350, 171], [322, 160], [285, 148], [230, 140], [175, 142], [135, 152], [115, 168], [118, 190]] as const).map(([x, y]) => spot(x, y)));
+  for (let j = KENAWA.b - WARM; j < KENAWA.b + WARM; j++) for (let i = KENAWA.a - WARM; i < KENAWA.a + WARM; i++) {
+    const a = i + 0.5, b = j + 0.5;
+    let inside = false, d = 99;
+    shore.forEach(([x, y], k) => { const [u, v] = shore[(k || shore.length) - 1]; if (y > b !== v > b && a < ((u - x) * (b - y)) / (v - y) + x) inside = !inside; d = Math.min(d, Math.hypot(a - x, b - y)); });
+    // The beach is widest where the pier is, and thin under the mangroves.
+    if (inside) mat[at(i, j)] = d < (a + b > KENAWA.a + KENAWA.b + 8 ? 2.4 : 1.5) ? Mat.Sand : Mat.Savanna;
+  }
+  const hill = (px: number, py: number, r: number, h: number) => { const [a, b] = spot(px, py); w.hills.push({ a, b, r, h }); };
+  hill(214, 164, 7, 100); hill(262, 164, 5.4, 70); hill(294, 166, 3.6, 36);
+  const trail = (points: Point[], wide = 0.8) => lay(points.map(([x, y]) => spot(x, y)), Mat.Path, wide);
+  trail([[392, 402], [388, 380], [372, 350], [352, 318]]);
+  trail([[388, 378], [420, 352], [448, 322], [474, 306]]); trail([[372, 350], [340, 340], [314, 336]]);
+  const put = (item: ItemId, px: number, py: number, variant = 0, facing = 0) => { const [a, b] = spot(px, py); add(item, Math.round(a * 4) / 4, Math.round(b * 4) / 4, variant, facing); };
+  // The red pier: down from the beach, then a bend to the left.
+  const [ja, jb] = spot(393, 396);
+  add("jetty", ja, jb);
+  const [ta, tb] = JETTY[JETTY.length - 1], tip = { a: ja + ta / 16, b: jb + tb / 16 };
+  w.piers.push({ ...tip, turn: 0, tip, boat: { a: tip.a, b: tip.b + 2.9 } });
+  for (const [x, y, v, f] of [[318, 322, 0, 0], [300, 312, 1, 1], [418, 330, 0, 1], [452, 338, 0, 0], [428, 360, 0, 1], [470, 270, 1, 0], [446, 290, 1, 1], [474, 292, 1, 0], [390, 292, 1, 0], [362, 187, 1, 1]] as const) put("beachHut", x, y, v, f);
+  put("jukung", 560, 322, 0, 1); put("jukung", 566, 284, 1, 1);
+  put("bench", 352, 384); put("paperLantern", 402, 384); put("banner", 372, 390);
+  // The dark line of mangroves on the left shore, then the shade trees around the village.
+  for (const [x, y, v] of [[100, 166, 0], [112, 176, 1], [106, 154, 2], [124, 160, 0], [128, 182, 2], [136, 196, 0], [122, 200, 1], [142, 210, 1], [132, 216, 2], [150, 224, 0], [160, 236, 2], [150, 242, 1], [172, 248, 0], [184, 258, 1], [196, 270, 2], [206, 280, 0], [220, 296, 1], [234, 318, 2], [248, 312, 0], [324, 162, 1], [336, 168, 0],
+    [340, 308, 2], [352, 330, 0], [300, 336, 1], [334, 350, 2], [286, 326, 0], [390, 345, 1], [380, 364, 0], [402, 362, 2], [416, 304, 1], [430, 310, 0], [456, 312, 2], [492, 282, 0], [500, 300, 1], [484, 262, 2], [512, 268, 1], [402, 188, 0], [414, 192, 2], [346, 366, 1]] as const) put("mangrove", x, y, v);
   return w;
 }
 /** The other lantern of the story. */

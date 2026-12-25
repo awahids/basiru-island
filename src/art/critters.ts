@@ -59,6 +59,7 @@ export const OUTFITS: Outfit[] = [
   { coat: R.bark, legs: R.stone, scarf: null, hat: false, hair: R.plaster },
   { coat: [R.roof[1], R.roof[2], R.sakura[0], R.roof[4]], legs: R.roof, scarf: R.lacquer, hat: false, hair: R.plaster },
   { coat: R.conifer, legs: R.wood, scarf: R.maple, hat: false, hair: R.bark },
+  { coat: R.lacquer, legs: R.paper, scarf: null, hat: true, hair: R.bark },
 ];
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);

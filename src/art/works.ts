@@ -3,6 +3,7 @@ import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
 import { render, type Sprite } from "./iso";
 import { R, step } from "./palette";
+import { JETTY } from "../engine/world";
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 
@@ -189,4 +190,88 @@ export function boatSprite(dir: number, eight: number): Sprite {
       return inside(a, b + 1.2, z) ? step(col, -1) : col;
     },
   }], 84, 92, 42, 64);
+}
+
+// --- Kenawa: the red pier with its bend, beach huts and outrigger boats ------------------------------
+/** Half width of the red pier. */
+export const JETTY_WIDE = 11;
+/** Units from a point to the middle line of the pier; negative numbers never occur. The end is a wider platform. */
+export function jettyAway(a: number, b: number): number {
+  let best = 1e9;
+  for (let i = 1; i < JETTY.length; i++) {
+    const [x, y] = JETTY[i - 1], [u, v] = JETTY[i], t = Math.max(0, Math.min(1, ((a - x) * (u - x) + (b - y) * (v - y)) / ((u - x) ** 2 + (v - y) ** 2)));
+    best = Math.min(best, Math.hypot(a - x - (u - x) * t, b - y - (v - y) * t));
+  }
+  const [x, y] = JETTY[JETTY.length - 1];
+  return Math.min(best, Math.max(Math.abs(a - x), Math.abs(b - y)) - 7);
+}
+export function jettySolids(): Solid[] {
+  const { bark, wood } = R, along = JETTY.flatMap(([a, b], i) => {
+    if (!i) return [];
+    const [x, y] = JETTY[i - 1], long = Math.hypot(a - x, b - y), n = Math.round(long / 24);
+    return Array.from({ length: n }, (_, k) => { const t = (k + 0.5) / n; return { a: x + (a - x) * t, b: y + (b - y) * t, u: (a - x) / long, v: (b - y) / long }; });
+  });
+  const top = PIER.deck, deck: Solid = {
+    hit(A, B) {
+      for (let z = top + 4; z > top - 4; z -= 0.5) {
+        const d = jettyAway(A + z, B + z);
+        if (d < JETTY_WIDE && z <= (d > JETTY_WIDE - 1.8 ? top + 4 : top)) return { z, face: jettyAway(A + z, B + z + 1.5) >= JETTY_WIDE ? "left" : jettyAway(A + z + 1.5, B + z) >= JETTY_WIDE ? "right" : "top" };
+      }
+      return null;
+    },
+    paint(a, b, z, f) {
+      if (z > top) return red(z > top + 3 ? "top" : f === "top" ? "right" : f);
+      if (f !== "top") return red(f, -1);
+      const near = along.reduce((p, q) => (Math.hypot(q.a - a, q.b - b) < Math.hypot(p.a - a, p.b - b) ? q : p)), run = a * near.u + b * near.v;
+      return mod(Math.floor(run), 5) === 0 ? red("right") : cell(run, 0, 5, 9, 91).id > 0.8 ? red("top") : red("left");
+    },
+  };
+  return [deck, ...along.flatMap(({ a, b, u, v }) => [-1, 1].map((s) => { const x = a - v * s * 9, y = b + u * s * 9; return box(x - 1.3, x + 1.3, y - 1.3, y + 1.3, -6, top + 8, (_a, _b, z, f) => (z < 2 ? bark[f === "left" ? 1 : 0] : z > top + 6.5 ? wood[4] : red(f))); }))];
+}
+
+export const HUT = { frontage: 26, depth: 20 };
+/** Beach hut on short posts. Design 0 has a blue roof, design 1 a pale one. */
+export function hutSolids(variant: number, lit: boolean): Solid[] {
+  const F = HUT.frontage / 2, D = HUT.depth / 2, floor = 5, top = 19, { wood, bark, plaster, paper, water, stone, roof } = R, tin = variant % 2 ? [stone[1], stone[2], plaster[2], plaster[3], plaster[4]] : [water[0], water[0], water[1], roof[3], roof[4]];
+  const wall: Solid["paint"] = (a, b, z, f) => {
+    const left = f === "left", u = left ? a : b;
+    if (left && Math.abs(a - 3) < 3.4 && z < 16) return lit ? paper[2] : bark[0];
+    if (left && Math.abs(a + 6) < 2.4 && z > 10 && z < 15) return lit ? paper[2] : bark[1];
+    return mod(Math.floor(u), 4) === 0 ? wood[left ? 1 : 0] : wood[left ? 3 : 1];
+  };
+  const cover = gableRoof({
+    halfA: F + 3, halfB: D + 5, rc: 0, eave: top - 1, rise: 11, flare: 0,
+    // Corrugated sheets: ribs run from ridge to eave.
+    tiles: (a, b, _z, f) => tin[(mod(Math.floor(a), 3) === 0 ? 2 : 3) + (f === "top" && b < 2 ? 1 : 0)], edge: [tin[1], tin[3]], barge: [tin[1], tin[2]], fringe: () => tin[1],
+  });
+  const gable: Solid = { hit(A, B) { const z = F - 1 - A, b = B + z; return z >= top - 2 && z < cover.top(F - 1, b) - 1 && Math.abs(b) < D ? { z, face: "right" } : null; }, paint: () => wood[1] };
+  return [
+    ...[-F + 2, F - 2].flatMap((a) => [-D + 2, D - 2].map((b) => box(a - 1.3, a + 1.3, b - 1.3, b + 1.3, 0, floor, (_a, _b, _z, f) => bark[f === "left" ? 2 : 1]))),
+    box(-F, F, -D, D + 4, floor - 2, floor, (a, _b, _z, f) => (f === "top" ? wood[mod(Math.floor(a), 5) ? 4 : 2] : wood[f === "left" ? 2 : 1])),
+    box(-F + 1, F - 1, -D + 1, D - 1, floor, top, wall), gable, cover,
+    box(0.5, 5.5, D + 4, D + 7, 0, 2.5, (_a, _b, _z, f) => wood[f === "top" ? 4 : 2]),
+  ];
+}
+
+/** Jukung: a slim painted hull along a, a float on each side, and a canopy. */
+export function jukungSolids(variant: number): Solid[] {
+  const L = 27, { wood, bark, plaster, water, lacquer } = R, stripe = variant % 2 ? lacquer : [water[1], water[2], water[3], water[4]];
+  const hull: Solid = {
+    hit(A, B) {
+      for (let z = 12; z > -1; z -= 0.5) {
+        const a = A + z, b = B + z, u = Math.abs(a) / L;
+        if (u < 1 && Math.abs(b) < 5 * Math.sqrt(1 - u ** 2.4) && z <= 5 + 7 * Math.max(0, u - 0.6) ** 1.4 * 3.2 && !(z > 2.5 && u < 0.86 && Math.abs(b) < 5 * Math.sqrt(1 - u ** 2.4) - 1.5)) return { z, face: Math.abs(b) >= 5 * Math.sqrt(1 - u ** 2.4) - 1.5 && z < 4 ? "left" : "top" };
+      }
+      return null;
+    },
+    paint: (_a, b, z, f) => (f === "top" && z > 2.5 ? plaster[4] : z < 1 ? bark[1] : Math.abs(b) < 3 ? wood[2] : z > 3 ? stripe[3] : plaster[3]),
+    shades: (a, b) => Math.abs(a) < L - 3 && Math.abs(b) < 5,
+  };
+  const pole = (a: number) => box(a - 0.8, a + 0.8, -16, 16, 5, 6.4, (_a, _b, _z, f) => wood[f === "top" ? 4 : 2]);
+  const float = (b: number) => box(-19, 19, b - 1.1, b + 1.1, 0, 2, (_a, _b, _z, f) => (f === "top" ? plaster[4] : plaster[2]));
+  return [
+    hull, pole(-11), pole(11), ...[-15, 15].flatMap((b) => [float(b), ...[-11, 11].map((a) => box(a - 0.8, a + 0.8, b - 0.8, b + 0.8, 2, 6, () => wood[2]))]),
+    ...[-8, 7].flatMap((a) => [-3.4, 3.4].map((b) => box(a - 0.6, a + 0.6, b - 0.6, b + 0.6, 3, 14, () => wood[1]))),
+    box(-10, 9, -5.4, 5.4, 14, 15.5, (a, _b, _z, f) => (f === "top" ? stripe[mod(Math.floor(a), 5) ? 2 : 1] : stripe[0])),
+  ];
 }

@@ -5,6 +5,7 @@ import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../src/art/grass";
 import { PALETTE_SIZE, R, step } from "../src/art/palette";
 import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
+import { JETTY_WIDE, jettyAway } from "../src/art/works";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
@@ -15,7 +16,7 @@ import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, s
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { firstWorld, Mat, onMountain, PEAK, seededWorld, SIZE, START } from "../src/engine/world";
+import { firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PLACES, onMountain, PEAK, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -123,7 +124,14 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 // Every pier can be reached by water and by land.
 {
   const m = seededWorld(), n = m.size;
-  assert.equal(m.piers.length, 3);
+  assert.equal(m.piers.length, PLACES.length);
+  for (const p of PLACES) assert(ID[p.name], `${p.name} has no Indonesian name`);
+  // Kenawa's hill is high, but no step up the path is too tall for the villager, and its objects do not take numbers that older saves use.
+  const top = m.hills[0], h = (a: number, b: number) => hillAt(m.hills, a * 16, b * 16);
+  assert(h(top.a, top.b) > 80 && h(KENAWA.a, KENAWA.b) === 0);
+  for (let d = 0; d < 9; d += 0.05) for (const [x, y] of [[1, 0], [0, 1], [0.7, 0.7]]) assert(Math.abs(h(top.a + d * x, top.b + d * y) - h(top.a + (d + 1 / 16) * x, top.b + (d + 1 / 16) * y)) < 2);
+  for (const p of m.props.values()) assert(p.id < 4e6 === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
+  assert(jettyAway(JETTY[2][0], JETTY[2][1]) < 1 && jettyAway(0, 100) > JETTY_WIDE);
   for (const q of m.piers) assert(!m.mat[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)] && !m.fresh[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)]);
 }
 

@@ -12,6 +12,7 @@
 - [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
 - [x] Mountain with a peak, lake, waterfalls and stairs to the top; the river starts there
 - [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
+- [x] Pulau Kenawa from an aerial photo: savanna, walkable smooth hill, bent red pier, huts, mangroves, outrigger boats, Pak Salim; "Look at an island" in the menu
 - [x] Leading the island for a year, council panel, Indonesian and English
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
@@ -105,3 +106,10 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Drop shadows are flat, so one that crosses a cliff edge does not bend down the wall.
 - 24 lamps at once, the nearest ones.
 - Sprites cannot be replaced by PNG files yet; the registry is the hook for it.
+
+## Pulau Kenawa
+
+- Traced from a photo of the real island: `spot(px, py)` in `world.ts` turns photo pixels into tiles (1.7 art px per photo px). Shore, huts, trees, trails and pier are lists of such points.
+- Smooth hills are `World.hills`, added on top of the levels in `Terrain.sample`. `Terrain.rise` tells the ray caster which tiles they touch. Steepest slope about 1.2, so the villager can walk up; the ground there cannot be edited.
+- `isWarm` marks the island: wide shallow shelf in the shore texture, no snow on objects. `Mat.Savanna` uses the `dry` ramp and `EVERGREEN`, which no season swaps.
+- The red pier is one object (`jetty`); its walkable deck is the distance to the `JETTY` line. New seeded objects count from 4,000,000, because players' own things in older saves start right after the 3,000,000 block.

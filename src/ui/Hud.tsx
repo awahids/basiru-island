@@ -1,4 +1,5 @@
 "use client";
+import { PLACES } from "../engine/world";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Season } from "../art/palette";
 import { def, ITEMS, type Category, type ItemId } from "../art/registry";
@@ -144,6 +145,8 @@ function Menu({ close }: { close: () => void }) {
         <button aria-pressed={!!light} onClick={() => set({ light: !light })}>{t("Light mode")}</button>
         <button disabled={busy} onClick={test}>{t("Speed test")}</button>
       </div>
+      <p>{t("Look at an island")}</p>
+      <div className="chips" role="group" aria-label={t("Look at an island")}>{PLACES.map((p, i) => <button key={p.name} onClick={() => { act?.look(i); close(); }}>{t(p.name)}</button>)}</div>
       {speed && <p role="status" className="speed">{speed}</p>}
       <p>{t("Your island, story and settings save themselves in this browser.")}</p>
       {sure

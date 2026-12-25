@@ -1,7 +1,7 @@
 import { Bitmap, cleanup } from "./bitmap";
 import type { Sprite } from "./iso";
 import { cell, hash, noise } from "./noise";
-import { R, step } from "./palette";
+import { EVERGREEN, R, step } from "./palette";
 
 export const SWAY_FRAMES = 4;
 export type TreeOptions = { variant: number; frame: number; winter: boolean };
@@ -220,3 +220,15 @@ export function bambooSprite(o: { variant: number; frame: number; winter: boolea
   return { bmp, ax, ay };
 }
 export const bambooShades = (a: number, b: number): boolean => Math.hypot((a - 20) / 30, (b + 3) / 12) < 1;
+
+// --- mangrove: a low, dark crown on arching stilt roots ------------------------------------------
+export function mangroveSprite({ variant }: { variant: number }): Sprite {
+  const ax = 32, ay = 44, bmp = new Bitmap(64, 52), limb = limbs(bmp, ax, ay), seed = 90 + variant, big = 1 + (variant % 3) * 0.12;
+  for (const [x, bend] of [[-9, -2], [-4, -1], [2, 0], [6, 1], [11, 2]]) limb(x * 0.25, -12, x, 1 + (Math.abs(x) < 5 ? 2 : 0), 2, 1, bend);
+  const clumps = ([[1, -31, 11], [-10, -27, 10], [12, -26, 10], [-17, -19, 9], [18, -18, 8], [-6, -18, 11], [7, -17, 11]] as const).map(([x, y, r], i): Clump => {
+    const rr = r * big + (hash(i, 3, seed) - 0.5) * 2;
+    return { x: x + (hash(i, 1, seed) - 0.5) * 5, y: y + (hash(i, 2, seed) - 0.5) * 4, r: rr, ry: rr * 0.72, sway: 0 };
+  });
+  paintLeaves(bmp, ax, ay, clumps, { ramp: EVERGREEN, cw: 3.2, ch: 2.2, cy: -22, half: 26 }, seed);
+  return { bmp, ax, ay };
+}
