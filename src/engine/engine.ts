@@ -16,7 +16,7 @@ import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../
 import { keep, MIN_ZOOM, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
-import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
+import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, landing, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
 import { asleep, DAY_SECONDS, duty, pace, PLACE, postBy, shiftRate, type Duty } from "./daily";
 import { PRESENT } from "./dakon";
 import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene } from "./four";
@@ -1073,6 +1073,7 @@ export class Engine {
     else if (ash.at === "cross" && s.pier === 4) later("ash:shore");
     else if (ash.at === "feed" && !ash.picks.winter) later("ash:winter");
     else if (ash.at === "spring") { if (ash.picks.thaw) this.show("ash:said"); else if ((this.ashWait -= dt) <= 0) { set({ season: "spring", hour: 8 }); this.show("ash:thaw"); } }
+    else if (landing(s) && s.pier === 4) later("ash:riku");
     else if (ash.at === "raise" && ash.up >= HEAVES) { if (ash.picks.raised) { set({ hour: 20 }); this.show("ash:night"); this.sound.play("catch"); } else later("ash:raised"); }
     else if (ash.at === "letter" && home) later("ash:after");
   }
@@ -1111,6 +1112,8 @@ export class Engine {
     if (id.startsWith("hello:")) return;
     if (id === "ash:noon") this.sound.thunder(0.15);
     if (id === "ash:isamu") this.toast(t("Isamu sits in the bow and listens"));
+    if (id === "ash:wax") this.show("ash:goro");
+    if (id === "ash:riku") this.sound.play("catch");
     if (id === "ash:kin") { set({ season: "winter", hour: 9 }); this.land(0); this.show("ash:exodus"); }
     if (id === "ash:book" || id === "ash:stones" || id === "ash:udin" || id === "ash:song") this.sound.play("catch");
     if (["ash:seed", "ash:goro", "ash:rope", "ash:bamboo"].includes(id)) { this.sound.play("catch"); this.toast(t(({ "ash:seed": "Nine sacks of red rice", "ash:goro": "Four ships, and soup", "ash:rope": "Rope enough to go round the world", "ash:bamboo": "Bamboo for the roof" } as Record<string, string>)[id])); }

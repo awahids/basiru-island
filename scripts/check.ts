@@ -10,14 +10,14 @@ import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "
 import { about } from "../src/engine/herd";
 import { duty, pace, postBy, shiftRate } from "../src/engine/daily";
 import { cue, fasting, fourAim, fourAnswers, fourScene, fourTurn, fourWhere, goodFour, type FourScene } from "../src/engine/four";
-import { answers, ashOn, ashScene, freshAsh, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
+import { answers, ashOn, ashScene, both, freshAsh, goodAsh, landing, LOADS, mayBegin, SIXTH, souls, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
 import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
-import { missing, setLang, t as tr } from "../src/lang";
+import { missing, setLang, t as tr, words } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
 import { REEL } from "../src/engine/reel";
@@ -255,6 +255,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     const { ash } = s, own: Partial<Record<Ash["at"], AshScene>> = { calm: "ash:signal", hill: "ash:smoke", return: "ash:noon", load: "ash:board", cross: "ash:shore", letter: "ash:after" };
     if (ash.at === "feed") return !ash.picks.winter ? "ash:winter" : ashScene({ ...s, ash: { ...ash, picks: { ...ash.picks, pot: "full" } } }, "nami")!;
     if (ash.at === "spring") return ash.picks.thaw ? "ash:said" : "ash:thaw";
+    if (landing(s)) return "ash:riku";
     if (ash.at === "raise" && ash.picks.gather) return ash.picks.raised ? "ash:night" : "ash:raised";
     return own[ash.at] ?? PERSON_IDS.map((p) => ashScene(s, p)).find((q): q is AshScene => !!q && q.startsWith("ash:"))!;
   };
@@ -345,18 +346,19 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 {
   const world = seededWorld(), base = freshStory(), dry = (a: number, b: number) => world.mat[Math.floor(b) * world.size + Math.floor(a)] !== 0 || world.piers.some((p) => Math.abs(a - p.a) < (p.turn ? 3.1 : 1) && Math.abs(b - p.b) < (p.turn ? 1 : 3.1));
   const tales = ["letter", "welcome", "light:haru", "light:jiro", "light:yuki", "light:mika", "cold", "dim", "question", "lit", "postcard", "sit", "rank:1", "rank:2", "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"];
-  const ashes = ["signal", "salim", "smoke", "book", "stones", "noon", "board", "isamu", "shore", "count", "udin", "kin", "exodus", "winter", "song", "thaw", "said", "seed", "goro", "rope", "bamboo", "gather", "raised", "night", "after", "stay", "home"];
+  const ashes = ["signal", "salim", "smoke", "book", "stones", "noon", "board", "isamu", "shore", "count", "udin", "kin", "exodus", "winter", "song", "thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night", "after", "stay", "home"];
   const fours = ["cloud", "naya", "ask", "night", "after", "rows", "deer", "law", "edge", "rice", "groom", "aunt", "yes", "dish", "wed", "moon", "hilal", "fast", "iftar", "takbir", "eid"];
   const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`)] as SceneId[];
   const known = new Set(ids), pictures = new Set<string>(); let pages = 0;
   for (const { moments } of REEL) for (const m of moments) assert(known.has(m.id), `reel: ${m.id}`);
   const some = (list: string[], i: number) => list[i % list.length];
   for (let i = 0; i < 60; i++) {
-    const s: Story = { ...base, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },
-      rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
+    const s: Story = { ...base, crew: { ...base.crew, rank: (i % 3) as 0 }, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },
+      rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), loan: some(["borrow", "refuse", "doors", "none"], i + (i / 4 | 0)), rival: some(["beach", "flood"], i + (i / 3 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
       ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
       four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
-    for (const id of ids) { const list = scene(id, s); list.forEach((_p, k) => {
+    for (const id of ids) for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, k) => {
+      assert(q.text.length > 1 && q.text.length < 300 && !/[{}]|undefined/.test(q.text), `${lang} ${id} ${k} ${q.text.length}: ${q.text}`);
       const shot = stage(id, k, s, list); pages++;
       assert(shot, `no picture: ${id} page ${k}`);
       pictures.add(`${id}:${JSON.stringify(shot)}`);
@@ -370,6 +372,12 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     assert.notDeepEqual(stage(id, 0, s, list), stage(id, 1, s, list), `echo of ${node}:${c.id}`);
   }
   console.log(`stage: ${ids.length} scenes, ${pictures.size} pictures, ${pages} pages looked at`);
+}
+// Numbers in words, and the people counted right for every island.
+{
+  setLang("id"); assert.deepEqual([41, 47, 52, 54, 104, 110, 111, 115, 117].map(words), ["empat puluh satu", "empat puluh tujuh", "lima puluh dua", "lima puluh empat", "seratus empat", "seratus sepuluh", "seratus sebelas", "seratus lima belas", "seratus tujuh belas"]);
+  setLang("en"); assert.deepEqual([41, 52, 104, 117].map(words), ["forty-one", "fifty-two", "a hundred and four", "a hundred and seventeen"]);
+  const s = freshStory(); assert.equal(souls(s), 41); assert.equal(both({ rule: { ...s.rule, picks: { boats: "all" } }, crew: { ...s.crew, rank: 2 } }), 117);
 }
 // Keepers go with their building, also when it is turned; and the places written in the engine are the ones the island starts with.
 {

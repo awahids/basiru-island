@@ -36,7 +36,7 @@ type Node = {
   pages: (r: Rule) => Page[];
   choices?: (r: Rule) => Choice[];
 };
-export const NODE_IDS = ["seal", "budget", "tax", "share", "inn", "storm", "dawn", "loan", "boats", "list", "beach", "theft", "night", "hall", "rival", "whom", "count"] as const;
+export const NODE_IDS = ["seal", "budget", "tax", "share", "inn", "storm", "dawn", "shelter", "loan", "boats", "list", "beach", "theft", "night", "hall", "rival", "whom", "count"] as const;
 export type NodeId = (typeof NODE_IDS)[number];
 
 const p = (from: Page["from"], en: string, id: string): Page => ({ from, text: L(en, id) });
@@ -133,6 +133,19 @@ export const NODES: Record<NodeId, Node> = {
       p(null, "Nine people on a rope, and you at the end of it, up to your neck in black water. A hand closes around your wrist. It is very old and very strong.", "Sembilan orang memegang tali, dan kamu di ujungnya, air hitam sampai ke leher. Sebuah tangan mencengkeram pergelanganmu. Sangat tua dan sangat kuat."),
       p("jiro", "Idiot. A leader doesn't swim out. ...And don't you ever tell them that I cried.", "Bodoh. Pemimpin tidak berenang ke tengah badai. ...Dan jangan pernah bilang ke mereka kalau aku menangis."),
       p(null, "Half the fields are gone. Haru got her grandmother out alone, through a window, into the cold.", "Separuh sawah lenyap. Haru mengeluarkan neneknya sendirian, lewat jendela, ke tengah udara dingin."),
+    ],
+  },
+  /** Who beat the drum all night, and why somebody out in the dark could hear where home was. */
+  shelter: {
+    who: null, chain: true, wait: 0,
+    pages: (r) => [
+      p(null, "The musala is full to the last mat. In the porch stand forty wet sandals, and no two of them belong together.", "Musala penuh sampai tikar terakhir. Di serambi ada empat puluh sandal basah, dan tidak ada yang sepasang."),
+      p("hamid", "Come in, come in. There's tea. It's mostly river, but it's hot.", "Masuk, masuk. Ada teh. Kebanyakan air sungai, tapi panas."),
+      p(null, "His right arm still hangs in a sling. In his left hand he holds the drumstick. The wind only made the first beats. From then until daybreak it was him.", "Lengan kanannya masih digendong kain. Tangan kirinya memegang pemukul bedug. Angin cuma memukul yang pertama. Sesudah itu, sampai fajar, dialah yang memukul."),
+      r.picks.storm === "sea"
+        ? p("jiro", "Nine people and a rope, yes. But I'd been swimming toward that drum for an hour. Without it the rope would have been too short.", "Sembilan orang dan seutas tali, ya. Tapi sudah satu jam aku berenang ke arah bedug itu. Tanpa bunyinya, talinya tidak akan sampai.")
+        : p("jiro", "I couldn't see the land. I couldn't see my own hand. But I could hear where home was. So I swam that way, until there was a bridge.", "Daratan tidak kelihatan. Tanganku sendiri tidak kelihatan. Tapi aku bisa mendengar di mana rumah. Jadi aku berenang ke sana, sampai ada jembatan."),
+      p("hamid", "People think a drum says: come. It does. But before that it says: here. Here we are. As long as somebody beats it, nobody is lost for good.", "Orang mengira bedug itu bilang: datanglah. Memang. Tapi sebelum itu dia bilang: di sini. Kami di sini. Selama masih ada yang memukul, tidak ada yang benar-benar hilang."),
     ],
   },
   loan: {
@@ -242,7 +255,7 @@ export const NODES: Record<NodeId, Node> = {
       p("ren", "It's nothing personal. I've written a song about your year. It has all the verses, the good ones and the others. You may speak after me.", "Ini bukan urusan pribadi. Aku menulis lagu tentang tahunmu. Semua baitnya ada, yang baik maupun yang tidak. Kamu boleh bicara setelah aku."),
       ...(r.picks.night === "quiet" ? [p("ren", "There's a verse about mice. Twelve sacks of mice. First they'll laugh. Then they'll stop laughing.", "Ada bait tentang tikus. Dua belas karung tikus. Mula-mula mereka tertawa. Lalu mereka berhenti tertawa.")] : []),
       ...(r.picks.boats === "limit" ? [p("aoi", "I'll ask you for one thing, in front of everyone. My brother was number seven. Say his name.", "Aku akan minta satu hal, di depan semua orang. Adikku nomor tujuh. Sebut namanya.")] : []),
-      p(null, "Ren's last note hangs in the hall. Forty-one faces turn to you. What do you say was your mistake?", "Nada terakhir Ren menggantung di balai. Empat puluh satu wajah menoleh kepadamu. Apa yang kamu akui sebagai kesalahan?"),
+      p(null, "Ren's last note hangs in the hall. Every face turns to you. What do you say was your mistake?", "Nada terakhir Ren menggantung di balai. Semua wajah menoleh kepadamu. Apa yang kamu akui sebagai kesalahan?"),
     ],
     choices: (r) => [
       { id: "flood", text: L("The night of the flood. I could only run to one of you", "Malam banjir itu. Aku hanya bisa lari ke satu orang"), d: { joy: 4 }, honest: 2 },
@@ -269,7 +282,9 @@ export const NODES: Record<NodeId, Node> = {
     pages: (r) => {
       const e = verdict(r), yes = ballots(r);
       const tally: Page[] = e === "council" ? [] : [
-        p(null, "Forty-one slips of paper in a rice bowl. Yuki unfolds them one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yuki membukanya satu per satu. Tak ada yang bernapas."),
+        r.picks.boats === "all" || r.picks.boats === "limit"
+          ? p(null, "Forty-one slips of paper in a rice bowl. Whoever came this year has no vote yet, and stands by the door. Yuki unfolds the slips one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yang baru datang tahun ini belum punya suara, dan berdiri di dekat pintu. Yuki membuka kertasnya satu per satu. Tak ada yang bernapas.")
+          : p(null, "Forty-one slips of paper in a rice bowl. Yuki unfolds them one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yuki membukanya satu per satu. Tak ada yang bernapas."),
         { from: null, text: t(L("{yes} for you. {no} for Ren.", "{yes} untukmu. {no} untuk Ren."), { yes, no: PEOPLE_COUNT - yes }) }];
       return [...tally, ...(e === "again" ? [
         p("yuki", "The seal stays with you. ...You can breathe now.", "Stempelnya tetap di tanganmu. ...Sekarang kamu boleh bernapas."),

@@ -168,6 +168,11 @@ const RULE: Record<NodeId, (c: Ctx) => Pages> = {
       : [
         { at: DOOR, ...night, flood: 300, shake: true, cast: [["me", 82.6, 79.8, { to: [81.6, 85.6], pace: 9, lamp: true }], [GRAN, 82.5, 79.7, { z: 9, sit: 6, to: [81.5, 85.5], pace: 9 }], ["haru", 84, 79.6, { to: [83, 85.2], pace: 9, lamp: true }]], sound: "thunder" },
         { at: [DAM_AT.a - 1.6, DAM_AT.b + 0.6], hour: 4.9, sky: "rain", flood: 300, props: [["dam", DAM_AT.a, DAM_AT.b, 1, 1], ["wreck", 84.6, 78.6, 0]], cast: [["mika", 85.6, 76.6, { dir: 0 }], ["me", 84.4, 77.8, { dir: 0 }]] }, { ...jiroSafe, sky: "clear" }],
+  shelter: ({ m }) => {
+    const inside: Shot = { at: [m.a + 3.6, m.b + 0.2], hour: 5.4, sky: "clear", cast: [...row([17, 34, 26, 35], m.a + 3, m.b - 1.8, 0, 0.8, { dir: 0, sit: 4 }), ...row([19, "haru", GRAN, 28, 20], m.a + 4.4, m.b - 1.6, 0, 0.9, { dir: 4, sit: 4 }), ["hamid", m.a + 3, m.b + 2, { dir: 0 }], ["me", m.a + 5.4, m.b + 1.6, { dir: 4 }]] };
+    return [inside, 0, { at: [m.a + 3, m.b - 0.4], hour: 23.4, sky: "rain", cast: [["hamid", m.a + 2.9, m.b - 1.2, { dir: 4, lamp: true }]], props: [["wreck", m.a + 4.4, m.b + 1.8, 0]], sound: "drum" },
+      { at: [48, 116.6], hour: 23.4, sky: "rain", cast: [["jiro", 50, 120.4, { dir: 5, to: [47.4, 116], pace: 7, sit: 12, lamp: true }]], sound: "drum" }, { ...inside, hour: 6 }];
+  },
   loan: ({ r }) => {
     const pier: Shot = { at: [46.8, 110], cast: [["goro", 46.4, 109.4, { dir: 5 }], ...row([16, 17, 18, 19], 45.8, 111, 0, 0.9, { dir: 6 }), ...row([20, 21, 35, 16], 47.2, 111, 0, 0.9, { dir: 6 }), ["me", 46, 107.4, { dir: 1 }]], boats: [{ a: 50.4, b: 116, dir: 2 }, { a: 42.6, b: 116, dir: 2 }], props: [["sacks", 48.8, 108.6, 2]] };
     return [{ at: DOOR, sky: "clear", mud: r.picks.storm === "dam" ? 170 : 270, props: [["wreck", 82.6, 82, 0], ["wreck", 84.8, 80.4, 1], ...(r.picks.storm === "dam" ? [] : [["dam", DAM_AT.a, DAM_AT.b, 1, 1] as [ItemId, number, number, number, number]])], cast: [["haru", 82, 80.6, { dir: 4 }], [17, 83.8, 81.4, { dir: 4 }], [19, 84.6, 79.4, { dir: 2 }], ["mika", 81.8, 82.6, { dir: 0 }]] },
@@ -215,6 +220,15 @@ const RULE: Record<NodeId, (c: Ctx) => Pages> = {
     if (last === "yuki") return [tally, 0, { at: [54, 72.4], hour: 21, sky: "snow", wide: true, cast: [["me", 58, 71.6, { to: [51, 72.4], pace: 9, lamp: true }]] }, two("yuki", ...PLAZA, { hour: 9 })];
     return [tally, 0, two("ren", ...HALL, { hour: 19, sky: "snow" }), { at: HALL, hour: 19, sky: "snow", cast: [...crowd(["yuki", "mika", "kenji", "jiro", "haru", 17, 34, 19, 35, 20], HALL, 2.8), ["ren", ...HALL, { dir: 1 }], ["me", 63.6, 70, { to: [66.4, 71.6], pace: 8 }]] }];
   },
+};
+/** Lines that are only there on some islands have a picture of their own, by scene and speaker. */
+const EXTRA: Record<string, (c: Pick<Ctx, "m">) => Shot> = {
+  "ash:noon:hamid": ({ m }) => ({ at: [m.a + 3, m.b - 0.4], hour: 13, ash: 1, cast: [["hamid", m.a + 2.9, m.b - 1.2, { dir: 4, lamp: true }], [27, m.a + 4.2, m.b + 0.6, { dir: 5 }]], sound: "drum" }),
+  "ash:board:daeng": () => ({ at: [46.8, 109.6], hour: 13, ash: 1, props: [["sacks", 48.6, 108.4, 2]], cast: [["daeng", 46.2, 108.6, { dir: 0, hold: "book", lamp: true }], ["me", 47.6, 107.6, { dir: 3 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true }] }),
+  "ash:winter:laila": () => ({ at: [62.4, 68.8], hour: 19, ash: 0.45, sky: "snow", props: [["campfire", 62.4, 69]], cast: [["laila", 63.6, 70.2, { dir: 4 }], ...crowd(REFUGE, HALL, 2.6, { sit: 3 })] }),
+  "four:wed:laila": ({ m }) => guests(m, {}, [["naya", m.a + 3.9, m.b + 0.7, { dir: 0 }], ["laila", m.a + 4.6, m.b + 1.6, { dir: 5 }], ["udin", m.a + 3.9, m.b - 0.7, { dir: 1 }]]),
+  "four:wed:ren": ({ m }) => guests(m, {}, [["ren", m.a + 4.2, m.b + 0.2, { dir: 0 }], ["naya", m.a + 3.4, m.b + 1.2, { dir: 0 }], ["udin", m.a + 3.4, m.b - 0.8, { dir: 0 }]]),
+  "four:eid:daeng": () => ({ at: [48, 113.6], hour: 7.4, wide: true, boats: [{ a: 46.5, b: 117, dir: 6 }, { a: 51, b: 117.4, dir: 6 }, { a: 42, b: 117.6, dir: 6 }, { a: 55.6, b: 116.6, dir: 6, small: true }, { a: 59.6, b: 117, dir: 6, small: true }, { a: 48.6, b: 121.6, dir: 6 }, { a: 44, b: 122, dir: 6 }], cast: [["daeng", 46.4, 112, { dir: 2, hold: "book" }]] }),
 };
 /** Consequences that are told before a scene begins, by the answer that caused them. */
 const ECHO: Record<string, Shot> = {
@@ -314,6 +328,21 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
     { at: POT, cast: [["siti", 51.6, 90.4, { dir: 0 }], ["me", 53.2, 91.2, { dir: 5 }], ["sayo", 53.2, 89.4, { dir: 3 }], ["rahman", 50.6, 91.8, { dir: 0 }]] }, 0, 0],
   said: () => [{ at: POT, cast: [["me", 52.2, 90.8, { dir: 1 }], ["siti", 51, 90, { dir: 0 }], ["sayo", 53.4, 89.6, { dir: 3 }], ...crowd(["mika", "kenji", "jiro", "haru", "yuki", 17, 34, 19], POT, 2.8)] }, 0, 0],
   seed: ({ from }) => helpers("mika", 64.4, 91, [["sacks", 63.2, 91.8, 2]], from.length),
+  wax: ({ r }) => {
+    const desk: Shot = { at: [72.8, 160.4], hour: 17.6, props: [["longTable", 73, 160.6], ["book", 74.6, 161.6]], cast: [["goro", 72.4, 159.4, { dir: 1 }], ["me", 74, 161.8, { dir: 5 }]] };
+    const loan: Record<string, Shot> = { borrow: { at: [46.8, 110], memory: true, hour: 15, cast: [[23, 46.4, 110.4, { to: [46.4, 113], pace: 6 }], ["kenji", 45.8, 111.6, { dir: 1 }], [19, 47.2, 111, { dir: 2 }], [17, 46.8, 109, { dir: 2 }]] }, refuse: { at: DOOR, memory: true, hour: 9, mud: 270, cast: [["goro", 82, 81.4, { dir: 0 }], ["me", 83.6, 80, { dir: 2 }]] }, doors: { at: [48, 115], memory: true, hour: 16, boats: [{ a: 47, b: 117.6, to: [54, 129], crew: ["goro"], pace: 12 }], cast: [["kenji", 46.5, 113, { dir: 2 }]] } };
+    return [desk, { ...desk, hour: 13, ash: 1, memory: true, cast: [["goro", 72.4, 159.4, { dir: 1, lamp: true }]] }, loan[r.picks.loan ?? ""] ?? { at: FAR, hour: 18, memory: true, cast: [["goro", 100, 160, { dir: 0 }]] },
+      { at: [80, 160.4], hour: 17, memory: true, cast: [["goro", 79, 160.6, { dir: 0 }], ...crowd([17, 34, 19, 35, 20, 16, 22, 21], [80.4, 160.2], 2.4)] }, desk, 0];
+  },
+  riku: ({ r }) => {
+    const ships: Boat[] = [{ a: 199.4, b: 111, dir: 6, crew: [16] }, { a: 208.4, b: 111.6, dir: 6, crew: [21] }, { a: 204.6, b: 115.4, dir: 6, crew: [18] }], quay: [number, number] = [204, 107];
+    if (r.picks.boats === "refuse") {
+      const met: Shot = { at: quay, cast: [["aoi", 203.6, 106.4, { dir: 0 }], ["me", 204.4, 105, { dir: 2 }]], boats: [{ a: 203.9, b: 110.6, dir: 6, crew: [35, 34] }, ...ships] };
+      return [{ ...met, cast: [["me", 204.2, 105, { dir: 2 }]], boats: [{ a: 203.9, b: 110.6, dir: 6, crew: ["aoi", 35] }, ...ships] }, met, { ...met, cast: [["aoi", 203.6, 106.4, { dir: 0 }], ["me", 204.4, 104.6, { dir: 2 }], [26, 204.1, 105.4, { dir: 6 }], ...row([35, 34, 16, 28, 21], 203.8, 107.2, 0, 0.5, { dir: 6 })] }, met, 0, { at: SIX, props: [["sixthBarn", SIXTH.a, SIXTH.b, 1]], cast: [["aoi", 240.4, 46, { dir: 3 }], ["me", 239.8, 47.4, { dir: 6 }]] }];
+    }
+    const met: Shot = { at: quay, cast: [["aoi", 204.2, 105.4, { dir: 2 }], [RIKU, 203.7, 106.6, { dir: 6 }], ["me", 205, 104, { dir: 3 }]], boats: [{ a: 203.9, b: 110.6, dir: 6 }, ...ships] };
+    return [{ ...met, cast: [["aoi", 204, 107.2, { dir: 2 }], ["me", 204.2, 104.8, { dir: 2 }]], boats: [{ a: 201, b: 119, to: [203.9, 110.6], pace: 34, crew: [RIKU] }, ...ships], sound: "splash" }, met, 0, { ...met, sound: "place" }, { ...met, cast: [["aoi", 204.4, 105.8, { dir: 4 }], [RIKU, 203.7, 106.2, { dir: 7 }], ["me", 204.4, 104.6, { dir: 3 }]] }, met];
+  },
   goro: ({ from }) => from.map((_f, i): Shot => (i < 2 ? two("goro", 72.8, 160, { props: [["book", 73.6, 161]] }) : i < from.length - 1 ? { at: [101, 160], wide: true, cast: [["goro", 99.4, 160, { dir: 0 }], ["me", 98.4, 160.4, { dir: 0 }]], boats: [{ a: 104, b: 157.4, dir: 0, crew: [RIKU] }, { a: 104, b: 163, dir: 0, crew: [16] }, { a: 108, b: 158.6, dir: 0, crew: [21] }, { a: 108, b: 162, dir: 0, crew: [18] }] } : { at: [80.6, 158.8], props: [["bigPot", 81.6, 160]], cast: [["nami", 80.4, 159.6, { dir: 0 }], ["me", 82.6, 161, { dir: 5 }]] })),
   rope: () => helpers("salim", ...SALIM, [["sacks", 166.4, 73.6, 1]], 5),
   bamboo: () => [{ at: [152.4, 131], props: [["bamboo", 151.6, 129.6], ["bamboo", 152.6, 130.2, 1], ["bamboo", 151, 130.4]], cast: [["isamu", 152.4, 131.6, { dir: 1 }], ["me", 153.4, 132.4, { dir: 5 }]] }, 0, { at: [SECOND.a + 0.4, SECOND.b + 0.4], hour: 20, cast: [["isamu", SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }], ["me", SECOND.a + 2.5, SECOND.b + 0.9, { dir: 4 }]] }],
@@ -383,15 +412,17 @@ const scriptOf = (id: SceneId): ((c: Ctx) => Pages) | undefined => (id.startsWit
 export function stage(id: SceneId, page: number, s: Ctx["s"], pages: readonly { from: string | null }[], m: { a: number; b: number } = MUSALA_AT): Shot | null {
   const echo = id.startsWith("rule:") ? s.rule.later.filter((l) => l.at === id.slice(5)) : [];
   if (page < echo.length) { const told = ECHO[echoOf(echo[page].echo)]; if (told) return told; }
-  const shots = scriptOf(id)?.({ s, r: s.rule, m, from: pages.slice(echo.length).map((p) => p.from) }) ?? [];
-  let k = Math.max(0, Math.min(shots.length - 1, page - echo.length));
+  const extra = (p: { from: string | null }) => EXTRA[`${id}:${p.from}`], own = pages.slice(echo.length), mine = extra(own[page - echo.length] ?? { from: null });
+  if (mine) return mine({ m });
+  const shots = scriptOf(id)?.({ s, r: s.rule, m, from: own.filter((p) => !extra(p)).map((p) => p.from) }) ?? [];
+  let k = Math.max(0, Math.min(shots.length - 1, own.slice(0, page - echo.length).filter((p) => !extra(p)).length));
   while (k > 0 && !shots[k]) k--;
   return shots[k] || null;
 }
 /** What a story leaves on the island after its scenes: the mud of the flood, the broken dam, the ribbons while the council thinks. */
 export function traces({ rule }: Pick<Story, "rule">): Pick<Shot, "mud" | "props" | "ribbons" | "at"> | null {
   const { picks, node } = rule;
-  if (picks.storm && !picks.theft && (node === "dawn" || node === "loan" || node === "boats" || node === "list" || node === "beach" || node === "theft")) {
+  if (picks.storm && !picks.theft && (node === "dawn" || node === "shelter" || node === "loan" || node === "boats" || node === "list" || node === "beach" || node === "theft")) {
     const held = picks.storm === "dam";
     return { at: DOOR, mud: held ? 170 : 270, props: [["dam", DAM_AT.a, DAM_AT.b, held ? 0 : 1, 1], ["wreck", 82.6, 82.4, 0], ["wreck", 85, 81.4, 1]] };
   }

@@ -168,6 +168,9 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Seven answers are remembered and spoken of later (`Ash.picks`). None can fail the story.
 - The crossing is steered by ear: `pound()` sounds the trough by distance and side, Isamu says the direction in words, so it also works without sound. `lead()` follows open water, so that nobody is steered onto an island. The keel lands by itself 13 tiles out.
 - Rice is cut only in autumn; for Nami's pot fish can stand in for it, or a player without rice would be stuck in winter.
+- People are counted, not written down: `souls()` is forty-one, plus the refugees that were let in, plus Laila and Daeng; `both()` adds the sixty-three of Baramaya. `words()` spells the number out.
+- `ash:wax` (why Goro sends no loan letters this time) comes before `ash:goro` and remembers what was answered to his loan. `ash:riku` plays once at the pier of Baramaya before everyone gathers, only if not all boats were taken in: Riku with Aoi's unread letters, or Aoi herself if they were sent away.
+- Naya speaks about the seal the way the leading story ended: kept, given back, or sawn into seven.
 - The sixth barn is a prop of the story (id -4, `sixthBarn`, six stages); it is not an edit of the player's and cannot be built.
 - The distant model is the eruption of Tambora in 1815, which the game does not name. Loss is spoken of, never shown.
 
@@ -209,4 +212,5 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - What happened long ago or elsewhere is paler (`memory`). Loss is still only spoken of: nobody is hurt or carried off in any picture.
 - Trees in front of people disappear for as long as the picture lasts; houses only become see-through.
 - `src/engine/reel.ts` lists the moments that can be watched again from the journal. A button there opens all of them, to look them over. Watching again changes nothing.
+- Some lines are only there for some players (Laila from rank 1, Daeng from rank 2, one line each for Hamid and Ren). They have a picture of their own in `EXTRA`, by scene and speaker, so the pictures of the other pages do not shift.
 - A new scene needs: its pages, a picture for each page in `stage.ts`, and a line in `reel.ts` if it is worth seeing twice.

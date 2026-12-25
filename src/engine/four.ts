@@ -14,7 +14,7 @@ export const goodFour = (f: Four): boolean => FOUR.includes(f.at) && typeof f.pi
 /** The scenes. Most are called like the step they belong to; "cloud" opens the first story. */
 export type FourBeat = "cloud" | Exclude<FourStep, "quiet" | "done" | "table">;
 export type FourScene = `four:${FourBeat}`;
-type Now = Pick<Story, "four" | "ash" | "rule" | "people">;
+type Now = Pick<Story, "four" | "ash" | "rule" | "people" | "crew">;
 
 const nth = (f: Four): number => FOUR.indexOf(f.at);
 export const past = (f: Four, step: FourStep): boolean => nth(f) >= FOUR.indexOf(step);
@@ -83,8 +83,10 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
     p("hamid", "I can teach them to read the Quran, and to fold a prayer mat so that it stays folded. But sums, and maps, and why the sky does what it does? This island has never had a teacher.", "Aku bisa mengajari mereka mengaji, dan melipat sajadah supaya tetap terlipat. Tapi berhitung, membaca peta, dan kenapa langit berbuat begitu? Pulau ini belum pernah punya guru."),
     p("haru", "My sister is one! Naya. She came back from the city last night with one dress and eleven boxes of books. She says she's only visiting. Nobody visits with eleven boxes.", "Kakakku guru! Kak Naya. Tadi malam dia pulang dari kota, bawa satu baju dan sebelas kardus buku. Katanya cuma mampir. Mana ada orang mampir bawa sebelas kardus."),
   ],
-  naya: () => [
-    p("naya", "You're the one with the seal. Haru wrote me nine letters about you. Four of them had drawings of buffalo.", "Jadi kamu yang memegang stempel. Haru menulis sembilan surat tentang kamu. Empat di antaranya bergambar kerbau."),
+  naya: ({ rule }) => [
+    rule.end === "lost" ? p("naya", "You're the one who gave the seal back and still came to mend the dam. Haru wrote me nine letters about you. Four of them had drawings of buffalo.", "Jadi kamu yang mengembalikan stempel, tapi tetap datang memperbaiki bendungan. Haru menulis sembilan surat tentang kamu. Empat di antaranya bergambar kerbau.")
+      : rule.end === "council" ? p("naya", "You're the one who had the seal sawn into seven pieces. Haru wrote me nine letters about you. Four of them had drawings of buffalo.", "Jadi kamu yang membuat stempel digergaji jadi tujuh. Haru menulis sembilan surat tentang kamu. Empat di antaranya bergambar kerbau.")
+      : p("naya", "You're the one with the seal. Haru wrote me nine letters about you. Four of them had drawings of buffalo.", "Jadi kamu yang memegang stempel. Haru menulis sembilan surat tentang kamu. Empat di antaranya bergambar kerbau."),
     p("naya", "I taught in the city for six years. Forty children in a room, and I knew the names of thirty. I wanted a place where I'd know all of them. I didn't think that place would have one under the bench.", "Enam tahun aku mengajar di kota. Empat puluh anak satu ruangan, dan aku hafal nama tiga puluh. Aku ingin tempat yang semua namanya kuhafal. Tidak kusangka di tempat itu ada satu yang di bawah bangku."),
     p("naya", "I know what to do with a child who can't read. I don't know what to do with one who's right. The sky did fall on him. I can't tell him that it doesn't happen.", "Aku tahu cara menghadapi anak yang belum bisa membaca. Aku tidak tahu cara menghadapi anak yang benar. Langit memang pernah runtuh menimpanya. Aku tidak bisa bilang itu tidak akan terjadi."),
     ask("naya", "So before I teach him, somebody has to teach me. You know everybody on this water. Who should I learn from?", "Jadi sebelum aku mengajarinya, harus ada yang mengajari aku. Kamu kenal semua orang di laut ini. Aku harus belajar dari siapa?", [
@@ -192,7 +194,7 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
       ["tea", "The tea first. Then the quiet makes the drums louder", "Teh dulu. Rebananya jadi lebih nyaring sesudah hening"],
       ["both", "Carry the tea on your heads", "Tehnya dijunjung di kepala"]]),
   ],
-  yes: ({ four, ash }) => [
+  yes: ({ four, ash, rule }) => [
     p("naya", "He sent an aunt who isn't his aunt, and she brought a stove. I said yes before she could put it down. It looked heavy.", "Dia mengirim bibi yang bukan bibinya, dan bibinya membawa tungku. Aku bilang ya sebelum tungkunya sempat ditaruh. Kelihatannya berat."),
     p("naya", ash.picks.udin === "carry" ? "They asked what I would like as my mahar. The women at the pier said gold. I said, let him teach me to ride. He went quite white." : "They asked what I would like as my mahar. The women at the pier said gold. I said, a handful of the seed that he went back for. He cried. That's a secret. He has told everybody.", ash.picks.udin === "carry" ? "Mereka tanya aku mau mahar apa. Ibu-ibu di dermaga bilang emas. Kubilang, ajari aku menunggang. Mukanya langsung pucat." : "Mereka tanya aku mau mahar apa. Ibu-ibu di dermaga bilang emas. Kubilang, segenggam benih yang dia balik demi mengambilnya. Dia menangis. Itu rahasia. Dia sendiri yang cerita ke semua orang."),
     one(four.picks.way, {
@@ -200,27 +202,31 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
       tea: p("naya", "Tea first, and then the drums. Ina Siti wants to know how one breathes during the quiet part.", "Teh dulu, baru rebana. Ina Siti mau tahu cara bernapas waktu bagian heningnya."),
       both: p("naya", "Tea on their heads! They've been practising on the beach since yesterday. We are out of cups.", "Teh dijunjung di kepala! Dari kemarin mereka latihan di pantai. Kita kehabisan cangkir."),
     }, "drums"),
-    ask("naya", "Only one thing is left. My school is here. His buffalo are over there. Say something wise. You have the seal.", "Tinggal satu hal. Sekolahku di sini. Kerbaunya di sana. Katakan sesuatu yang bijak. Kamu kan pegang stempel.", [
+    ask("naya", ...((rule.end === "lost" ? ["Only one thing is left. My school is here. His buffalo are over there. Say something wise. You've had a year's practice.", "Tinggal satu hal. Sekolahku di sini. Kerbaunya di sana. Katakan sesuatu yang bijak. Kamu kan sudah latihan setahun."]
+      : rule.end === "council" ? ["Only one thing is left. My school is here. His buffalo are over there. Say something wise. A seventh of the seal must be good for something.", "Tinggal satu hal. Sekolahku di sini. Kerbaunya di sana. Katakan sesuatu yang bijak. Sepertujuh stempel pasti ada gunanya."]
+      : ["Only one thing is left. My school is here. His buffalo are over there. Say something wise. You have the seal.", "Tinggal satu hal. Sekolahku di sini. Kerbaunya di sana. Katakan sesuatu yang bijak. Kamu kan pegang stempel."]) as [string, string]), [
       ["half", "\"Half the year here, half the year there. The light says good night to both.\"", "\"Setengah tahun di sini, setengah di sana. Lenteranya toh menyapa dua-duanya.\""],
       ["bring", "\"Take the school along. The children should see the mountain when it's green.\"", "\"Bawa sekolahnya. Anak-anak perlu melihat gunung itu waktu hijau.\""],
       ["them", "\"I don't know. Ask each other, not me.\"", "\"Aku tidak tahu. Tanya satu sama lain, jangan aku.\""]]),
   ],
   dish: () => [
     p("nami", "Four fish, and rice for two islands. Out of my way, everybody.", "Empat ikan, dan beras untuk dua pulau. Minggir semuanya."),
-    p("nami", "I've cooked for ships, I've cooked for a flood, and I've cooked one pot for a hundred and four. Do you know what I've never cooked for? People who came because they were happy.", "Aku pernah masak untuk kapal, pernah masak waktu banjir, pernah masak satu panci untuk seratus empat orang. Tahu apa yang belum pernah? Masak untuk orang yang datang karena bahagia."),
+    p("nami", "I've cooked for ships, I've cooked for a flood, and I've cooked one pot for more than a hundred. Do you know what I've never cooked for? People who came because they were happy.", "Aku pernah masak untuk kapal, pernah masak waktu banjir, pernah masak satu panci untuk seratus orang lebih. Tahu apa yang belum pernah? Masak untuk orang yang datang karena bahagia."),
     p("nami", "Go to the musala. Wash your face. You've got rice in your eyebrow.", "Pergi ke musala sana. Cuci muka. Ada nasi di alismu."),
   ],
-  wed: ({ four }) => [
+  wed: ({ four, crew }) => [
     p(null, "Nobody has ever seen so many people walk up from the south beach. Rice, cloth, coconuts, one stove. And two buffalo with ribbons on their horns, one of which is eating the flowers of the other.", "Belum pernah ada yang melihat orang sebanyak ini berjalan naik dari pantai selatan. Beras, kain, kelapa, satu tungku. Dan dua kerbau berpita di tanduknya, yang satu sedang memakan bunga milik yang lain."),
     one(four.picks.way, {
       drums: p(null, "First there are the drums, so that even Quiet Isle hears them. Then there is tea, and for one whole hour nobody says a word. Ina Siti bears it. You can see what it costs her.", "Mula-mula rebana, sampai Quiet Isle pun dengar. Lalu teh, dan satu jam penuh tidak ada yang bicara. Ina Siti sanggup. Kelihatan sekali perjuangannya."),
       tea: p(null, "First there is tea, and nobody speaks. You hear the sea, and a buffalo chewing. Then somebody strikes the first drum, and it goes through all of them like a door that flies open.", "Mula-mula teh, dan tidak ada yang bicara. Terdengar laut, dan kerbau mengunyah. Lalu rebana pertama dipukul, dan semuanya tersentak seperti pintu yang terbuka lebar."),
       both: p(null, "Eleven people come up the beach with full teacups on their heads. Nine cups arrive. Salim and Kenji blame each other for the other two, and seem to enjoy it.", "Sebelas orang naik dari pantai dengan cangkir teh penuh di atas kepala. Yang sampai sembilan. Salim dan Kenji saling menyalahkan soal dua sisanya, dan kelihatannya mereka senang."),
     }, "drums"),
+    ...(crew.rank > 0 ? [p("laila", "See the red in her shawl? That's from the four blankets of the ash winter. I unpicked them in spring. Some threads are allowed to come to the feast after all.", "Lihat benang merah di selendangnya? Itu dari empat selimut musim abu. Kubongkar lagi waktu musim semi. Ada benang yang akhirnya boleh ikut pesta.")] : []),
     p(null, "In the musala it grows quiet. Naya's uncle has come from the city to give her away. He has practised his one sentence since Tuesday, and he says it without a mistake.", "Di dalam musala suasana jadi hening. Paman Naya datang dari kota untuk menjadi wali. Sejak Selasa dia melatih satu kalimat itu, dan dia mengucapkannya tanpa salah."),
     p(null, "Udin answers in a single breath, as he should. Pak Hamid turns to the witnesses. \"Valid,\" say Pak Rahman and Pak Salim. Only then does Udin remember to breathe in.", "Udin menjawab dalam satu tarikan napas, sebagaimana mestinya. Pak Hamid menoleh kepada para saksi. \"Sah,\" kata Pak Rahman dan Pak Salim. Baru setelah itu Udin ingat menarik napas."),
     p("rahman", "In the book, under the old ash year, it says: fourteen families left. My grandfather left the line after that empty. I think I may fill it in now.", "Di buku, pada tahun abu yang lama, tertulis: empat belas keluarga pergi. Kakekku membiarkan baris setelahnya kosong. Kurasa sekarang boleh kuisi."),
     p(null, "\"One came back,\" he writes. Then he looks at Naya, and at Udin, and at the buffalo. He crosses it out, and writes: \"They have met.\"", "\"Satu kembali,\" tulisnya. Lalu dia memandang Naya, dan Udin, dan kerbau itu. Dia mencoretnya, dan menulis: \"Mereka sudah bertemu.\""),
+    p("ren", "They asked me for the song that never ends. I had to tell them that it does now. It ends at a door. I'll play it the long way round.", "Mereka minta lagu yang tak pernah selesai. Terpaksa kubilang, sekarang sudah ada akhirnya. Berhentinya di depan pintu. Nanti kumainkan lewat jalan memutar."),
     p("sayo", "Eighty-three years old, and I finally know what the umbrella is for. Rice. They throw rice!", "Umurku delapan puluh tiga, dan akhirnya aku tahu gunanya payung ini. Beras. Mereka melempar beras!"),
   ],
   // --- winter: a month of fasting, and the feast
@@ -276,8 +282,9 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
       ["no", "Those I once had to tell no", "Mereka yang dulu terpaksa kutolak"],
       ["yuki", "Yuki. She woke everybody for a month, and nobody thanked her", "Yuki. Sebulan dia membangunkan semua orang, dan tidak ada yang berterima kasih"]]),
   ],
-  eid: ({ four }) => [
+  eid: ({ four, crew }) => [
     p(null, "They come from everywhere. Four ships from the harbour, nineteen boats from Baramaya, Salim with a mountain of coconuts, Isamu in the bow, listening. The harbour is so full that you could walk to the other side.", "Mereka datang dari mana-mana. Empat kapal dari pelabuhan, sembilan belas perahu dari Baramaya, Salim dengan segunung kelapa, Isamu di haluan, mendengarkan. Dermaga penuh sekali, sampai bisa menyeberang jalan kaki."),
+    ...(crew.rank > 1 ? [p("daeng", "I counted up to thirty-one, and then I closed the ledger. There's a line in it from the ash year that I'd left open. I know now what goes there. I wrote: \"See harbour.\"", "Kuhitung sampai tiga puluh satu, lalu buku besarnya kututup. Ada satu baris dari Tahun Abu yang dulu kubiarkan terbuka. Sekarang aku tahu isinya. Kutulis: \"Lihat dermaga.\"")] : []),
     p(null, "After the prayer nobody knows where to begin. Then Mika goes up to Haru and says, \"One arrow. I'm sorry that I said that.\" And after that it's like the thaw. You hear it everywhere.", "Setelah salat tidak ada yang tahu harus mulai dari mana. Lalu Mika mendatangi Haru dan berkata, \"Satu anak panah. Maaf aku pernah bilang begitu.\" Setelah itu seperti es mencair. Terdengar di mana-mana."),
     one(four.picks.sorry, {
       sayo: p("sayo", "The letters? Little one, I never waited for an answer. I waited for you to come and complain that I write too much. ...Mohon maaf lahir dan batin. And now help me up, my knee is still fasting.", "Surat-surat itu? Cucuku, aku tidak pernah menunggu balasan. Aku menunggu kamu datang dan mengeluh suratku kebanyakan. ...Mohon maaf lahir dan batin. Sekarang bantu aku berdiri, lututku masih puasa."),
