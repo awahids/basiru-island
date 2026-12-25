@@ -59,7 +59,7 @@ async function client(): Promise<SupabaseClient> {
   throw new Error("no accounts here");
 }
 async function pull(): Promise<Row | null> {
-  const { data, error } = await db!.from("saves").select("data, rev, updated_at").eq("user_id", user!.id).maybeSingle<Row>();
+  const { data, error } = await db!.from("basiru_saves").select("data, rev, updated_at").eq("user_id", user!.id).maybeSingle<Row>();
   if (error) throw new Error(error.message);
   return data;
 }
@@ -99,7 +99,7 @@ export async function open(): Promise<Opening> {
   }
 }
 async function first(s: Save): Promise<void> {
-  const { error } = await db!.from("saves").insert({ data: s });
+  const { error } = await db!.from("basiru_saves").insert({ data: s });
   if (error) throw new Error(error.message);
   settle(1, s);
 }
@@ -122,7 +122,7 @@ async function sendNow(all: boolean): Promise<Sent> {
   if (!all && sum === mine.sum) return "saved";
   remember({ ...mine, sent: sum });
   try {
-    const { data, error } = await db.from("saves").update({ data: now, rev: mine.rev + 1 }).eq("user_id", user.id).eq("rev", mine.rev).select("rev");
+    const { data, error } = await db.from("basiru_saves").update({ data: now, rev: mine.rev + 1 }).eq("user_id", user.id).eq("rev", mine.rev).select("rev");
     if (error) throw new Error(error.message);
     if (data.length) { settle(mine.rev + 1, now); return "saved"; }
     const row = await pull();

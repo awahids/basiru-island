@@ -35,14 +35,14 @@ const server = createServer(async (q, r) => {
   if (at === "/auth/v1/authorize") { r.writeHead(302, { location: `${p.get("redirect_to")}?${state.refuse ? "error=access_denied&error_description=no" : `code=${WHO[state.who]}`}` }); return r.end(); }
   if (at === "/auth/v1/token") { const b = JSON.parse(text); return end(200, session(b.auth_code ?? b.refresh_token)); }
   if (at === "/auth/v1/logout") return end(204);
-  if (at !== "/rest/v1/saves") return end(404, { message: at });
+  if (at !== "/rest/v1/basiru_saves") return end(404, { message: at });
   const token = (q.headers.authorization ?? "").replace("Bearer ", "").split(".")[1], uid = token ? (JSON.parse(Buffer.from(token, "base64url").toString()) as { sub: string }).sub : null;
   const eq = (k: string) => p.get(k)?.replace("eq.", "");
   try {
     let rows: unknown[] = [];
-    if (q.method === "GET") rows = await as(uid, "select data, rev, updated_at from public.saves where user_id = $1", [eq("user_id")]);
-    if (q.method === "POST") { await as(uid, "insert into public.saves (data) values ($1)", [JSON.parse(text).data]); if (state.mute) return r.destroy(); return end(201); }
-    if (q.method === "PATCH") { const b = JSON.parse(text); rows = await as(uid, "update public.saves set data = $1, rev = $2 where user_id = $3 and rev = $4 returning rev", [b.data, b.rev, eq("user_id"), eq("rev")]); if (state.mute) return r.destroy(); }
+    if (q.method === "GET") rows = await as(uid, "select data, rev, updated_at from public.basiru_saves where user_id = $1", [eq("user_id")]);
+    if (q.method === "POST") { await as(uid, "insert into public.basiru_saves (data) values ($1)", [JSON.parse(text).data]); if (state.mute) return r.destroy(); return end(201); }
+    if (q.method === "PATCH") { const b = JSON.parse(text); rows = await as(uid, "update public.basiru_saves set data = $1, rev = $2 where user_id = $3 and rev = $4 returning rev", [b.data, b.rev, eq("user_id"), eq("rev")]); if (state.mute) return r.destroy(); }
     end(200, rows);
   } catch (e) { end(400, { message: (e as Error).message, code: (e as { code?: string }).code }); }
 }).listen(PORT);
@@ -68,7 +68,7 @@ else {
     };
     return b;
   };
-  const stored = async (who: keyof typeof WHO) => (await pg.query<{ rev: number; data: Record<string, string> }>("select rev, data from public.saves where user_id = $1", [WHO[who]])).rows[0];
+  const stored = async (who: keyof typeof WHO) => (await pg.query<{ rev: number; data: Record<string, string> }>("select rev, data from public.basiru_saves where user_id = $1", [WHO[who]])).rows[0];
 
   // A guest plays, is stopped after half an hour, logs in, and has everything.
   const phone = browser(); let { c, how } = await phone.open();
@@ -106,12 +106,12 @@ else {
   third.play(65); g = await third.open(); assert.equal(g.how, "back"); g = await third.login(g.c, "ani"); assert.equal(g.how, "play"); assert.equal(await g.c.send(), "saved"); assert.equal(third.coins(), 65);
 
   // The table itself: nobody reads or writes someone else's row, and guests nothing at all.
-  assert.equal((await as(WHO.budi, "select * from public.saves where user_id = $1", [WHO.ani])).length, 0);
-  assert.equal((await as(WHO.budi, "update public.saves set rev = 99 where user_id = $1 returning rev", [WHO.ani])).length, 0);
-  await assert.rejects(as(WHO.budi, "update public.saves set user_id = $1", [WHO.ani]));
-  await assert.rejects(as(WHO.budi, "insert into public.saves (user_id, data) values ($1, '{}')", [WHO.ani]));
-  await assert.rejects(as(null, "select * from public.saves")); await assert.rejects(as(null, "insert into public.saves (user_id, data) values ($1, '{}')", [WHO.ani]));
-  await assert.rejects(as(WHO.budi, "update public.saves set data = jsonb_build_object('x', repeat('x', 2100000))"), /check/);
+  assert.equal((await as(WHO.budi, "select * from public.basiru_saves where user_id = $1", [WHO.ani])).length, 0);
+  assert.equal((await as(WHO.budi, "update public.basiru_saves set rev = 99 where user_id = $1 returning rev", [WHO.ani])).length, 0);
+  await assert.rejects(as(WHO.budi, "update public.basiru_saves set user_id = $1", [WHO.ani]));
+  await assert.rejects(as(WHO.budi, "insert into public.basiru_saves (user_id, data) values ($1, '{}')", [WHO.ani]));
+  await assert.rejects(as(null, "select * from public.basiru_saves")); await assert.rejects(as(null, "insert into public.basiru_saves (user_id, data) values ($1, '{}')", [WHO.ani]));
+  await assert.rejects(as(WHO.budi, "update public.basiru_saves set data = jsonb_build_object('x', repeat('x', 2100000))"), /check/);
   console.log("accounts: guest island moves along, devices do not overwrite each other, rows are private");
   process.exit(0);
 }

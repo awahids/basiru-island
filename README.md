@@ -44,7 +44,7 @@ The build is plain files in `out/`; `wrangler.jsonc` lets Cloudflare serve them 
 
 Without settings the game has no accounts and no limit. With Supabase, guests play for 30 minutes (only time on the island counts) and then log in with Google. What they did moves into the account.
 
-1. Create a project on supabase.com. In the SQL editor, run `supabase/migrations/20261225000000_saves.sql`.
+1. Create a project on supabase.com, or use one you have. Everything the game adds there begins with `basiru_`, so it does not touch other tables. But accounts are shared by the whole project: whoever logs in to the game is a logged-in user for the other app as well, so check that its access rules do not show data to everyone who is logged in. In the SQL editor, run `supabase/migrations/20261225000000_basiru_saves.sql`.
 2. In Google Cloud, create an OAuth client of type *Web application*. Authorized redirect URI: `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
 3. In Supabase, under Authentication, turn on the Google provider with that client's id and secret, and add the game's addresses (`http://localhost:3000`, and the real one, such as `https://basiru-island.YOU.workers.dev`) to the redirect URLs.
 4. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable key. Set the same two variables where you host it.
