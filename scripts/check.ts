@@ -6,6 +6,8 @@ import { PALETTE_SIZE, R, step } from "../src/art/palette";
 import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
+import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
+import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
@@ -13,9 +15,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
 import { missing, setLang, t as tr } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
-import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
+import { aim, freshTale, isHere, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
-import { build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
+import { beds, build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
@@ -107,7 +109,7 @@ assert.equal(catchable.size, FISH_IDS.length, "every fish can be caught");
 // The main story: every scene has words, each answer has reachable aims, and the tale only moves forward.
 for (const reason of REASON_IDS) {
   const t = { ...freshTale(), step: 4 as const, reason, lights: [...KEEPERS], chapter: 8 };
-  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...KEEPERS.map((p) => `light:${p}` as const), "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"] as const) for (const word of ["honest", "gentle", "patient"] as const) for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of scene(id, { ...st, tale: { ...t, word } })) assert(p.text.length > 10 && p.text.length < 270, `${lang} ${id} ${p.text}`); }
+  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...KEEPERS.map((p) => `light:${p}` as const), "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat", "rank:1", "rank:2"] as const) for (const word of ["honest", "gentle", "patient"] as const) for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of scene(id, { ...st, tale: { ...t, word } })) assert(p.text.length > 10 && p.text.length < 270, `${lang} ${id} ${p.text}`); }
   for (let tier = 0; tier < 3; tier++) assert.equal(aim({ ...st, tale: { ...t, tier, base: 5 } }, 5)!.need, REASONS[reason].goals[tier]);
   assert.equal(aim({ ...st, tale: { ...t, tier: 3 } }, 0), null);
 }
@@ -166,7 +168,50 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   };
   const good = run({ fisher: 1, woodcutter: 1, mason: 1, builder: 1 }, 60, 120, 5), greedy = run({ fisher: 1, woodcutter: 3 }, 400, 120), poor = run({ builder: 4 }, 0, 20), mixed = run({ fisher: 1, woodcutter: 2, planter: 1 }, 200, 120, 2);
   console.log("crew: works done on days", good.ends.join(" "), "coins", good.purse, "forest", Math.round(good.low), "| greedy forest", Math.round(greedy.low), "| with planter", Math.round(mixed.low));
+  assert(good.c.skill.fisher > 100 && skillOf(good.c.skill.fisher) === 3 && poor.c.skill.builder === 0, "only days that were worked count");
   assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
+}
+
+// The hamlet grows once it has earned it, step by step, and every rank makes room for four more.
+{
+  const s = freshStory(), site = (n: number): Site => ({ up: WORK_IDS.slice(0, n), open: null, season: "spring" }), helped = (n: number) => ({ ...s, people: { ...s.people, yuki: { ...s.people.yuki, stage: n } } });
+  assert(!mayGrow(goals(helped(7), site(2))) && !mayGrow(goals(helped(8), site(1))) && mayGrow(goals(helped(8), site(2))) && !mayGrow(goals({ ...helped(8), rule: { ...s.rule, food: 0, purse: 0 } }, site(2))));
+  const village = { ...helped(24), crew: { ...s.crew, rank: 1 as const } };
+  assert(!mayGrow(goals(village, site(5))) && mayGrow(goals({ ...village, rule: { ...s.rule, joy: 70 } }, site(5))));
+  assert.equal(goals({ ...s, crew: { ...s.crew, rank: 2 } }, site(6)), null);
+  assert.deepEqual([0, 1, 2].map((rank) => beds(site(2), { ...s.crew, rank: rank as 0 | 1 | 2 })), [8, 12, 16]);
+  // A story from before all this: nobody is lost, and what was built still counts.
+  const { rank: _r, skill: _s, ...crew } = { ...s.crew, hands: { ...s.crew.hands, fisher: 3 } }, { laila: _l, daeng: _d, ...people } = s.people, { dakon: _k, ...did } = s.did;
+  store.set("pixel-island-story", JSON.stringify({ ...s, coins: 41, crew, people, did }));
+  const now = loadStory();
+  assert(now.coins === 41 && now.crew.hands.fisher === 3 && now.crew.rank === 0 && now.crew.skill.fisher === 0 && now.did.dakon === 0 && !isHere(now, "laila") && isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "laila") && !isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "daeng"));
+}
+
+// Congklak: no shell is ever lost, every game ends, runs follow the rules, and Jiro gets better.
+{
+  let seed = 5;
+  const random = () => (seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff, sum = (b: Board) => b.reduce((n, c) => n + c, 0);
+  const one = (...at: [number, number][]): Board => Array.from({ length: CELLS }, (_, c) => at.find(([k]) => k === c)?.[1] ?? 0);
+  assert.deepEqual(sow(one([5, 2]), 0, 5), { board: one([6, 1], [7, 1]), again: true, steps: sow(one([5, 2]), 0, 5).steps });
+  assert.deepEqual(sow(one([0, 1], [13, 4]), 0, 0).board, one([7, 5]), "an empty field of one's own takes what lies across");
+  assert.deepEqual(sow(one([4, 1], [5, 2]), 0, 4).board, one([6, 1], [7, 1], [8, 1]), "a field with shells is picked up and sown on");
+  assert.equal(sow(one([6, 9], [15, 3]), 0, 6).board[15], 3, "nobody sows into the other barn");
+  assert.deepEqual(settled(one([7, 40], [9, 3], [15, 55]), 0), one([7, 40], [15, 58]));
+  const won = (skill: number, against: number): number => {
+    let wins = 0;
+    for (let g = 0; g < 120; g++) for (let b = freshBoard(), turn: Side = g % 2 ? 1 : 0, moves = 0; ; moves++) {
+      const over = settled(b, turn);
+      if (over) { assert.equal(sum(over), 98); if (over[7] < over[15]) wins++; break; }
+      const r = sow(b, turn, choose(b, turn, turn ? skill : against, random));
+      assert(sum(r.board) === 98 && r.steps.every((s, i) => i === 0 || sum(s.board) + s.hand === 98) && moves < 400);
+      b = r.board; if (!r.again) turn = turn ? 0 : 1;
+    }
+    return wins / 120;
+  };
+  const ladder = [won(0, 1), won(1, 1), won(2, 1)];
+  console.log("congklak: Jiro beats a careful player", ladder.map((v) => `${Math.round(v * 100)}%`).join(" "));
+  assert(ladder[0] < 0.25 && ladder[1] > ladder[0] && ladder[2] > ladder[1]);
+  for (const [, text] of readFileSync("src/ui/Dakon.tsx", "utf8").matchAll(/"([A-Z][^"]{7,})"/g)) assert(text in ID, `congklak: ${text}`);
 }
 
 // Leading the island: play every combination of answers. All four endings can happen, nothing leaves 0..100, every page fits its card.

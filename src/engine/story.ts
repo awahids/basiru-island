@@ -25,6 +25,9 @@ export const PEOPLE = {
   rahman: { name: "Pak Rahman", role: "keeper of the old palace", who: 13, home: { a: PALACE.a + 1.5, b: PALACE.b + 5 } },
   udin: { name: "Udin", role: "buffalo jockey", who: 14, home: { a: RACE.a0 - 1, b: RACE.b - 3.2 } },
   siti: { name: "Ina Siti", role: "keeper of the rice barns", who: 15, home: { a: BARNS.a + 3, b: BARNS.b + 2.4 } },
+  /** These two move in when the hamlet becomes a village, and the village a harbour town. */
+  laila: { name: "Laila", role: "weaver", who: 22, home: { a: 49.5, b: 82.5 } },
+  daeng: { name: "Pak Daeng", role: "harbour master", who: 23, home: { a: 37.5, b: 104.5 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
@@ -116,6 +119,16 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "rice", n: 8 }, coins: 40, ask: "My sister's barn stands empty this year. Eight bundles, and nobody has to know who brought them.", thanks: "She knows. She says thank you by pretending not to." },
     { need: { kind: "did", what: "store", n: 2 }, coins: 36, ask: "Two more loads for the barns. A full roof makes a quiet village.", thanks: "Listen. Not one worried voice." },
   ],
+  laila: [
+    { need: { kind: "near", item: "flowers", n: 3 }, coins: 30, ask: "I dye my thread with whatever grows outside the door. Outside this door grows nothing. Three flower patches?", thanks: "Red, white and a yellow I have no name for. That one goes in the border." },
+    { need: { kind: "near", item: "berugak", n: 1 }, coins: 45, ask: "A loom needs a floor, a roof and people walking past with gossip. Would you build a berugak near my house?", thanks: "Four people sat down before I'd hung up my thread. I'll never be alone or finished again." },
+    { need: { kind: "rice", n: 6 }, coins: 34, ask: "Six bundles of rice. I starch the warp with rice water, and then I eat the rest. Nothing is wasted.", thanks: "The next cloth has a small boat in it. That's you. You're the one leaning the wrong way." },
+  ],
+  daeng: [
+    { need: { kind: "near", item: "paperLantern", n: 3 }, coins: 36, ask: "I have listed what this harbour lacks. The list is long, so we begin with light. Three paper lanterns near my post.", thanks: "Item one: done. You've no idea how rarely I write that." },
+    { need: { kind: "fish", fish: "ika", n: 2 }, coins: 70, ask: "A captain wagers that nobody here can catch two squid. I don't wager. I merely wrote his name down. Two squid, please.", thanks: "He paid. He also apologised to the squid. A strange man." },
+    { need: { kind: "near", item: "gapura", n: 1 }, coins: 60, ask: "People step off a ship and don't know that they have arrived. A town gate near my post would tell them.", thanks: "A boy walked through it eleven times. I counted him as eleven visitors." },
+  ],
 };
 /** After the written requests each person keeps asking for small things. */
 export function requestOf(id: PersonId, stage: number): Request {
@@ -142,7 +155,7 @@ export type Story = {
   owned: ItemId[];
   /** The boat, once it is paid for, and the pier it waits at. */
   boat: boolean; pier: number;
-  did: { bell: number; feed: number; /** Race posts touched. */ race: number; /** Times rice went into a barn. */ store: number };
+  did: { bell: number; feed: number; /** Race posts touched. */ race: number; /** Times rice went into a barn. */ store: number; /** Games of congklak won from Old Jiro. */ dakon: number };
   /** `mark` is the count of `did` when a request was taken. */
   people: Record<PersonId, { stage: number; taken: boolean; mark: number }>;
   tale: Tale;
@@ -153,7 +166,7 @@ export type Story = {
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */

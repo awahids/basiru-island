@@ -42,7 +42,8 @@ export function talkScene(s: Story, id: PersonId): SceneId | null {
   return null;
 }
 /** Sayo is away until the second lantern burns, waits on Quiet Isle, and then comes home. */
-export const isHere = (s: Story, id: PersonId): boolean => (id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
+/** Laila and Pak Daeng come as the place grows. */
+export const isHere = (s: Story, id: PersonId): boolean => (id === "laila" ? s.crew.rank > 0 : id === "daeng" ? s.crew.rank > 1 : id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
 export const freshTale = (): Tale => ({ step: 0, lights: [], reason: null, base: 0, tier: 0, caught: 0, reaped: 0, chapter: 0, keeps: [], word: null, told: 0 });
 
 /** What each light stands for. */
@@ -64,7 +65,7 @@ export const objective = (t: Tale): string =>
     : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | RuleScene;
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -136,6 +137,14 @@ function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }
   switch (id as Exclude<TaleScene, `light:${PersonId}`>) {
+    case "rank:1": return said("yuki",
+      "Kenji repainted the board at the pier this morning. It used to say hamlet. Now it says village, and the paint is still wet.",
+      "Word gets around. A weaver called Laila has taken the room beside the storehouse. She brought a loom and no furniture.",
+      "There's space for four more hands now. And the old men want a berugak: a floor, a roof, and nothing to do. You'll find it under Build.");
+    case "rank:2": return said("kenji",
+      "Two ships this morning, and neither of them was lost. They asked for the harbour. I said, you're standing in it.",
+      "A man called Daeng came off the second one with a ledger under his arm. He says a port without a harbour master is only a beach with opinions.",
+      "So we're a harbour town. Four more hands can live here. And build us a gate, so that people know where the sea stops and we begin.");
     case "letter": return said("pen",
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",

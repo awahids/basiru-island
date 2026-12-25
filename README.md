@@ -22,6 +22,8 @@ The main story starts with a letter: find Yuki, earn four lights, and answer the
 
 After the first light Yuki hands over the island's seal: you lead for four seasons, answer what people bring before you, and then they vote. The four small bars at the top open the council.
 
+The hammer panel hires hands and shows what the place needs to grow: two public works and eight favours make a village, five and twenty-four a harbour town. Old Jiro by the pond plays congklak.
+
 The menu has the language (Indonesian or English), Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 
 Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser, and in the account of whoever is logged in.

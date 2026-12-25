@@ -5,7 +5,7 @@ import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { foxSolids, koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BRIDGE, bridgeSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids, siteSolids } from "./works";
+import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids, siteSolids } from "./works";
 import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
@@ -25,6 +25,8 @@ export type SpriteDef = {
   work?: true;
   /** Must be bought once with coins before it can be placed. */
   price?: number;
+  /** What the island must have become before it can be placed: 1 a village, 2 a harbour town. */
+  rank?: 1 | 2;
   /** Where it may stand. Land by default; "span" needs both ends on land and water between them. */
   on?: "water" | "span";
   /** What stops a walker, if not the whole footprint. Empty: walk right through. */
@@ -100,6 +102,8 @@ export const REGISTRY = {
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
   beachHut: built("Beach hut", "Houses", slab(HUT.frontage, HUT.depth, 5), 34, hutSolids, { variants: 2, price: 100, lights: [{ a: 3, b: 14, z: 10, r: 30 }] }),
   umaLengge: built("Rice barn", "Houses", round(LENGGE.half), LENGGE.tall, (_v, lit) => lenggeSolids(lit), { price: 120, lights: [{ a: 0, b: 12, z: 20, r: 22 }] }),
+  berugak: built("Berugak", "Houses", slab(BERUGAK.F * 2, BERUGAK.D * 2, 1), BERUGAK.tall, (_v, lit) => berugakSolids(lit), { rank: 1, lights: [{ a: 0, b: 16, z: 24, r: 44 }] }),
+  gapura: built("Town gate", "Houses", slab(GAPURA.F * 2, GAPURA.D * 2 + 4), GAPURA.tall, (_v, lit) => gapuraSolids(lit), { rank: 2, solid: [{ a0: -26, a1: -12, b0: -7, b1: 7 }, { a0: 12, a1: 26, b0: -7, b1: 7 }], lights: [{ a: -19, b: 9, z: 24, r: 34 }, { a: 19, b: 9, z: 24, r: 34 }] }),
   /** One of a kind; nobody can move it. */
   dalamLoka: built("The old palace", "Story", { a0: -LOKA.F, a1: LOKA.F, b0: -LOKA.D, b1: LOKA.D + 18 }, LOKA.tall, (_v, lit) => lokaSolids(lit), { facings: 1, solid: [{ a0: -LOKA.F, a1: LOKA.F, b0: -LOKA.D, b1: LOKA.D + 9 }, { a0: -5, a1: 5, b0: LOKA.D, b1: LOKA.D + 18 }], lights: [{ a: 0, b: LOKA.D + 6, z: 20, r: 54 }] }),
   saka: built("Race post", "Story", round(4), 38, sakaSolids, { variants: 4, facings: 1, solid: [] }),

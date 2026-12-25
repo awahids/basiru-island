@@ -3,6 +3,7 @@ import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
 import { render, type Sprite } from "./iso";
 import { R, step } from "./palette";
+import { tileCourses } from "./shrine";
 import { JETTY } from "../engine/world";
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;
@@ -395,6 +396,46 @@ export function lighthouseSolids(lit: boolean): Solid[] {
     shades: (a, b, sun = SUN) => { for (let z = 0; z < 92; z += 1.5) if (Math.hypot(a - sun.a * z, b - sun.b * z) < wide(z)) return true; return false; },
   };
   return [tower];
+}
+/** Berugak: an open platform under a thatched roof, where people of Lombok and Sumbawa sit, talk and nap. */
+export const BERUGAK = { F: 23, D: 16, tall: 54 };
+export function berugakSolids(lit: boolean): Solid[] {
+  const { F, D } = BERUGAK, { wood, bark, stone, paper, lacquer, plaster, sand } = R, eave = 29, plank: Solid["paint"] = (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 1];
+  const roof = gableRoof({ halfA: F + 2, halfB: D + 4, rc: 0, eave, rise: 17, flare: 0.35, tiles: (a, d) => thatchTone(a, d, 2), edge: [bark[1], wood[3]], barge: [bark[1], wood[4]], fringe: (a) => (mod(Math.floor(a), 3) ? wood[2] : bark[1]) });
+  return [
+    ...[-F + 4, 0, F - 4].flatMap((a) => [-D + 3, D - 3].flatMap((b) => [
+      box(a - 2.2, a + 2.2, b - 2.2, b + 2.2, 0, 2.4, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 3 : 2]),
+      box(a - 1.2, a + 1.2, b - 1.2, b + 1.2, 2.4, eave + 1, (_a, _b, z, f) => (z > 24 && z < 26 ? lacquer[f === "left" ? 3 : 2] : wood[f === "left" ? 3 : 1])),
+    ])),
+    { ...box(-F + 1, F - 1, -D + 1, D - 1, 8.4, 11, (a, _b, _z, f) => (f === "top" ? (mod(Math.floor(a), 5) ? wood[4] : wood[3]) : wood[f === "left" ? 2 : 1])), dry: true },
+    // A woven mat, and tea for whoever comes by.
+    ...[box(-13, 6, -7, 7, 11, 11.6, (a, b, _z, f) => (f !== "top" ? lacquer[1] : Math.abs(a + 3.5) > 8 || Math.abs(b) > 5.6 ? lacquer[2] : (Math.floor(a / 2) + Math.floor(b / 2)) % 2 ? paper[2] : sand[2])),
+    box(8, 12, 0, 4, 11, 14.6, (_a, _b, z, f) => (z > 13.6 ? wood[1] : plaster[f === "left" ? 4 : 2])), box(13.4, 15.4, 3, 5, 11, 12.6, () => plaster[4])].map((s) => ({ ...s, dry: true })),
+    box(-F + 1, F - 1, D - 1.8, D - 0.6, 16, 17.4, (a, _b, _z, f) => (Math.abs(a) < 6 ? 0 : wood[f === "top" ? 4 : 2])),
+    roof, box(-F - 1, F + 1, -1.4, 1.4, eave + 16, eave + 18.4, plank),
+    box(-2, 2, D - 2, D + 1, eave - 8, eave - 2, (_a, _b, z, f) => (z > eave - 3 || z < eave - 7 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2])),
+  ];
+}
+
+/** Town gate: two stepped stone pillars, a beam with a painted board, and a small tiled roof. */
+export const GAPURA = { F: 27, D: 7, tall: 66 };
+export function gapuraSolids(lit: boolean): Solid[] {
+  const { stone, wood, bark, maple, plaster, roof, paper, lacquer } = R, at = 19;
+  const block = (a: number, r: number, z0: number, z1: number, plain = false) => box(a - r, a + r, -r, r, z0, z1, (p, q, z, f) => {
+    if (f === "top") return stone[4];
+    if (plain) return stone[f === "left" ? 4 : 2];
+    const c = cell((f === "left" ? p : q) + a, z, 6, 4, 231);
+    return c.edge < 0.13 ? stone[1] : stone[f === "left" ? (c.id > 0.75 ? 4 : 3) : c.id > 0.75 ? 3 : 2];
+  });
+  const pillar = (a: number) => [block(a, 7, 0, 5), block(a, 5.4, 5, 31), block(a, 6.8, 31, 33.4, true), block(a, 5, 33.4, 38), block(a, 6, 38, 40, true), block(a, 3.6, 40, 45), block(a, 4.4, 45, 46.6, true), block(a, 1.8, 46.6, 52, true)];
+  const cover = gableRoof({ halfA: 13, halfB: 5.5, rc: 0, eave: 44, rise: 8, flare: 0.4, tiles: tileCourses, edge: [roof[0], roof[3]], barge: [bark[1], wood[3]], fringe: () => wood[2] });
+  return [
+    ...pillar(-at), ...pillar(at),
+    box(-at + 5, at - 5, -2, 2, 38, 43, (a, _b, _z, f) => (f === "top" ? wood[4] : mod(Math.floor(a), 7) ? wood[f === "left" ? 3 : 1] : wood[1])),
+    box(-11, 11, 3, 4.4, 26, 36.4, (a, _b, z, f) => (f !== "left" || Math.abs(a) > 9.8 || z < 27.2 || z > 35.2 ? maple[f === "left" ? 4 : 2] : Math.abs(z - 31.2) < 1.8 && mod(Math.floor(a), 4) && Math.abs(a) < 8 ? plaster[4] : lacquer[1])), ...[-8, 8].map((a) => box(a - 0.6, a + 0.6, 3.2, 4.2, 36, 40, () => bark[1])),
+    cover, box(-14, 14, -1.2, 1.2, 51.4, 53.6, (_a, _b, _z, f) => roof[f === "top" ? 4 : f === "left" ? 2 : 1]),
+    ...[-at, at].map((a) => box(a - 2, a + 2, 6, 9, 20, 27, (_a, _b, z, f) => (z > 26 || z < 21 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2]))),
+  ];
 }
 /** Pole with a red and white flag. */
 export const flagSolids = (a: number, b: number): Solid[] => [

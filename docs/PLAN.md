@@ -17,6 +17,9 @@
 - [x] Hired hands (six jobs), a shared store, a forest that tires, six public works in three stages, basiru, days that count while away
 - [x] Sumbawa with its real coastline, Tambora and its crater, a road from Poto Tano to Sape: palace on 99 posts, Uma Lengge barns, buffalo race, storing rice, Pak Rahman, Udin and Ina Siti
 - [x] Leading the island for a year, council panel, Indonesian and English
+- [x] The place grows from hamlet to village to harbour town: room for 12 and 16 hands, Laila and Pak Daeng, berugak and town gate. Jobs have three levels of skill
+- [x] Congklak with Old Jiro, who gets better as he loses
+- [ ] A festival each season, with congklak, tops, kites and the buffalo race
 - [x] Accounts: 30 minutes as a guest, Google login through Supabase, one save per account across devices
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
@@ -44,6 +47,12 @@ Ground is baked in 256x256 px pieces of the screen plane (`Terrain.bake`), by up
 - The river runs from a spring near the top through a lake on the ledge, over three falls, to the old stream. `npm run check` follows it downhill to the sea.
 - Stairs of any length: every step is 4 px high and 4 units deep.
 - Saves from before the mountain: ground edits inside its outline are dropped, and things that stood there move to the nearest open grass.
+
+## Village and congklak
+- `village.ts`: what a rank asks for (public works, favours, welfare). `crew.rank` only goes up. The engine looks twice a second and tells it as a scene when nothing else is going on.
+- Skill counts days worked per job, not per person, so letting someone go loses nothing. `rateOf` in `crew.ts` is the only place that knows what a hand gets done; the panel shows the same number.
+- An item with `rank` is locked in Build until the place has become that.
+- `dakon.ts` is pure rules: cells in sowing order, relay sowing, taking across, and three strengths of opponent. `Dakon.tsx` plays the steps back. `npm run check` plays 360 games.
 
 ## Accounts
 - `src/cloud.ts` runs before the store loads, because the store reads the save as it loads. `Gate.tsx` shows what stands in the way; it must not import the store either.

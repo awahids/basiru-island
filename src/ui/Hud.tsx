@@ -10,6 +10,8 @@ import { AccountMenu, GuestPill } from "./Account";
 import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { CrewPanel, CrewPill } from "./Crew";
+import { Dakon } from "./Dakon";
+import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
 import { drawThumb } from "./thumbs";
 import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, SceneCard, ToastLine, Welfare } from "./Village";
@@ -80,13 +82,13 @@ function SkyPanel() {
   );
 }
 
-function Card({ name, what, on, onPick, price }: { name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
+function Card({ name, what, on, onPick, price, wait }: { wait?: string; name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), season = useStore((s) => s.season), key = JSON.stringify(what);
   useEffect(() => { drawThumb(ref.current!, JSON.parse(key), season); }, [key, season]);
-  return <button className="card" data-locked={!!price} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : name}</button>;
+  return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <em className="wait">{wait}</em> : name}</button>;
 }
 function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
-  const tool = useStore((s) => s.tool), set = useStore((s) => s.set), owned = useStore((s) => s.story.owned), act = useStore((s) => s.act);
+  const rank = useStore((s) => s.story.crew.rank), tool = useStore((s) => s.tool), set = useStore((s) => s.set), owned = useStore((s) => s.story.owned), act = useStore((s) => s.act);
   const pick = (tool: Tool, on: boolean) => set({ tool: on ? { kind: "look" } : tool, selected: null });
   return (
     <section className="glass inventory" id="build" aria-label={t("Build")}>
@@ -99,8 +101,8 @@ function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
           })
           : ITEMS.filter((i) => def(i).category === (tab as Category)).map((item) => {
             const on = tool.kind === "item" && tool.item === item;
-            const price = owned.includes(item) ? undefined : def(item).price;
-            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} onPick={() => (!price || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
+            const price = owned.includes(item) ? undefined : def(item).price, need = def(item).rank ?? 0, wait = rank < need ? t("Needs: {place}", { place: t(RANKS[need].name) }) : undefined;
+            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} wait={wait} onPick={() => (!(price || wait) || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
           })}
       </div>
     </section>
@@ -162,7 +164,7 @@ function Menu({ close }: { close: () => void }) {
 type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
   const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
@@ -170,8 +172,8 @@ export function Hud() {
   useEffect(() => {
     if (busy && innerHeight < 860 && innerWidth < 700) setPanel((p) => (p === "build" ? null : p));
     if (busy || selected || prompts.length) setHint(false);
-    if (dialog || scene) setPanel(null);
-  }, [busy, tool, selected, prompts, dialog, scene]);
+    if (dialog || scene || dakon) setPanel(null);
+  }, [busy, tool, selected, prompts, dialog, scene, dakon]);
   // Subscribing here redraws every text when the language changes.
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
@@ -182,6 +184,7 @@ export function Hud() {
   return (
     <>
       <SceneCard touch={touch} />
+      {dakon && <Dakon />}
       <div className="glass bar zoom" role="group" aria-label={t("Zoom")}>
         <Tool icon="plus" label={t("Zoom in")} disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
         <Tool icon="minus" label={t("Zoom out")} disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />

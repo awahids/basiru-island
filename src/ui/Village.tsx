@@ -12,7 +12,7 @@ import { useStore, type Prompt } from "../store";
 import { Icon, type IconName } from "./icons";
 
 /** A sprite at a whole-number scale. `dark` shows only its shape. */
-function Pixels({ bmp, scale, dark }: { bmp: () => Bitmap; scale: number; dark?: boolean }) {
+export function Pixels({ bmp, scale, dark }: { bmp: () => Bitmap; scale: number; dark?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const { bmp: b } = trim(bmp()), c = ref.current!, px = b.toRGBA();
@@ -25,11 +25,11 @@ function Pixels({ bmp, scale, dark }: { bmp: () => Bitmap; scale: number; dark?:
   }, [scale, dark]);
   return <canvas ref={ref} className="pixels" aria-hidden="true" />;
 }
-const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels key={id} bmp={() => villagerSprite(1, 0, PEOPLE[id].who).bmp} scale={3} /></span>;
+export const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels key={id} bmp={() => villagerSprite(1, 0, PEOPLE[id].who).bmp} scale={3} /></span>;
 const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><path fill="#ea954a" d="M2 0h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1v-1h-1v-5h1v-1h1z" /><path fill="#f7c878" d="M2 1h5v1h1v5h-1v1h-5v-1h-1v-5h1z" /><path fill="#a3342e" d="M3 3h3v3h-3z" /></svg>;
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
-  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"],
+  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {

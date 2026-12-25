@@ -43,6 +43,8 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   trade(what: "food" | "wood" | "stone"): void;
   /** What stands, and what is being built. */
   site(): Site;
+  /** The sounds of the congklak board, and how a game ended. */
+  knock(on: "take" | "drop" | "barn" | "shoot"): void; played(end: "won" | "lost" | "even"): void;
   /** Move the view to a spot, in tiles. */
   look(at: { a: number; b: number }): void;
   /** Set course for the pier of an island. Only at sea. */
@@ -57,7 +59,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
 /** For the map. Places in tiles, the view in art pixels. */
 export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 
@@ -83,6 +85,8 @@ type State = {
   /** A letter or a moment of the main story, shown over everything. */
   scene: { id: SceneId; page: number; again?: boolean } | null;
   story: Story;
+  /** The congklak board is on the table. */
+  dakon: boolean;
   canUndo: boolean; canRedo: boolean;
   sound: boolean; music: boolean;
   lang: Lang;
@@ -125,7 +129,7 @@ const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));

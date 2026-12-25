@@ -15,6 +15,8 @@ import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../
 import { keep, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
+import { STAKE } from "./dakon";
+import { goals, mayGrow, RANKS } from "./village";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
 import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./grade";
 import { Life } from "./life";
@@ -26,7 +28,7 @@ import { calm, change, crisis, decide, freshRule, NODES, relieve, type Meter, ty
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { AWAY, beds, build, DAY, FEAST, FEAST_STEPS, FEE, headcount, isDone, isWork, JOB_IDS, priceOf, room, stageOf, WORKS, workday, type JobId, type Note, type Site, type WorkId } from "./crew";
+import { AWAY, beds, build, DAY, FEAST, FEAST_STEPS, FEE, headcount, isDone, isWork, JOB_IDS, JOBS, priceOf, room, skillOf, stageOf, WORKS, workday, type JobId, type Note, type Site, type WorkId } from "./crew";
 import { FALLS, HARBOR, hillAt, Mat, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
@@ -312,7 +314,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), site: () => this.site(), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -693,7 +695,8 @@ export class Engine {
     this.toast(t("Sold {n} for {coins} coins", { n: count, coins: earned }));
   }
   private buy(item: ItemId): boolean {
-    const { price = 0, name } = def(item), s = this.story;
+    const { price = 0, rank = 0, name } = def(item), s = this.story;
+    if (s.crew.rank < rank) { this.sound.play("blocked"); this.toast(t("{name}: once this is a {place}", { name: t(name), place: t(RANKS[rank].name).toLowerCase() })); return false; }
     if (s.owned.includes(item)) return true;
     if (s.coins < price) { this.sound.play("blocked"); this.toast(t("{name}: {n} more coins needed", { name: t(name), n: price - s.coins })); return false; }
     this.tell({ ...s, coins: s.coins - price, owned: [...s.owned, item] });
@@ -811,7 +814,7 @@ export class Engine {
   }
   // --- leading the island ------------------------------------------------------------------------------
 
-  private get idle(): boolean { const { scene: now, dialog, tool, ready } = this.store.getState(); return ready && !now && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing && !this.team.race; }
+  private get idle(): boolean { const { scene: now, dialog, tool, ready, dakon } = this.store.getState(); return ready && !now && !dakon && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing && !this.team.race; }
   /** The seal is offered once the first light is earned; after that one matter follows another. */
   private matter(): { who: PersonId | null } | null {
     const { rule, tale } = this.story;
@@ -952,7 +955,7 @@ export class Engine {
   }
   private hire(job: JobId, n: 1 | -1): void {
     const { story } = this, { crew } = story;
-    if (n < 0 ? !crew.hands[job] : headcount(crew) >= beds(this.site()) || story.coins < FEE) { this.sound.play("blocked"); return; }
+    if (n < 0 ? !crew.hands[job] : headcount(crew) >= beds(this.site(), crew) || story.coins < FEE) { this.sound.play("blocked"); return; }
     this.tell({ ...story, coins: story.coins - (n > 0 ? FEE : 0), crew: { ...crew, at: Date.now(), hands: { ...crew.hands, [job]: crew.hands[job] + n } } });
     this.sound.play(n > 0 ? "coin" : "pick");
   }
@@ -1006,10 +1009,23 @@ export class Engine {
       this.toast(`${t("{name} is finished!", { name: t(d.name) })} ${t(WORKS[item].gain)}`);
     }
   }
+  /** The hamlet becomes a village once it has earned it, and there is a quiet moment to say so. */
+  private grow(): void {
+    const { story } = this, { crew } = story;
+    if (crew.rank === 2 || !this.idle || this.store.getState().dakon || !mayGrow(goals(story, this.site()))) return;
+    const rank = (crew.rank + 1) as 1 | 2, w = this.walker;
+    this.tell({ ...story, crew: { ...crew, rank } });
+    this.better({ joy: 8 });
+    this.life.shower(w.a, w.b, w.h);
+    this.show(`rank:${rank}`);
+    this.sound.play("bell");
+  }
   private endDay(): void {
     const { story } = this, r = workday(story.crew, story.coins, this.site());
     this.tell({ ...story, coins: r.coins, crew: { ...r.crew, at: Date.now() } });
     this.showWorks();
+    const better = JOB_IDS.find((j) => skillOf(r.crew.skill[j]) > skillOf(story.crew.skill[j]));
+    if (better) { this.sound.play("catch"); this.toast(t("{job}: skill {n}. They get more done now", { job: t(JOBS[better].name), n: skillOf(r.crew.skill[better]) })); }
     // Say what is wrong once, not every day.
     const say: Partial<Record<Note, string>> = { unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", full: "The store is full" };
     const trouble = r.notes.filter((n) => say[n]), key = trouble.join();
@@ -1071,6 +1087,14 @@ export class Engine {
       }
       this.drawPerson(w, h.body, 16 + JOB_IDS.indexOf(h.job));
     }
+  }
+
+  /** A game of congklak is over. The loser gives a few bundles of rice. */
+  private played(end: "won" | "lost" | "even"): void {
+    const s = this.story, n = end === "won" ? STAKE : end === "lost" ? -Math.min(STAKE, s.rice) : 0;
+    this.tell({ ...s, rice: s.rice + n, did: { ...s.did, dakon: s.did.dakon + (end === "won" ? 1 : 0) } });
+    if (end === "won") this.better({ joy: 2 });
+    this.sound.play(end === "won" ? "catch" : "undo");
   }
 
   // --- the buffalo race -------------------------------------------------------------------------------
@@ -1218,8 +1242,8 @@ export class Engine {
   /** What can be done from here, most fitting first. Two at most. */
   private lookAround(): void {
     if (this.fishing || this.team.race) return;
-    const w = this.walker, out: Prompt[] = [], { dialog, tool, scene: now } = this.store.getState();
-    if (dialog || now || tool.kind !== "look") { this.showPrompts([]); return; }
+    const w = this.walker, out: Prompt[] = [], { dialog, tool, scene: now, dakon } = this.store.getState();
+    if (dialog || now || dakon || tool.kind !== "look") { this.showPrompts([]); return; }
     if (this.sailing) {
       const pier = this.world.piers.findIndex((p) => Math.hypot(w.a - p.boat.a * TILE, w.b - p.boat.b * TILE) < 74);
       if (pier >= 0) out.push({ id: "land" });
@@ -1233,6 +1257,7 @@ export class Engine {
     if (story.tale.chapter === 1 && w.h >= PEAK * LEVEL) out.push({ id: "view" });
     const person = this.people.filter((p) => isHere(story, p.id)).map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
     if (person.d < 24) out.push({ id: "talk", person: person.id });
+    if (person.d < 24 && person.id === "jiro" && story.tale.step > 1) out.push({ id: "dakon" });
     for (const p of this.seen) {
       if (p.prop.item !== "shrine") continue;
       const f = footprintOf("shrine", p.prop.facing), turned = p.prop.facing % 2, a = p.prop.a * TILE + (turned ? f.a1 + 5 : 0), b = p.prop.b * TILE + (turned ? 0 : f.b1 + 5);
@@ -1257,7 +1282,7 @@ export class Engine {
       }
     }
     // Someone who is still waiting for their things need not come first.
-    if (out[0]?.id === "talk" && out.length > 1) {
+    if (out[0]?.id === "talk" && out.length > 1 && out[1].id !== "dakon") {
       const t = this.story.people[out[0].person];
       if (t.taken && progress(this.story, out[0].person, this.nearHome).have < requestOf(out[0].person, t.stage).need.n) out.splice(1, 0, out.shift()!);
     }
@@ -1278,6 +1303,7 @@ export class Engine {
     else if (p.id === "harvest") this.harvest();
     else if (p.id === "race") this.startRace();
     else if (p.id === "help") this.buildOn(1);
+    else if (p.id === "dakon") { w.way = []; this.keys.clear(); this.store.setState({ dakon: true, prompts: [], selected: null }); this.sound.play("talk"); }
     else if (p.id === "up" || p.id === "down") this.nudge(p.id === "up" ? -1 : 1);
     else if (p.id === "store") {
       if (story.rice < 5) { this.toast(t("A barn takes five bundles of rice at a time")); return; }
@@ -1746,7 +1772,7 @@ export class Engine {
       wheel = 0;
     }, { signal, passive: false });
     addEventListener("keydown", (e) => {
-      if (store.getState().locked) return;
+      if (store.getState().locked || store.getState().dakon) return;
       const key = e.key.toLowerCase(), act = store.getState().act, onControl = e.target instanceof HTMLElement && e.target.matches("input, select, button");
       if ((e.metaKey || e.ctrlKey) && key === "z") { e.preventDefault(); if (e.shiftKey) act?.redo(); else act?.undo(); return; }
       if ((e.metaKey || e.ctrlKey) && key === "y") { e.preventDefault(); act?.redo(); return; }
@@ -1840,7 +1866,7 @@ export class Engine {
     }
     this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
-    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); }
+    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.grow(); }
     if (this.frame % 24 === 0) this.checkPost();
     if (this.frame - this.keepAt > 48) this.keepSky();
   }
@@ -2068,6 +2094,6 @@ export class Engine {
     this.cuts.forEach((t) => t.destroy(false));
     this.atlas.destroy();
     this.renderer.destroy();
-    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false, prompts: [], dialog: null, toast: null, scene: null });
+    this.store.setState({ ready: false, act: null, selected: null, tool: { kind: "look" }, canUndo: false, canRedo: false, prompts: [], dialog: null, toast: null, scene: null, dakon: false });
   }
 }
