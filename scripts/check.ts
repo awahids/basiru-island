@@ -17,7 +17,7 @@ import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/e
 import { FISH_IDS } from "../src/art/fish";
 import { build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { BARNS, firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
+import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -127,15 +127,15 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const m = seededWorld(), n = m.size;
   assert.equal(m.piers.length, PLACES.length);
   for (const p of PLACES) assert(ID[p.name], `${p.name} has no Indonesian name`);
-  // Kenawa's hill is high, but no step up the path is too tall for the villager, and its objects do not take numbers that older saves use.
+  // Arunika's hill is high, but no step up the path is too tall for the villager, and its objects do not take numbers that older saves use.
   const top = m.hills[0], h = (a: number, b: number) => hillAt(m.hills, a * 16, b * 16);
-  assert(h(top.a, top.b) > 80 && h(KENAWA.a, KENAWA.b) === 0);
+  assert(h(top.a, top.b) > 80 && h(ARUNIKA.a, ARUNIKA.b) === 0);
   for (let d = 0; d < 9; d += 0.05) for (const [x, y] of [[1, 0], [0, 1], [0.7, 0.7]]) assert(Math.abs(h(top.a + d * x, top.b + d * y) - h(top.a + (d + 1 / 16) * x, top.b + (d + 1 / 16) * y)) < 2);
-  // Sumbawa: one piece of land from the pier to the barns, with its bays open to the sea.
+  // Baramaya: one piece of land from the pier to the barns, with its bays open to the sea.
   {
     const flood = (k0: number, land: boolean) => { const seen = new Set([k0]); for (const q of seen) for (const d of [1, -1, n, -n]) if (q + d >= 0 && q + d < n * n && !!m.mat[q + d] === land) seen.add(q + d); return seen; };
     const tile = (a: number, b: number) => Math.floor(b) * n + Math.floor(a), port = m.piers[4], land = flood(tile(port.a, port.b - 4), true), sea = flood(tile(port.boat.a, port.boat.b), false);
-    for (const p of [PALACE, BARNS, { a: RACE.a1, b: RACE.b }, m.hills.find((q) => q.r === 9)!]) assert(land.has(tile(p.a, p.b)), "all of Sumbawa can be walked");
+    for (const p of [PALACE, BARNS, { a: RACE.a1, b: RACE.b }, m.hills.find((q) => q.r === 9)!]) assert(land.has(tile(p.a, p.b)), "all of Baramaya can be walked");
     for (const p of m.props.values()) if (p.item === "jukung") assert(sea.has(tile(p.a, p.b)), "Saleh Bay and Bima Bay are open");
     for (const q of m.hills) for (let d = 0; d < q.r; d += 0.25) assert(Math.abs(h(q.a + d, q.b) - h(q.a + d + 0.5, q.b)) < 11, "every hill can be climbed");
   }

@@ -57,7 +57,7 @@ export function CrewPanel({ close }: { close: () => void }) {
         </li>;
       })}</ul>
       <div className="chips"><button className="go" disabled={!site.open || crew.helped || crew.food < FEAST} onClick={act.feast}>{t("Call the neighbours: {food} food, {n} steps", { food: FEAST, n: FEAST_STEPS })}</button></div>
-      <p>{t(crew.helped ? "The neighbours have already come today." : "In Sumbawa they call it basiru: today we build yours, tomorrow someone else's. You can also stand by the site and help with your own hands.")}</p>
+      <p>{t(crew.helped ? "The neighbours have already come today." : "In Baramaya they call it basiru: today we build yours, tomorrow someone else's. You can also stand by the site and help with your own hands.")}</p>
     </section>
   );
 }

@@ -27,7 +27,7 @@ import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
 import { AWAY, beds, build, DAY, FEAST, FEAST_STEPS, FEE, headcount, isDone, isWork, JOB_IDS, priceOf, room, stageOf, WORKS, workday, type JobId, type Note, type Site, type WorkId } from "./crew";
-import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, HARBOR, hillAt, Mat, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 const HEART = -2, SECOND_HEART = -3;
@@ -145,7 +145,7 @@ export class Engine {
   private readonly hands: { job: JobId; w: Walker; body: Body; at: Spot | null; busy: number; rest: number }[] = [];
   private shift = 0;
   private notes = "";
-  /** The buffalo team on Sumbawa: where it is, which way it goes, and the race, if the player rides. */
+  /** The buffalo team on Baramaya: where it is, which way it goes, and the race, if the player rides. */
   private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
   private readonly floatView = new PixiSprite({ visible: false });
   /** The "!" over the villager's head. */
@@ -328,9 +328,9 @@ export class Engine {
   /** The design an object shows: public works show how far they are. */
   private design(p: Pick<Prop, "item" | "variant">): number { return isWork(p.item) ? stageOf(this.story.crew, p.item) : p.variant; }
   /** Does snow settle here? */
-  private cold(p: { a: number; b: number }): boolean { return this.store.getState().season === "winter" && !isWarm(p.a, p.b); }
+  private cold(): boolean { return this.store.getState().season === "winter"; }
   private lookUp(p: Pick<Prop, "item" | "a" | "b" | "variant" | "facing">, frame: number, style: Style = {}): AtlasEntry {
-    const d = def(p.item), winter = this.cold(p), lit = this.lit && d.lights.length > 0;
+    const d = def(p.item), winter = this.cold(), lit = this.lit && d.lights.length > 0;
     const variant = this.design(p) % d.variants, facing = p.facing % d.facings;
     return this.atlas.get([p.item, variant, frame, facing, lit ? "lit" : "", winter ? "winter" : "", style.tint ?? "", style.sheer ? "sheer" : ""].join(":"),
       () => d.draw({ variant, frame, facing, lit, winter }), style);
@@ -381,7 +381,7 @@ export class Engine {
     p.entry = this.lookUp(p.prop, p.frame, style);
     const { layers } = def(p.prop.item);
     if (layers) {
-      const winter = this.cold(p.prop), look = { variant: 0, frame: 0, facing: p.prop.facing % 2, lit: this.lit, winter };
+      const winter = this.cold(), look = { variant: 0, frame: 0, facing: p.prop.facing % 2, lit: this.lit, winter };
       const part = (name: "floor" | "near") => this.atlas.get([p.prop.item, name, look.facing, winter, style.tint ?? ""].join(":"), () => layers[name]!(look), { tint: style.tint });
       this.dress(p.sprites, part("floor"), p.prop, p.x, y, true);
       if (layers.near) this.dress(p.near, part("near"), p.prop, p.x, y);

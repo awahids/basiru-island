@@ -105,7 +105,7 @@ export const REGISTRY = {
   saka: built("Race post", "Story", round(4), 38, sakaSolids, { variants: 4, facings: 1, solid: [] }),
   buffalo: built("Buffalo", "Decor", slab(26, 12), 20, buffaloSolids, { variants: 2, price: 90, shades: (_v, facing) => (a, b) => { const [p, q] = facing % 2 ? [b, a] : [a, b]; return Math.hypot((p - 4) / 14, (q + 1) / 6) < 1; } }),
   jukung: built("Outrigger boat", "Decor", slab(54, 32), 20, jukungSolids, { variants: 2, price: 80, on: "water", solid: [] }),
-  /** The red pier of Kenawa. People walk on it, and nobody can move it. */
+  /** The red pier of Arunika. People walk on it, and nobody can move it. */
   jetty: { name: "Red pier", category: "Story", footprint: JETTY_BOX, variants: 1, frames: 1, facings: 1, lights: [], solid: [], draw: drawJetty, layers: { floor: drawJetty } },
   pier: built("Pier", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids("whole"), { layers: { floor: pierPart("floor"), near: pierPart("near") }, solid: [] }),
   bench: built("Bench", "Decor", slab(26, 10), 12, benchSolids),

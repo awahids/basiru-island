@@ -2,7 +2,7 @@ import { hillAt, isWarm, Mat, onTrail, PEAK, type World } from "../engine/world"
 import { Bitmap, cleanup } from "./bitmap";
 import { LEVEL, SUN, TILE } from "./iso";
 import { bayer, cell, fbm, hash, noise } from "./noise";
-import { EVERGREEN, R, step } from "./palette";
+import { R, step } from "./palette";
 
 /** Heightfield samples per ground unit. 2 keeps organic edges free of 2 px stair-steps. */
 const G = 2;
@@ -318,7 +318,7 @@ export class Terrain {
               for (let t = 2; t < 13 && !fall[i]; t += 3) if (this.height(a, b - t) > hh + 4 && this.mat(a, b - t) === Mat.Water) fall[i] = 128;
               const d = this.toShore(a, b, "land");
               // The warm islands stand on a wide shelf of clear, shallow water: their shore counts as nearer than it is.
-              dist[i] = Math.min(255, Math.round((d > 6 && isWarm(a / TILE, b / TILE) ? 6 + (d - 6) * 0.4 : d) * 3));
+              dist[i] = Math.min(255, Math.round((d > 6 && isWarm(a / TILE, b / TILE) ? 6 + (d - 6) * 0.75 : d) * 3));
               if (d < REACH) fresh[i] = this.freshAt(a, b);
               continue;
             }
@@ -380,7 +380,7 @@ export class Terrain {
         let c = src[i], down = 0;
         const above = K(x, y - 1), under = K(x, y + 1);
         if (k === Kind.Grass || k === Kind.Savanna) {
-          const ramp = k === Kind.Grass ? R.grass : R.dry;
+          const ramp = R.grass;
           if (soft(under)) c = ramp[1];
           else if (under === Kind.Water) c = R.earth[1];
           else if (K(x, y + 2) === Kind.Water) c = ramp[1];
@@ -405,8 +405,9 @@ export class Terrain {
     for (let gy = Math.floor(cy * CHUNK / 5); gy <= (cy + 1) * CHUNK / 5; gy++)
       for (let gx = Math.floor(cx * CHUNK / 8); gx <= (cx + 1) * CHUNK / 8; gx++) {
         const X = gx * 8 + Math.floor(hash(gx, gy, 101) * 7), Y = gy * 5 + Math.floor(hash(gx, gy, 102) * 4), x = X - x0, y = Y - y0, i = y * w + x;
-        if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM || kind[i] !== Kind.Grass || kind[i + 3] !== Kind.Grass || kind[i - 3] !== Kind.Grass) continue;
+        if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM || ![i, i + 3, i - 3].every((q) => kind[q] === Kind.Grass || kind[q] === Kind.Savanna)) continue;
         const a = A[i], b = B[i];
+        if (hillAt(this.volcanoes, a, b) > 62) continue; // bare ash
         // Meadows: tufts gather in patches and thin out between them.
         if (hash(gx, gy, 103) > (fbm(a / 30, b / 30, 104) - 0.44) * 2.6 || [3, 6, 9].some((d) => K(x, y - d) === Kind.Cliff)) continue;
         const flower = noise(a / 20, b / 20, 105) > 0.66 && hash(gx, gy, 106) > 0.5;
@@ -433,18 +434,17 @@ function grass(X: number, Y: number): number {
   return R.grass[tone];
 }
 
-/** Dry island grassland: olive and straw in long drifts, with greener hollows. Never changes with the season. */
+/** Grass of the southern islands: the same meadow as at home, with drifts of golden grass and smooth hills. */
 function savanna(X: number, Y: number, a: number, b: number, sun: number, high: number): number {
-  const q = cell(X, Y, 7, 2.6, 171), v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12, lush = fbm(a / 60, b / 60, 173);
+  const q = cell(X, Y, 7, 2.6, 171), streak = (noise(X / 5, Y / 26, 174) - 0.5) * 1.6;
   // The top of a volcano is bare ash and stone.
-  if (high + (q.id - 0.5) * 22 > 74) return R.stone[Math.max(0, Math.min(4, Math.round(1.8 + sun * 2 + (noise(X / 5, Y / 20, 174) - 0.5) * 1.6)))];
-  // Dry gullies run down the hillsides.
-  const tone = (v > 0.52 ? 4 : v > 0.3 ? 3 : 2) + (sun ? sun * 1.9 + (noise(X / 5, Y / 26, 174) - 0.5) * 1.6 : 0), k = Math.max(1, Math.min(4, Math.round(tone)));
-  const gx = Math.floor(X / 9), oy = Y + Math.floor(hash(gx, 0, 175) * 5), gy = Math.floor(oy / 5), r = hash(gx, gy, 176), u = X - gx * 9 - 1 - Math.floor(hash(gx, gy, 177) * 6), w = oy - gy * 5;
+  if (high + (q.id - 0.5) * 22 > 74) return R.stone[Math.max(0, Math.min(4, Math.round(1.8 + sun * 2 + streak)))];
   if (onTrail(a, b)) return step(R.earth[3], sun < -0.2 ? -1 : 0);
-  if (r < 0.2 && u === (w === 1 ? 1 : 0) && (w === 1 || w === 2)) return R.dry[Math.max(0, k - 1)]; // blade
-  if (lush + (q.id - 0.5) * 0.1 > 0.6) return EVERGREEN[sun ? Math.max(2, k) : k > 2 ? 4 : 3];
-  return R.dry[k];
+  // Arunika keeps more gold than the long island.
+  const golden = fbm(a / 52, b / 52, 173) + (q.id - 0.5) * 0.07 > (a < 180 * TILE ? 0.55 : 0.61), plain = grass(X, Y);
+  if (!sun && !golden) return plain;
+  const v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12, k = Math.max(1, Math.min(4, Math.round((v > 0.52 ? 4 : v > 0.3 ? 3 : 2) + (sun ? sun * 1.9 + streak : 0))));
+  return (golden ? R.dry : R.grass)[k];
 }
 
 /** Flooded race field: ruts along a, with sky in the puddles. */

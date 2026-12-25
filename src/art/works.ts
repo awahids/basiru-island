@@ -192,7 +192,7 @@ export function boatSprite(dir: number, eight: number): Sprite {
   }], 84, 92, 42, 64);
 }
 
-// --- Kenawa: the red pier with its bend, beach huts and outrigger boats ------------------------------
+// --- Arunika: the red pier with its bend, beach huts and outrigger boats ------------------------------
 /** Half width of the red pier. */
 export const JETTY_WIDE = 11;
 /** Units from a point to the middle line of the pier; negative numbers never occur. The end is a wider platform. */
@@ -276,11 +276,11 @@ export function jukungSolids(variant: number): Solid[] {
   ];
 }
 
-// --- Sumbawa: the old palace, rice barns and race posts ----------------------------------------------
+// --- Baramaya: the old palace, rice barns and race posts ----------------------------------------------
 const thatchTone = (u: number, z: number, base: number) => [R.bark[1], R.wood[1], R.wood[2], R.wood[3], R.wood[4]][Math.max(0, Math.min(4, base + (noise(u / 1.6, z / 9, 192) > 0.6 ? 1 : 0) - (noise(u / 2.2, z / 5, 193) < 0.3 ? 1 : 0)))];
 /** Half width and half depth of the palace. */
 export const LOKA = { F: 38, D: 32, tall: 90 };
-/** Twin halls side by side on 99 posts, gables to the front, after Istana Dalam Loka in Sumbawa Besar. */
+/** Twin halls side by side on 99 posts, gables to the front, after an old palace in West Nusa Tenggara. */
 export function lokaSolids(lit: boolean): Solid[] {
   const { F, D } = LOKA, floor = 16, top = 33, { wood, bark, paper, stone, maple, sand } = R;
   // Built with its ridges along a and turned, so that the front looks toward +b.

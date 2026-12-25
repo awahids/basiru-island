@@ -222,19 +222,19 @@ export function bambooSprite(o: { variant: number; frame: number; winter: boolea
 export const bambooShades = (a: number, b: number): boolean => Math.hypot((a - 20) / 30, (b + 3) / 12) < 1;
 
 // --- mangrove: a low, dark crown on arching stilt roots ------------------------------------------
-export function mangroveSprite({ variant }: { variant: number }): Sprite {
+export function mangroveSprite({ variant, winter }: { variant: number; winter: boolean }): Sprite {
   const ax = 32, ay = 44, bmp = new Bitmap(64, 52), limb = limbs(bmp, ax, ay), seed = 90 + variant, big = 1 + (variant % 3) * 0.12;
   for (const [x, bend] of [[-9, -2], [-4, -1], [2, 0], [6, 1], [11, 2]]) limb(x * 0.25, -12, x, 1 + (Math.abs(x) < 5 ? 2 : 0), 2, 1, bend);
   const clumps = ([[1, -31, 11], [-10, -27, 10], [12, -26, 10], [-17, -19, 9], [18, -18, 8], [-6, -18, 11], [7, -17, 11]] as const).map(([x, y, r], i): Clump => {
     const rr = r * big + (hash(i, 3, seed) - 0.5) * 2;
     return { x: x + (hash(i, 1, seed) - 0.5) * 5, y: y + (hash(i, 2, seed) - 0.5) * 4, r: rr, ry: rr * 0.72, sway: 0 };
   });
-  paintLeaves(bmp, ax, ay, clumps, { ramp: EVERGREEN, cw: 3.2, ch: 2.2, cy: -22, half: 26 }, seed);
+  paintLeaves(bmp, ax, ay, clumps, { ramp: EVERGREEN, cw: 3.2, ch: 2.2, cy: -22, half: 26, snow: winter }, seed);
   return { bmp, ax, ay };
 }
 
 // --- coconut palm: a leaning trunk under a wheel of fronds ----------------------------------------
-export function palmSprite({ variant, frame }: TreeOptions): Sprite {
+export function palmSprite({ variant, frame, winter }: TreeOptions): Sprite {
   const ax = 40, ay = 82, bmp = new Bitmap(84, 90), way = variant % 2 ? -1 : 1, tall = variant % 2 ? 50 : 56, limb = limbs(bmp, ax, ay), cx = 9 * way + Math.round(frame * 0.7), cy = -tall;
   limb(0, 1, cx, cy, 5, 3, -5 * way);
   for (let y = 4; y < tall; y += 4) { const x = Math.round(cx * (y / tall) - Math.sin((y / tall) * Math.PI) * 5 * way); if (bmp.get(ax + x, ay - y)) bmp.set(ax + x, ay - y, R.bark[1]); }
@@ -245,7 +245,7 @@ export function palmSprite({ variant, frame }: TreeOptions): Sprite {
     for (let s = 0; s <= long; s += 0.5) {
       const u = s / long, x = Math.round(cx + dx * s + frame * u * 0.9), y = Math.round(cy + dy * s * 0.5 + u * u * 15 - Math.sin(u * 3) * 5), hang = Math.round(Math.sin(Math.min(1, u * 1.15) * Math.PI) * 7 * (0.7 + 0.3 * hash(Math.floor(s), i, 96)));
       for (let k = hang; k > 0; k--) if ((Math.floor(s) + k) % 3) bmp.set(ax + x + Math.round(dx * k * 0.35), ay + y + k, EVERGREEN[k > hang * 0.6 ? tone - 1 : tone]);
-      bmp.set(ax + x, ay + y, EVERGREEN[Math.min(4, tone + 1)]);
+      bmp.set(ax + x, ay + y, winter && u < 0.8 ? R.snow[4] : EVERGREEN[Math.min(4, tone + 1)]);
     }
   }
   for (const [x, y] of [[-3, 3], [1, 4], [4, 2]]) for (let q = 0; q < 3; q++) for (let p = 0; p < 3; p++) bmp.set(ax + cx + x + p - 1, ay + cy + y + q, q + p < 1 ? R.wood[4] : q + p > 2 ? R.wood[1] : R.wood[3]);

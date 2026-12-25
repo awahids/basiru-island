@@ -21,7 +21,7 @@ export const PEOPLE = {
   sayo: { name: "Sayo", role: "your grandmother", who: 10, home: { a: 47.2, b: 48.8 } },
   /** Comes with the boats from the far reef, if she is let in. */
   aoi: { name: "Aoi", role: "carpenter", who: 11, home: { a: 50.2, b: 105 } },
-  salim: { name: "Pak Salim", role: "keeper of Kenawa", who: 12, home: { a: 166.8, b: 72.4 } },
+  salim: { name: "Pak Salim", role: "keeper of Arunika", who: 12, home: { a: 166.8, b: 72.4 } },
   rahman: { name: "Pak Rahman", role: "keeper of the old palace", who: 13, home: { a: PALACE.a + 1.5, b: PALACE.b + 5 } },
   udin: { name: "Udin", role: "buffalo jockey", who: 14, home: { a: RACE.a0 - 1, b: RACE.b - 3.2 } },
   siti: { name: "Ina Siti", role: "keeper of the rice barns", who: 15, home: { a: BARNS.a + 3, b: BARNS.b + 2.4 } },
@@ -97,7 +97,7 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "rice", n: 4 }, coins: 24, ask: "Four bundles of rice. I'd like to be the one who cooks for the neighbours, this once.", thanks: "They came. All of them. I ran out of bowls." },
   ],
   salim: [
-    { need: { kind: "fish", fish: "any", n: 2 }, coins: 28, ask: "Welcome to Kenawa! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.", thanks: "Grilled, with lime and chilli. Eat with your hands. The sea will wash them. And if you like noise, sail east: on Sumbawa they race buffalo." },
+    { need: { kind: "fish", fish: "any", n: 2 }, coins: 28, ask: "Welcome to Arunika! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.", thanks: "Grilled, with lime and chilli. Eat with your hands. The sea will wash them. And if you like noise, sail east: on Baramaya they race buffalo." },
     { need: { kind: "near", item: "mangrove", n: 3 }, coins: 34, ask: "The waves take a little of the beach every year. Three mangroves near the huts would hold it.", thanks: "In ten years they'll be taller than me. That isn't hard, but still." },
     { need: { kind: "near", item: "bench", n: 1 }, coins: 30, ask: "Guests climb the hill before dawn and come down with weak knees. Could you put a bench near the village?", thanks: "Go up yourself tomorrow. When the sun comes, the whole grass turns gold." },
   ],

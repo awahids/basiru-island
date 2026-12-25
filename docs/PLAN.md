@@ -110,14 +110,17 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - 24 lamps at once, the nearest ones.
 - Sprites cannot be replaced by PNG files yet; the registry is the hook for it.
 
-## Pulau Kenawa
+## Arunika (shape after Pulau Kenawa)
 
 - Traced from a photo of the real island: `spot(px, py)` in `world.ts` turns photo pixels into tiles (1.7 art px per photo px). Shore, huts, trees, trails and pier are lists of such points.
 - Smooth hills are `World.hills`, added on top of the levels in `Terrain.sample`. `Terrain.rise` tells the ray caster which tiles they touch. Steepest slope about 1.2, so the villager can walk up; the ground there cannot be edited.
-- `isWarm` marks the island: wide shallow shelf in the shore texture, no snow on objects. `Mat.Savanna` uses the `dry` ramp and `EVERGREEN`, which no season swaps.
+- Both southern islands share the meadow of the first one: `Mat.Savanna` is painted with `grass()`, tufts and flowers, with drifts of gold (`dry`) that stay gold in winter. They have the same seasons, snow and plants (objects from 7,000,000), so all islands read as one world. `isWarm` only makes their shore a little shallower.
+- Plants added later make room on load for what a player had built there.
 - The red pier is one object (`jetty`); its walkable deck is the distance to the `JETTY` line. New seeded objects count from 4,000,000, because players' own things in older saves start right after the 3,000,000 block.
 
-## Sumbawa
+## Baramaya (shape after Sumbawa)
+
+- In the game the two islands carry invented names; the real ones appear only here, as the source of the shapes.
 
 - `COAST` in `world.ts` is the real shore of Sumbawa, Moyo and Sangeang from Natural Earth 10m (public domain), simplified to 0.008 degrees; `geo(lon, lat)` places things: 45 map pixels per degree, about 2.5 km per tile, north up on the screen. The sea grew from 192 to 272 tiles for it.
 - Changed on purpose: Bima Bay is wider so that a boat fits, Moyo sits two tiles west, Sangeang is half as big again, the arm south of Waworada Bay is widened to hold together. Kenawa keeps its own, much larger scale. Buildings are symbols, not to scale.
