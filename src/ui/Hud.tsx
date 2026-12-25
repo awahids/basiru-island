@@ -7,6 +7,7 @@ import type { Weather } from "../engine/weather";
 import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { Icon, type IconName } from "./icons";
+import { CrewPanel, CrewPill } from "./Crew";
 import { BigMap, MiniMap } from "./Map";
 import { drawThumb } from "./thumbs";
 import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, SceneCard, ToastLine, Welfare } from "./Village";
@@ -17,7 +18,7 @@ const BRUSHES: Record<"Paths" | "Terrain", [Brush, string][]> = {
   Paths: [["path", "Dirt path"], ["plaza", "Stone slabs"]],
   Terrain: [["raise", "Raise"], ["lower", "Lower"], ["flatten", "Flatten"], ["water", "Water"], ["sand", "Sand"], ["grass", "Grass"], ["paddy", "Rice paddy"]],
 };
-const TABS = ["Paths", "Terrain", "Nature", "Houses", "Decor", "Lights"] as const;
+const TABS = ["Paths", "Terrain", "Nature", "Houses", "Decor", "Lights", "Public"] as const;
 type Tab = (typeof TABS)[number];
 const brushName = (b: Brush) => [...BRUSHES.Paths, ...BRUSHES.Terrain].find(([id]) => id === b)![1];
 const clock = (h: number) => {
@@ -156,7 +157,7 @@ function Menu({ close }: { close: () => void }) {
   );
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | null;
+type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
   const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
@@ -185,13 +186,14 @@ export function Hud() {
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
       {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /></div>{panel !== "bag" && panel !== "council" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
+      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && <ContextBar />}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
         {panel === "bag" && <Bag />}
         {panel === "council" && <Council />}
+        {panel === "crew" && <CrewPanel close={() => setPanel(null)} />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "map" && <BigMap close={() => setPanel(null)} />}

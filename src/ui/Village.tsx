@@ -29,7 +29,7 @@ const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels key={i
 const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><path fill="#ea954a" d="M2 0h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1v-1h-1v-5h1v-1h1z" /><path fill="#f7c878" d="M2 1h5v1h1v5h-1v1h-5v-1h-1v-5h1z" /><path fill="#a3342e" d="M3 3h3v3h-3z" /></svg>;
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
-  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"],
+  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {

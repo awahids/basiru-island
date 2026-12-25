@@ -3,6 +3,7 @@ import { hash } from "../art/noise";
 import { t } from "../lang";
 import { BARNS, PALACE, RACE } from "./world";
 import { def, ITEMS, type ItemId } from "../art/registry";
+import { freshCrew, goodCrew, type Crew } from "./crew";
 import { freshRule, METERS, NODE_IDS, type Rule } from "./rule";
 import { freshTale, REASON_IDS, type Tale } from "./tale";
 
@@ -147,10 +148,12 @@ export type Story = {
   tale: Tale;
   /** Leading the island. */
   rule: Rule;
+  /** Hired hands, the shared store and the public works. */
+  crew: Crew;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -228,11 +231,12 @@ export function loadStory(): Story {
       s.people = { ...fresh.people, ...s.people };
       s.rule = { ...fresh.rule, ...s.rule };
       s.did = { ...fresh.did, ...s.did };
+      s.crew = { ...fresh.crew, ...s.crew };
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
+      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }

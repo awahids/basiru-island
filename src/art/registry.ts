@@ -1,17 +1,18 @@
 import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
 import { buffaloSolids } from "./critters";
+import { R } from "./palette";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
-import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
+import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { foxSolids, koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BRIDGE, bridgeSolids, CREST, crestSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, lilySprite, LOKA, lokaSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids } from "./works";
+import { BRIDGE, bridgeSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids, siteSolids } from "./works";
 import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
 export type Lamp = { a: number; b: number; z: number; r: number };
 /** Extent in ground units around the anchor. */
 export type Footprint = { a0: number; a1: number; b0: number; b1: number };
-export type Category = "Nature" | "Houses" | "Decor" | "Lights" | "Story";
+export type Category = "Nature" | "Houses" | "Decor" | "Lights" | "Public" | "Story";
 type Shades = (a: number, b: number) => boolean;
 /** Everything game code knows about an object. The drawing behind a key can be swapped without touching the engine. */
 export type SpriteDef = {
@@ -20,6 +21,8 @@ export type SpriteDef = {
   variants: number; frames: number; facings: number; lights: Lamp[];
   /** Dragging scatters copies instead of moving one. Minimum gap in units. */
   scatter?: number;
+  /** A public work: designs are the building stages, and the last one is the finished building. */
+  work?: true;
   /** Must be bought once with coins before it can be placed. */
   price?: number;
   /** Where it may stand. Land by default; "span" needs both ends on land and water between them. */
@@ -57,8 +60,12 @@ const tree = { category: "Nature" as Category, frames: SWAY_FRAMES, facings: 1, 
 /** One layer of the bridge. */
 const bridge = (part: "floor" | "near") => built("", "Decor", slab(BRIDGE.long, BRIDGE.wide), 40, () => bridgeSolids(part)).draw;
 const pierPart = (part: "floor" | "near") => built("", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids(part)).draw;
+/** A public work: staked out, half up, finished. */
+const work = (name: string, f: Footprint, tall: number, done: (lit: boolean) => Solid[], lights: Lamp[]) => built(name, "Public", f, tall, (v, lit) => (v === 2 ? done(lit) : siteSolids((f.a1 - f.a0) / 2, Math.min(-f.b0, f.b1), v, Math.min(tall, 60))), { work: true, variants: 3, lights });
 const JETTY_BOX: Footprint = { a0: -JETTY_WIDE, a1: 80 + JETTY_WIDE, b0: -JETTY_WIDE, b1: 244 + JETTY_WIDE + 8 };
 const drawJetty = (): Sprite => render(jettySolids(), 330, 210, 270, 24);
+const crate = (a: number, b: number, h: number): Solid => box(a - 4, a + 4, b - 4, b + 4, 0, h, (p, q, z, f) => (Math.abs((f === "left" ? p - a : q - b)) > 3 || z > h - 1.2 || z < 1 ? R.wood[f === "top" ? 4 : 3] : R.wood[f === "left" ? 2 : 1]));
+const paving = (r: number): Solid => box(-r, r, -r, r, 0, 0.8, (a, b) => (Math.hypot(a, b) > r ? 0 : Math.floor(a / 6 + 50) % 2 === Math.floor(b / 6 + 50) % 2 ? R.stone[3] : R.stone[2]));
 const F = SHRINE.frontage / 2, D = SHRINE.depth / 2;
 
 export const REGISTRY = {
@@ -84,6 +91,12 @@ export const REGISTRY = {
     on: "span", layers: { floor: bridge("floor"), near: bridge("near") },
     solid: [{ a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: -BRIDGE.wide / 2, b1: -BRIDGE.wide / 2 + 3 }, { a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: BRIDGE.wide / 2 - 3, b1: BRIDGE.wide / 2 }],
   }),
+  granary: work("Shared storehouse", slab(KURA.frontage + 10, KURA.depth + 4, 5), 60, (lit) => [...kuraSolids(1, lit), ...[[20, 12, 9], [21, 3, 7], [14, 21, 6]].map(([a, b, h]) => crate(a, b, h))], [{ a: 0, b: 20, z: 24, r: 26 }]),
+  lodge: work("Workers' lodge", slab(FARMHOUSE.frontage, FARMHOUSE.depth, 1), 62, (lit) => farmhouseSolids(1, lit), [{ a: 9, b: 22, z: 12, r: 44 }]),
+  publicWell: work("Village well", round(17), 48, () => [paving(17), ...wellSolids(), crate(-12, 10, 4), crate(13, -9, 5)], []),
+  market: work("Market hall", slab(MARKET.F * 2, MARKET.D * 2, 3), MARKET.tall, marketSolids, [{ a: 0, b: 19, z: 18, r: 56 }, { a: -21, b: 19, z: 18, r: 30 }]),
+  school: work("School", slab(FARMHOUSE.frontage + 12, FARMHOUSE.depth, 14), 62, (lit) => [...farmhouseSolids(0, lit), ...flagSolids(-31, 28)], [{ a: 9, b: 22, z: 12, r: 44 }]),
+  lighthouse: work("Lighthouse", round(LIGHTHOUSE.r), LIGHTHOUSE.tall, lighthouseSolids, [{ a: 0, b: 0, z: 74, r: 110 }]),
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
   beachHut: built("Beach hut", "Houses", slab(HUT.frontage, HUT.depth, 5), 34, hutSolids, { variants: 2, price: 100, lights: [{ a: 3, b: 14, z: 10, r: 30 }] }),
   umaLengge: built("Rice barn", "Houses", round(LENGGE.half), LENGGE.tall, (_v, lit) => lenggeSolids(lit), { price: 120, lights: [{ a: 0, b: 12, z: 20, r: 22 }] }),

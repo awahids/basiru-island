@@ -18,7 +18,7 @@ function brushPicture(brush: Brush): Bitmap {
 
 /** Draw the real sprite at a whole-number scale. */
 export function drawThumb(canvas: HTMLCanvasElement, what: { item: ItemId } | { brush: Brush }, season: Season): void {
-  const { bmp: b } = trim("item" in what ? def(what.item).draw({ variant: 0, frame: 0, facing: 0, lit: false, winter: season === "winter" }).bmp : brushPicture(what.brush));
+  const { bmp: b } = trim("item" in what ? def(what.item).draw({ variant: def(what.item).work ? 2 : 0, frame: 0, facing: 0, lit: false, winter: season === "winter" }).bmp : brushPicture(what.brush));
   const scale = Math.max(1, Math.min(3, Math.floor(Math.min(92 / b.w, 96 / b.h))));
   canvas.width = b.w; canvas.height = b.h;
   // Tall trees and houses are bigger than the slot at 1x: show them cropped from the top, never squeezed.

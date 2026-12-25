@@ -343,3 +343,61 @@ export function sakaSolids(variant: number): Solid[] {
   const flag: Solid = decal("b", 0, (a, z) => (a > 0 && a < (variant % 4 ? 5 : 11) - Math.max(0, tall - 12 - z) * 0.2 && z > tall - (variant % 4 ? 22 : 9) && z < tall - 1 ? (Math.floor(a + z * 0.3) % 4 ? cloth : lite) : 0));
   return [box(-1, 1, -1, 1, 0, tall, (_a, _b, z, f) => (variant % 4 === 0 && Math.floor(z / 4) % 2 ? maple[f === "left" ? 4 : 2] : wood[f === "left" ? 3 : 1])), flag];
 }
+
+// --- public works: a building site in two stages, the market hall and the lighthouse ------------------
+/** Stage 0: staked out, with timber and stone waiting. Stage 1: frame and scaffold. */
+export function siteSolids(F: number, D: number, stage: number, tall: number): Solid[] {
+  const { wood, stone, earth, paper } = R, plank = (_a: number, _b: number, _z: number, f: string) => wood[f === "top" ? 4 : f === "left" ? 3 : 2];
+  const corners = [-F + 1, F - 1].flatMap((a) => [-D + 1, D - 1].map((b) => [a, b])), ground: Solid = box(-F, F, -D, D, 0, 0.6, (a, b) => (cell(a, b, 6, 6, 201).id > 0.6 ? earth[3] : earth[2]));
+  const heap = [box(-F + 4, -F + 20, -D + 4, -D + 10, 0.6, 5, (a, _b, z, f) => wood[Math.floor(z) % 2 && f !== "top" ? 1 : f === "top" ? (mod(Math.floor(a), 5) ? 4 : 3) : 2]), box(F - 12, F - 3, -D + 3, -D + 11, 0.6, 6, (a, b, z, f) => (cell(f === "left" ? a : b, z, 4, 3, 202).edge < 0.16 ? stone[1] : stone[f === "top" ? 4 : f === "left" ? 3 : 2]))];
+  if (!stage) return [ground, ...corners.map(([a, b]) => box(a - 0.8, a + 0.8, b - 0.8, b + 0.8, 0, 9, plank)), ...[-D + 1, D - 1].map((b) => decal("b", b, (a, z) => (Math.abs(a) < F - 1 && Math.abs(z - 7.4) < 0.5 ? paper[Math.floor(a) % 3 ? 2 : 0] : 0))), ...[-F + 1, F - 1].map((a) => decal("a", a, (b, z) => (Math.abs(b) < D - 1 && Math.abs(z - 7.4) < 0.5 ? paper[Math.floor(b) % 3 ? 2 : 0] : 0))), ...heap];
+  const h = tall * 0.62, posts = [-F + 1, 0, F - 1].flatMap((a) => [-D + 1, D - 1].map((b) => box(a - 1, a + 1, b - 1, b + 1, 0, h, plank)));
+  return [
+    ground, box(-F + 3, F - 3, -D + 3, D - 3, 0.6, h * 0.45, (a, b, z, f) => (f === "top" ? earth[1] : cell(f === "left" ? a : b, z, 7, 4, 203).edge < 0.14 ? stone[1] : stone[f === "left" ? 3 : 2])),
+    ...posts, ...[h * 0.5, h - 1].flatMap((z) => [box(-F, F, D - 1, D + 1, z, z + 1.6, plank), box(F - 1, F + 1, -D, D, z, z + 1.6, plank), box(-F, F, -D - 1, -D + 1, z, z + 1.6, plank)]),
+    box(-F, F, D - 1, D + 4, h * 0.5 - 1, h * 0.5, plank), decal("b", D + 1, (a, z) => (z < 0 ? 0 : z < h && Math.abs(Math.abs(a + F * 0.55 - z * 0.15) - 2.4) < 0.7 ? wood[3] : Math.abs(a + F * 0.55 - z * 0.15) < 2.4 && z < h && Math.floor(z) % 4 === 0 ? wood[4] : 0)),
+  ];
+}
+
+export const MARKET = { F: 34, D: 18, tall: 62 };
+/** Open hall on posts, with goods on long tables. */
+export function marketSolids(lit: boolean): Solid[] {
+  const { F, D } = MARKET, top = 24, { wood, bark, paper, lacquer, plaster, maple, sand, foliage, stone } = R;
+  const goods = [maple[3], foliage[3], paper[1], lacquer[3], sand[3], foliage[4]];
+  const table = (b: number) => [box(-F + 5, F - 5, b - 4, b + 4, 0, 8, (a, _b, z, f) => (f === "top" ? wood[4] : z > 6.4 ? wood[3] : mod(Math.floor(f === "left" ? a : _b), 4) ? wood[1] : wood[2])),
+    ...[-22, -13, -4, 5, 14, 23].map((a, i) => box(a - 3.4, a + 3.4, b - 3, b + 3, 8, 11.5, (p, q, z, f) => (z < 9.6 && f !== "top" ? wood[f === "left" ? 3 : 2] : (Math.floor(p) + Math.floor(q)) % 2 ? goods[(i + (b > 0 ? 2 : 0)) % 6] : step(goods[(i + (b > 0 ? 2 : 0)) % 6], -1))))];
+  const roof = gableRoof({ halfA: F + 4, halfB: D + 6, rc: 0, eave: top, rise: 17, flare: 0.25, tiles: (a, d) => (d % 4 < 0.8 ? lacquer[1] : mod(Math.floor(a / 7), 2) ? plaster[3] : lacquer[2]), edge: [lacquer[0], lacquer[3]], barge: [bark[1], wood[3]], fringe: (a) => (mod(Math.floor(a / 7), 2) ? plaster[2] : lacquer[1]) });
+  return [
+    box(-F, F, -D, D, 0, 1, (a, b) => (cell(a, b, 9, 7, 204).edge < 0.08 ? stone[2] : stone[3])),
+    ...[-F + 2, -F / 3, F / 3, F - 2].flatMap((a) => [-D + 2, D - 2].map((b) => box(a - 1.4, a + 1.4, b - 1.4, b + 1.4, 1, top + 1, (_a, _b, _z, f) => wood[f === "left" ? 3 : 1]))),
+    ...table(-8), ...table(9), roof,
+    ...[-F / 1.6, 0, F / 1.6].map((a) => box(a - 2, a + 2, D - 1, D + 2, top - 8, top - 2, (_a, _b, z, f) => (z > top - 3 || z < top - 7 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2]))),
+  ];
+}
+
+export const LIGHTHOUSE = { r: 13, tall: 96 };
+export function lighthouseSolids(lit: boolean): Solid[] {
+  const { plaster, lacquer, stone, paper, bark, roof, wood } = R, wide = (z: number) => (z < 5 ? 12.5 : z < 66 ? 10.5 - (z - 5) * 0.062 : z < 69 ? 9.5 : z < 79 ? 4.6 : z < 81 ? 7 : z < 90 ? 7 - (z - 81) * 0.72 : z < 94 ? 0.8 : 0);
+  const tower: Solid = {
+    hit(A, B) { for (let z = 94; z > 0; z -= 0.5) if (Math.hypot(A + z, B + z) < wide(z)) return { z, face: "left" }; return null; },
+    paint(a, b, z) {
+      const flat = Math.hypot(a, b) > wide(z + 0.8), light = (b - a) / (Math.hypot(a, b) || 1) * 0.72, tone = light > 0.62 ? 1 : light < -0.3 ? -1 : 0, pick = (r: number[], base: number) => r[Math.max(0, Math.min(r.length - 1, base + tone))];
+      if (z < 5) return flat ? stone[4] : cell(Math.atan2(b, a) * 12, z, 5, 3, 205).edge < 0.16 ? stone[1] : pick(stone, 2);
+      if (z < 66) {
+        if (b > 3 && Math.abs(a - 1) < 2.6 && z < 15) return z > 14 || Math.abs(a - 1) > 1.8 ? wood[1] : bark[0];
+        if (b > 3 && Math.abs(a - 1) < 1.5 && [30, 48].some((q) => Math.abs(z - q) < 2.6)) return lit ? paper[2] : roof[1];
+        return Math.floor((z - 5) / 12.2) % 2 ? pick(lacquer, 2) : pick(plaster, 3);
+      }
+      if (z < 69) return flat ? stone[3] : bark[1];
+      if (z < 79) return mod(Math.floor(Math.atan2(b, a) * 4), 3) === 0 ? bark[1] : lit ? paper[z > 72 && z < 77 ? 3 : 2] : roof[4];
+      return z < 90 ? pick(lacquer, 2) : bark[1];
+    },
+    shades: (a, b, sun = SUN) => { for (let z = 0; z < 92; z += 1.5) if (Math.hypot(a - sun.a * z, b - sun.b * z) < wide(z)) return true; return false; },
+  };
+  return [tower];
+}
+/** Pole with a red and white flag. */
+export const flagSolids = (a: number, b: number): Solid[] => [
+  box(a - 0.8, a + 0.8, b - 0.8, b + 0.8, 0, 46, (_a, _b, _z, f) => R.plaster[f === "left" ? 3 : 1]),
+  decal("b", b, (p, z) => (p > a + 0.8 && p < a + 14 && z > 36 + Math.sin(p * 0.5) * 0.8 && z < 45 + Math.sin(p * 0.5) * 0.8 ? (z > 40.5 + Math.sin(p * 0.5) * 0.8 ? R.lacquer[2] : R.plaster[4]) : 0)),
+];

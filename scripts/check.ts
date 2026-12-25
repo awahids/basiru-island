@@ -15,6 +15,7 @@ import { missing, setLang, t as tr } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
+import { build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
@@ -143,6 +144,29 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (let a = RACE.a0; a < RACE.a1; a++) for (const b of [RACE.b - 1, RACE.b, RACE.b + 1]) assert.equal(m.mat[Math.floor(b) * n + Math.floor(a)], Mat.Mud, "the race field is whole");
   assert(jettyAway(JETTY[2][0], JETTY[2][1]) < 1 && jettyAway(0, 100) > JETTY_WIDE);
   for (const q of m.piers) assert(!m.mat[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)] && !m.fresh[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)]);
+}
+
+// A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
+{
+  const run = (hands: Partial<Crew["hands"]>, coins: number, days: number, extra = 0) => {
+    let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, ...hands } }, purse = coins, low = 100;
+    const ends: string[] = [];
+    for (let d = 1; d <= days; d++) {
+      const up = WORK_IDS.filter((w) => isDone(c, w)), site: Site = { up, open: WORK_IDS.find((w) => !up.includes(w)) ?? null, season: (["spring", "summer", "autumn", "winter"] as const)[Math.floor(d / 8) % 4] };
+      if (c.food > FEAST + 4) { const r = build(c, site.open, FEAST_STEPS); if (r.steps) c = { ...r.crew, food: r.crew.food - FEAST }; }
+      const r = workday(c, purse, site), was = up.length;
+      c = r.crew; purse = r.coins + extra;
+      // Sell what is over, as a player would.
+      for (const g of ["wood", "stone"] as const) if (c[g] > 30) { c = { ...c, [g]: c[g] - 10 }; purse += priceOf(g, site); }
+      low = Math.min(low, c.forest);
+      assert(goodCrew(c) && purse >= 0 && c.forest >= 0, JSON.stringify(c));
+      if (WORK_IDS.filter((w) => isDone(c, w)).length > was) ends.push(`${d}`);
+    }
+    return { c, purse, low, ends };
+  };
+  const good = run({ fisher: 1, woodcutter: 1, mason: 1, builder: 1 }, 60, 120, 5), greedy = run({ fisher: 1, woodcutter: 3 }, 400, 120), poor = run({ builder: 4 }, 0, 20), mixed = run({ fisher: 1, woodcutter: 2, planter: 1 }, 200, 120, 2);
+  console.log("crew: works done on days", good.ends.join(" "), "coins", good.purse, "forest", Math.round(good.low), "| greedy forest", Math.round(greedy.low), "| with planter", Math.round(mixed.low));
+  assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
 }
 
 // Leading the island: play every combination of answers. All four endings can happen, nothing leaves 0..100, every page fits its card.

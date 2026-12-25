@@ -14,6 +14,7 @@
 - [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
 - [x] Pulau Kenawa from an aerial photo: savanna, walkable smooth hill, bent red pier, huts, mangroves, outrigger boats, Pak Salim
 - [x] Minimap, and a big map that shows an island or sails to it
+- [x] Hired hands (six jobs), a shared store, a forest that tires, six public works in three stages, basiru, days that count while away
 - [x] Sumbawa with its real coastline, Tambora and its crater, a road from Poto Tano to Sape: palace on 99 posts, Uma Lengge barns, buffalo race, storing rice, Pak Rahman, Udin and Ina Siti
 - [x] Leading the island for a year, council panel, Indonesian and English
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
@@ -127,3 +128,13 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The race is `Engine.team`: the pair runs along +a by itself, the player nudges it up or down (buttons, arrow keys, or tapping above and below). Simulated 4,000 times: never hits without steering, about 9 in 10 with quick reactions, 7 in 10 with slow ones. 30 coins for the middle, 15 for a touch.
 - Storing five bundles in a barn pays 15 coins, half as much again as selling them.
 - Seeded objects count from 6,000,000.
+
+## Hired hands and public works
+
+- Rules live in `src/engine/crew.ts`, pure and simulated in `npm run check`. A day is 60 s while the page is open and no scene is shown; up to 5 days count while it is closed.
+- Nobody is ever harmed: whoever has no food, no pay or nothing to do rests for free. Fishers and farmers eat what they bring, so the store can always recover.
+- `workday()` is also the forecast in the panel, so what it says is what happens.
+- Public works are ordinary props with `work: true`; their design is the building stage from `story.crew.works`, never the saved variant. One of each. Removing one keeps the progress; the effect counts only while it stands.
+- The forest is a number, not the drawn trees: hands walk to real trees and rocks but never remove them.
+- Basiru is the custom of mutual help in Sumbawa (University of Mataram papers). Calling the neighbours costs food, not coins.
+- With four hands, 5 extra coins a day and a daily basiru all six works stand after about 98 days.

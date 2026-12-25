@@ -1,3 +1,4 @@
+import type { JobId, Site } from "./engine/crew";
 import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
@@ -32,6 +33,16 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** The matter before the council: who brings it, null if it comes by itself, or none. */
   matter(): { who: PersonId | null } | null;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
+  /** Take on a hand, or let one go. */
+  hire(job: JobId, n: 1 | -1): void;
+  /** Feed the neighbours, who then build along for a day. */
+  feast(): void;
+  /** Five bundles from the bag into the shared store. */
+  stock(): void;
+  /** Ten of something out of the store. */
+  trade(what: "food" | "wood" | "stone"): void;
+  /** What stands, and what is being built. */
+  site(): Site;
   /** Move the view to a spot, in tiles. */
   look(at: { a: number; b: number }): void;
   /** Set course for the pier of an island. Only at sea. */
@@ -46,7 +57,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
 /** For the map. Places in tiles, the view in art pixels. */
 export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 

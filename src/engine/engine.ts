@@ -26,6 +26,7 @@ import { calm, change, crisis, decide, freshRule, NODES, relieve, type Meter, ty
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
+import { AWAY, beds, build, DAY, FEAST, FEAST_STEPS, FEE, headcount, isDone, isWork, JOB_IDS, priceOf, room, stageOf, WORKS, workday, type JobId, type Note, type Site, type WorkId } from "./crew";
 import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
@@ -46,7 +47,7 @@ const BUDGET = { load: 60, edit: 18, idle: 7 };
 const SHAPING = new Set<Brush>(["raise", "lower", "flatten", "water"]);
 
 /** `near`: the part in front of a walker, for objects drawn in two layers. `thin`: see-through because the villager is behind it. */
-type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean };
+type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean; /** The design it was drawn with. */ design: number };
 type Spot = { a: number; b: number };
 type Body = { sprite: PixiSprite; shade: PixiSprite };
 type Person = { id: PersonId; w: Walker; body: Body; mark: PixiSprite; rest: number };
@@ -140,6 +141,10 @@ export class Engine {
   private readonly body: Body;
   private readonly people: Person[] = [];
   private fishing: Fishing | null = null;
+  /** Hired hands out on the island: where each one works, and for how much longer. */
+  private readonly hands: { job: JobId; w: Walker; body: Body; at: Spot | null; busy: number; rest: number }[] = [];
+  private shift = 0;
+  private notes = "";
   /** The buffalo team on Sumbawa: where it is, which way it goes, and the race, if the player rides. */
   private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
   private readonly floatView = new PixiSprite({ visible: false });
@@ -286,6 +291,8 @@ export class Engine {
       this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5 });
     }
     store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [], scene: null });
+    this.catchUp();
+    this.showWorks(true);
     this.standLantern();
     // Where an island was in an older version there may be sea now: wait at the boat instead.
     if (this.ground.at(this.walker.a, this.walker.b) === null) { const { tip } = this.world.piers[this.story.pier]; Object.assign(this.walker, { a: tip.a * TILE, b: tip.b * TILE }); }
@@ -305,7 +312,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), site: () => this.site(), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -318,11 +325,13 @@ export class Engine {
     return { x: Math.round(a - b), y: Math.round((a + b) / 2 - this.terrain.height(a, b)) };
   }
   /** The sprite an object shows now: way it sways, lamps on or off, snow or not. */
+  /** The design an object shows: public works show how far they are. */
+  private design(p: Pick<Prop, "item" | "variant">): number { return isWork(p.item) ? stageOf(this.story.crew, p.item) : p.variant; }
   /** Does snow settle here? */
   private cold(p: { a: number; b: number }): boolean { return this.store.getState().season === "winter" && !isWarm(p.a, p.b); }
   private lookUp(p: Pick<Prop, "item" | "a" | "b" | "variant" | "facing">, frame: number, style: Style = {}): AtlasEntry {
     const d = def(p.item), winter = this.cold(p), lit = this.lit && d.lights.length > 0;
-    const variant = p.variant % d.variants, facing = p.facing % d.facings;
+    const variant = this.design(p) % d.variants, facing = p.facing % d.facings;
     return this.atlas.get([p.item, variant, frame, facing, lit ? "lit" : "", winter ? "winter" : "", style.tint ?? "", style.sheer ? "sheer" : ""].join(":"),
       () => d.draw({ variant, frame, facing, lit, winter }), style);
   }
@@ -344,10 +353,10 @@ export class Engine {
   }
   private addProp(prop: Prop): Placed {
     const { x, y } = this.pixelOf(prop.a * TILE, prop.b * TILE), entry = this.lookUp(prop, 0), d = def(prop.item);
-    const placed: Placed = { prop, sprites: [], near: [], thin: false, shadow: null, entry, x, y, frame: 0, hop: HOP.length, shown: false };
+    const placed: Placed = { prop, sprites: [], near: [], thin: false, shadow: null, entry, x, y, frame: 0, hop: HOP.length, shown: false, design: this.design(prop) };
     this.clothe(placed, y);
     if (d.shades) {
-      const v = prop.variant % d.variants, f = prop.facing % d.facings, s = this.atlas.get(`shadow:${prop.item}:${v}:${f}`, () => drawShadow(prop.item, v, f)!, { shade: true });
+      const v = this.design(prop) % d.variants, f = prop.facing % d.facings, s = this.atlas.get(`shadow:${prop.item}:${v}:${f}`, () => drawShadow(prop.item, v, f)!, { shade: true });
       placed.shadow = this.shadows.addChild(new PixiSprite({ texture: s.texture, x: x - s.ax, y: y - s.ay, blendMode: "add", visible: false }));
     }
     this.placed.set(prop.id, placed);
@@ -555,7 +564,7 @@ export class Engine {
     const w = this.walker, pier = this.world.piers[this.story.pier];
     this.sailing = true;
     w.ground = this.sea;
-    Object.assign(w, { a: pier.boat.a * TILE, b: pier.boat.b * TILE, h: 0, way: [], pace: 118, dir: pier.turn ? 0 : 2 });
+    Object.assign(w, { a: pier.boat.a * TILE, b: pier.boat.b * TILE, h: 0, way: [], pace: this.site().up.includes("lighthouse") ? 150 : 118, dir: pier.turn ? 0 : 2 });
     w.settle();
     this.follow ??= { x: 0, y: -14 };
     this.sound.play("splash");
@@ -891,7 +900,7 @@ export class Engine {
   private newStory(): void {
     const { story } = this;
     // Coins, bag and bought things stay; favours and the tale begin again.
-    this.tell({ ...freshStory(), coins: story.coins, rice: story.rice, fish: story.fish, seen: story.seen, owned: story.owned, boat: story.boat, pier: story.pier });
+    this.tell({ ...freshStory(), coins: story.coins, rice: story.rice, fish: story.fish, seen: story.seen, owned: story.owned, boat: story.boat, pier: story.pier, crew: story.crew });
     this.standLantern();
     this.show("letter");
   }
@@ -931,6 +940,137 @@ export class Engine {
       any = true;
     }
     if (any) this.changed();
+  }
+
+  // --- hired hands and public works -------------------------------------------------------------------
+
+  private site(): Site {
+    const up: WorkId[] = [];
+    let open: WorkId | null = null;
+    for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
+    return { up, open, season: this.store.getState().season };
+  }
+  private hire(job: JobId, n: 1 | -1): void {
+    const { story } = this, { crew } = story;
+    if (n < 0 ? !crew.hands[job] : headcount(crew) >= beds(this.site()) || story.coins < FEE) { this.sound.play("blocked"); return; }
+    this.tell({ ...story, coins: story.coins - (n > 0 ? FEE : 0), crew: { ...crew, at: Date.now(), hands: { ...crew.hands, [job]: crew.hands[job] + n } } });
+    this.sound.play(n > 0 ? "coin" : "pick");
+  }
+  private stock(): void {
+    const { story } = this, { crew } = story, n = Math.min(5, story.rice, Math.floor(room(this.site()) - crew.food));
+    if (n < 1) { this.sound.play("blocked"); return; }
+    this.tell({ ...story, rice: story.rice - n, crew: { ...crew, food: crew.food + n } });
+    this.sound.play("place");
+  }
+  private trade(what: "food" | "wood" | "stone"): void {
+    const { story } = this, { crew } = story;
+    if (crew[what] < 10) { this.sound.play("blocked"); return; }
+    this.tell({ ...story, coins: story.coins + priceOf(what, this.site()), crew: { ...crew, [what]: crew[what] - 10 } });
+    this.sound.play("coin");
+  }
+  /** Basiru: today we build yours, tomorrow someone else's. Whoever calls the neighbours feeds them. */
+  private feast(): void {
+    const { crew } = this.story;
+    if (crew.helped || crew.food < FEAST) { this.sound.play("blocked"); return; }
+    const steps = this.buildOn(FEAST_STEPS);
+    if (!steps) return;
+    const now = this.story;
+    this.tell({ ...now, crew: { ...now.crew, food: now.crew.food - FEAST, helped: true } });
+    this.toast(t("The neighbours came: {n} steps in one afternoon", { n: steps }));
+  }
+  /** Build with what is in the store. */
+  private buildOn(n: number): number {
+    const { story } = this, { open } = this.site(), r = build(story.crew, open, n);
+    if (!r.steps) { this.sound.play("blocked"); this.toast(t(open ? "Not enough wood or stone in the store" : "Choose a place for a public work first")); return 0; }
+    this.tell({ ...story, crew: r.crew });
+    this.sound.play("cut");
+    this.showWorks();
+    return r.steps;
+  }
+  /** Redraw public works that have reached another stage. */
+  private showWorks(quiet = false): void {
+    for (const p of [...this.placed.values()]) {
+      const { item } = p.prop;
+      if (!isWork(item)) continue;
+      const d = def(item), stage = stageOf(this.story.crew, item);
+      if (p.design === stage) continue;
+      this.removeProp(p.prop.id);
+      this.addProp(p.prop);
+      if (quiet) continue;
+      const { x, y } = this.pixelOf(p.prop.a * TILE, p.prop.b * TILE);
+      this.life.dust(x, y, 34);
+      if (stage < 2) continue;
+      this.life.shower(p.prop.a * TILE, p.prop.b * TILE, 20);
+      this.sound.play("bell");
+      this.better({ joy: 5 });
+      this.toast(`${t("{name} is finished!", { name: t(d.name) })} ${t(WORKS[item].gain)}`);
+    }
+  }
+  private endDay(): void {
+    const { story } = this, r = workday(story.crew, story.coins, this.site());
+    this.tell({ ...story, coins: r.coins, crew: { ...r.crew, at: Date.now() } });
+    this.showWorks();
+    // Say what is wrong once, not every day.
+    const say: Partial<Record<Note, string>> = { unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", full: "The store is full" };
+    const trouble = r.notes.filter((n) => say[n]), key = trouble.join();
+    if (key !== this.notes && trouble.length && !r.notes.includes("done")) this.toast(t(say[trouble[0]]!));
+    this.notes = key;
+  }
+  /** The days that passed while the page was closed, up to a limit. */
+  private catchUp(): void {
+    const { crew, coins } = this.story, days = crew.at && headcount(crew) ? Math.min(AWAY, Math.floor((Date.now() - crew.at) / 1000 / DAY)) : 0;
+    if (days < 1) return;
+    // Straight from the rules: nothing is drawn yet.
+    let now = crew, purse = coins;
+    for (let i = 0; i < days; i++) { const r = workday(now, purse, this.site()); now = r.crew; purse = r.coins; }
+    this.tell({ ...this.story, coins: purse, crew: { ...now, at: Date.now() } });
+    this.store.setState({ notice: t("While you were away: food {f}, wood {w}, stone {s}, coins {c}.", Object.fromEntries([["f", now.food - crew.food], ["w", now.wood - crew.wood], ["s", now.stone - crew.stone], ["c", purse - coins]].map(([k, v]) => [k as string, `${(v as number) >= 0 ? "+" : ""}${Math.round(v as number)}`]))) });
+  }
+  /** Places to work for a job, those near the village first. */
+  private workplaces(job: JobId): Spot[] {
+    const hub = { a: 53, b: 82 }, near = (s: Spot) => Math.hypot(s.a - hub.a, s.b - hub.b), n = this.world.size, out: Spot[] = [];
+    if (job === "builder") { const { open } = this.site(); for (const p of this.world.props.values()) if (p.item === open) { const f = footprintOf(p.item, p.facing); for (const [x, y] of [[f.a1 + 9, 0], [0, f.b1 + 9], [f.a1 + 9, f.b1 * 0.6], [f.a0 * 0.5, f.b1 + 9]]) out.push({ a: p.a + x / TILE, b: p.b + y / TILE }); } return out; }
+    if (job === "woodcutter" || job === "mason" || job === "planter") { for (const p of this.world.props.values()) if ((job === "mason" ? p.item === "rocks" : p.item === "cedar" || p.item === "pine") && near(p) < 46) out.push({ a: p.a + (job === "planter" ? 1.6 : 0.8), b: p.b + 0.7 }); }
+    else for (let j = 40; j < 118; j++) for (let i = 8; i < 122; i++) {
+      const m = this.world.mat[j * n + i];
+      if (job === "farmer" ? m === Mat.Paddy : m === Mat.Sand && [1, -1, n, -n].some((d) => !this.world.mat[j * n + i + d] && !this.world.fresh[j * n + i + d])) out.push({ a: i + 0.5, b: j + 0.5 });
+    }
+    return out.sort((p, q) => near(p) - near(q)).slice(0, 26);
+  }
+  private moveHands(dt: number): void {
+    const { crew } = this.story, v = this.viewRect;
+    if (headcount(crew) && !this.store.getState().scene && (this.shift += dt) >= DAY) { this.shift = 0; this.endDay(); }
+    for (const job of JOB_IDS) {
+      const mine = this.hands.filter((h) => h.job === job);
+      for (let k = mine.length; k < crew.hands[job]; k++) this.hands.push({ job, w: new Walker(this.ground, 53 * TILE, 82 * TILE), body: this.makeBody(), at: null, busy: 0, rest: 0 });
+      for (const h of mine.slice(crew.hands[job])) { h.body.sprite.destroy(); h.body.shade.destroy(); this.hands.splice(this.hands.indexOf(h), 1); }
+    }
+    for (const h of this.hands) {
+      const { w } = h, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, seen = x > v.x - 40 && x < v.x + v.w + 40 && y > v.y - 40 && y < v.y + v.h + 60;
+      h.body.sprite.visible = seen;
+      if (!seen) h.body.shade.visible = false;
+      if ((h.rest -= dt) <= 0) {
+        const spots = this.workplaces(h.job), at = spots[Math.floor(Math.random() * spots.length)];
+        h.rest = 16 + Math.random() * 12;
+        h.at = at ? { a: at.a * TILE, b: at.b * TILE } : null;
+        h.busy = 0;
+        // Nobody watches: be there already.
+        if (at && !seen) { Object.assign(w, { a: at.a * TILE, b: at.b * TILE, way: [] }); w.settle(); } else if (at) w.goTo(at.a * TILE, at.b * TILE, 6000);
+      }
+      if (!seen) continue;
+      w.pace = 30;
+      if (w.way.length) w.update(dt, null);
+      else if (h.at) {
+        const before = Math.floor(h.busy / 0.55);
+        h.busy += dt;
+        w.frame = h.job === "fisher" ? 0 : Math.floor(h.busy / 0.28) % 2 ? 1 : 3;
+        if (Math.floor(h.busy / 0.55) !== before && before % 3 === 0) {
+          if (h.job === "fisher") this.life.splash(x + (this.terrain.mat(w.a + 20, w.b) === Mat.Water ? 18 : -18), y + 9); else this.life.dust(x, y, 4);
+          if (h.job !== "fisher" && Math.hypot(this.walker.a - w.a, this.walker.b - w.b) < 130) this.sound.play("cut");
+        }
+      }
+      this.drawPerson(w, h.body, 16 + JOB_IDS.indexOf(h.job));
+    }
   }
 
   // --- the buffalo race -------------------------------------------------------------------------------
@@ -1102,6 +1242,10 @@ export class Engine {
     if (Math.hypot(w.a - heart.a * TILE, w.b - heart.b * TILE) < 24) out.splice(this.story.tale.step === 3 ? 0 : out.length, 0, { id: "lantern" });
     if (Math.hypot(w.a - RACE.a0 * TILE, w.b - RACE.b * TILE) < 52 && !this.team.run) out.push({ id: "race" });
     for (const p of this.seen) if (p.prop.item === "umaLengge" && Math.hypot(w.a - p.prop.a * TILE, w.b - p.prop.b * TILE) < 27) { out.push({ id: "store" }); break; }
+    for (const p of this.seen) if (isWork(p.prop.item) && !isDone(this.story.crew, p.prop.item) && p.prop.item === this.site().open) {
+      const f = footprintOf(p.prop.item, p.prop.facing), x = w.a - p.prop.a * TILE, y = w.b - p.prop.b * TILE;
+      if (x > f.a0 - 22 && x < f.a1 + 22 && y > f.b0 - 22 && y < f.b1 + 22) out.push({ id: "help" });
+    }
     if (this.ripe().length) out.push({ id: "harvest" });
     this.feedSpot = null;
     for (let i = 0; i < 8 && !this.feedSpot; i++) {
@@ -1133,6 +1277,7 @@ export class Engine {
     else if (p.id === "pull" || p.id === "bite") this.reel();
     else if (p.id === "harvest") this.harvest();
     else if (p.id === "race") this.startRace();
+    else if (p.id === "help") this.buildOn(1);
     else if (p.id === "up" || p.id === "down") this.nudge(p.id === "up" ? -1 : 1);
     else if (p.id === "store") {
       if (story.rice < 5) { this.toast(t("A barn takes five bundles of rice at a time")); return; }
@@ -1212,6 +1357,12 @@ export class Engine {
   }
 
   private place(prop: Omit<Prop, "id">): void {
+    if (isWork(prop.item)) {
+      if ([...this.world.props.values()].some((p) => p.item === prop.item)) { this.sound.play("blocked"); this.toast(t("There is one of these already")); return; }
+      this.store.setState({ tool: { kind: "look" } });
+      const { open } = this.site();
+      this.toast(open ? t("Marked out. It waits until the other work is done") : isDone(this.story.crew, prop.item) ? t(def(prop.item).name) : t("Marked out. Now it needs wood, stone and a builder"));
+    }
     const p: Prop = { ...prop, id: this.nextId++ };
     this.perform({ kind: "prop", id: p.id, before: null, after: p });
     if (["sakura", "maple", "pine", "cedar", "bamboo"].includes(p.item) && this.story.rule.nature < 85) this.better({ nature: 1 });
@@ -1237,6 +1388,7 @@ export class Engine {
   /** R and V: change what is about to be placed, or the selected object. */
   private change(what: "facing" | "variant"): void {
     const { tool, selected, set } = this.store.getState();
+    if (what === "variant" && isWork(tool.kind === "item" ? tool.item : selected?.item ?? "")) return;
     const next = <T extends { item: ItemId; facing: number; variant: number }>(p: T): T => ({ ...p, [what]: (p[what] + 1) % def(p.item)[what === "facing" ? "facings" : "variants"] });
     if (tool.kind === "item") { set({ tool: next(tool) }); this.sound.play("pick"); return; }
     const before = selected && this.world.props.get(selected.id);
@@ -1731,7 +1883,7 @@ export class Engine {
     const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
     const { weather, season, ready } = this.store.getState();
-    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.stepFishing(dt); }
+    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.stepFishing(dt); }
     this.moveCamera(dt);
     this.climate.update(dt, weather, season);
     this.sound.setRain(this.climate.rain);
@@ -1848,7 +2000,7 @@ export class Engine {
       const near = p.x > ix - 160 && p.x < ix + w + 90 && p.y > iy - 90 && p.y < iy + h + 130;
       if (near) {
         seen.push(p);
-        if (p.prop.item !== "heartLantern" || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
+        if (isWork(p.prop.item) ? isDone(this.story.crew, p.prop.item) : p.prop.item !== "heartLantern" || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
       }
       if (near === p.shown) continue;
       p.shown = near;

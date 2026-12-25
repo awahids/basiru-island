@@ -63,6 +63,13 @@ export const OUTFITS: Outfit[] = [
   { coat: R.paper, legs: R.roof, scarf: null, hat: false, hair: R.plaster },
   { coat: R.lacquer, legs: R.paper, scarf: R.paper, hat: false, hair: R.bark },
   { coat: R.sakura, legs: R.maple, scarf: R.maple, hat: false, hair: R.bark },
+  // 16 on: hired hands, in the order of their jobs.
+  { coat: R.water, legs: R.sand, scarf: R.plaster, hat: true, hair: R.bark },
+  { coat: R.sand, legs: R.earth, scarf: R.conifer, hat: true, hair: R.bark },
+  { coat: R.maple, legs: R.conifer, scarf: null, hat: false, hair: R.bark },
+  { coat: R.stone, legs: R.earth, scarf: R.paper, hat: false, hair: R.plaster },
+  { coat: R.conifer, legs: R.sand, scarf: R.sakura, hat: true, hair: R.bark },
+  { coat: R.paper, legs: R.roof, scarf: R.lacquer, hat: false, hair: R.bark },
 ];
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);

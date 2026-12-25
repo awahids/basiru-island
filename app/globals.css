@@ -159,6 +159,23 @@ p.aim { margin: 0; display: flex; align-items: center; color: #f7c878; }
 .menu { width: min(420px, calc(100vw - 16px)); line-height: 1.15; }
 .menu p { margin: 4px 0; }
 
+/* Crew */
+.crew small { display: block; margin-top: 2px; line-height: 1.05; }
+.crew h2 small { display: inline; }
+.crew .hands li, .crew .works li { min-height: 52px; border-top: 1px solid rgb(242 234 216 / .1); }
+.crew li > div { flex: 1; min-width: 0; line-height: 1.05; padding: 5px 0; }
+.crew li em { font-style: normal; color: #8fae4a; }
+.crew li[data-open="true"] b { color: #ff9a7a; }
+.crew .hands output { min-width: 20px; text-align: center; }
+.crew .hands button { flex: none; width: 46px; justify-content: center; padding: 0; }
+.crew .hands svg { width: 24px; height: 24px; }
+.crew .works button, .crew .chips button { flex: 0 1 auto; padding: 0 10px; background: rgb(10 22 20 / .34); }
+.crew .chips { gap: 6px; margin-bottom: 8px; }
+.crew .chips .go:not(:disabled) { background: #c43a30; color: #fff5e0; }
+.crew .meters li { grid-template-columns: 15px 92px 1fr 62px; }
+.crew .matter { color: #f7c878; }
+.crew .warn { color: #ff9a7a; }
+
 /* Map */
 .chart { position: relative; display: block; overflow: hidden; border-radius: 9px; }
 .chart canvas { display: block; width: 100%; }
