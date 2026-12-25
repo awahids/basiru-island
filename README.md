@@ -17,7 +17,9 @@ People with a "!" have a request; bring them fish or rice, or decorate near thei
 
 The main story starts with a letter: find Yuki, earn four lights, and answer the old lantern in the evening. The answer becomes a long-term aim, and opens the second part: the mountain top, a boat from Kenji for 500 coins, and two more islands. E at the end of a pier takes the boat; sail with the same keys or by clicking the sea, and E near a pier goes ashore. The bag holds the journal.
 
-The menu has Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
+After the first light Yuki hands over the island's seal: you lead for four seasons, answer what people bring before you, and then they vote. The four small bars at the top open the council.
+
+The menu has the language (Indonesian or English), Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 
 Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser.
 

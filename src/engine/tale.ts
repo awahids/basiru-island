@@ -1,3 +1,5 @@
+import { t as tr } from "../lang";
+import { rulePages, type RuleScene } from "./rule";
 import { BOAT_PRICE, type PersonId, type Story } from "./story";
 
 /** The main story. Four people each hold one side of a question; the player's answer becomes a long-term aim. */
@@ -40,7 +42,7 @@ export function talkScene(s: Story, id: PersonId): SceneId | null {
   return null;
 }
 /** Sayo is away until the second lantern burns, waits on Quiet Isle, and then comes home. */
-export const isHere = (t: Tale, id: PersonId): boolean => id !== "sayo" || t.chapter >= 7;
+export const isHere = (s: Story, id: PersonId): boolean => (id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
 export const freshTale = (): Tale => ({ step: 0, lights: [], reason: null, base: 0, tier: 0, caught: 0, reaped: 0, chapter: 0, keeps: [], word: null, told: 0 });
 
 /** What each light stands for. */
@@ -58,11 +60,11 @@ export function aim(s: Story, placed: number): { have: number; need: number } | 
   return { have: Math.max(0, Math.min(need, deeds(s, reason, placed) - base)), need };
 }
 export const objective = (t: Tale): string =>
-  t.step < 2 ? "Find Yuki at the shrine" : t.step === 2 ? `Earn four lights: ${t.lights.length}/4` : t.step === 3 ? "Go to the old lantern"
-    : ["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", `Help Nami and Goro: ${t.keeps.length}/2`, "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short;
+  t.step < 2 ? tr("Find Yuki at the shrine") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
+    : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat";
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | RuleScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -126,10 +128,14 @@ const HOME = [
 ];
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
-export function scene(id: SceneId, t: Tale): Page[] {
+/** The pages of a scene, in the chosen language. */
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+type TaleScene = Exclude<SceneId, RuleScene>;
+function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }
-  switch (id as Exclude<SceneId, `light:${PersonId}`>) {
+  switch (id as Exclude<TaleScene, `light:${PersonId}`>) {
     case "letter": return said("pen",
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",
@@ -140,7 +146,7 @@ export function scene(id: SceneId, t: Tale): Page[] {
       "She kept the old lantern for sixty years. It went out the morning she left. I've tried matches. I've tried asking politely.",
       "She said four of us each carry a small light, and that yours needs all four. Haru, Mika, old Jiro by the pond, and me.",
       "Do each of us a favour or two. And take your time. Nobody hands a light to someone who is running.");
-    case "cold": return said(null, t.step < 2 ? "Your grandmother's lantern. It's taller than you remember, and quite dark." : `The old lantern is dark. It has room for four small lights. You carry ${t.lights.length}.`);
+    case "cold": return said(null, t.step < 2 ? "Your grandmother's lantern. It's taller than you remember, and quite dark." : tr("The old lantern is dark. It has room for four small lights. You carry {n}.", { n: t.lights.length }));
     case "dim": return [{ from: null, text: "The four lights stir in your bag. But the sun is still up, and they are too small to see by day.", choices: [{ id: "wait", text: "Wait for evening" }, { id: "no", text: "Come back later" }] }];
     case "question": return [...said(null,
       "You set the lights inside, one after another. They don't catch. They lean toward you, as if they were listening.",
@@ -152,7 +158,7 @@ export function scene(id: SceneId, t: Tale): Page[] {
         "A reason isn't a finish line. It's only something to walk toward. If yours changes one day, tell the lantern. It has heard every one of mine.",
         "The other side of the sea has very good noodles, by the way. I may be a while.")];
     case "postcard": return said("pen", POSTCARDS[t.reason!][Math.min(t.tier, 2)]);
-    case "sit": return [{ from: null, text: `The lantern burns steadily. Your answer was: "${REASONS[t.reason!].say}." Is it still true?`, choices: [{ id: "keep", text: "Yes, it still is" }, ...REASON_CHOICES.filter((c) => c.id !== t.reason)] }];
+    case "sit": return [{ from: null, text: tr("The lantern burns steadily. Your answer was: \"{say}.\" Is it still true?", { say: tr(REASONS[t.reason!].say) }), choices: [{ id: "keep", text: "Yes, it still is" }, ...REASON_CHOICES.filter((c) => c.id !== t.reason)] }];
     // --- the second part
     case "view": return [
       ...said(null, "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
@@ -163,7 +169,7 @@ export function scene(id: SceneId, t: Tale): Page[] {
     case "boat": return [
       ...said("kenji", "You're looking at her, aren't you? I built her for someone who never came back for her. Cedar, dry as a biscuit, turns on a coin.",
         t.chapter >= 2 ? "So Sayo is your grandmother. She left in a thing with a bucket for a bailer. I told her so. Nobody tells Sayo." : "There are two islands out there. Folk here talk about them. Folk here don't go."),
-      { from: "kenji", text: `${BOAT_PRICE} coins. I know. But I don't sell cheap boats. I've met the sea.`, choices: [{ id: "buy", text: `Buy the boat for ${BOAT_PRICE} coins` }, { id: "no", text: "I'm still saving" }] }];
+      { from: "kenji", text: tr("{n} coins. I know. But I don't sell cheap boats. I've met the sea.", { n: BOAT_PRICE }), choices: [{ id: "buy", text: tr("Buy the boat for {n} coins", { n: BOAT_PRICE }) }, { id: "no", text: "I'm still saving" }] }];
     case "nami": return said("nami",
       "New face! Sit. Eat. Talk after. That's the rule of this harbour, and I made it up myself.",
       "Sayo? Small, loud, pays in stories? She had the window seat for weeks. Every evening she took a lamp to the pier and waved it at the sea. We thought she was mad.",
@@ -196,7 +202,7 @@ export function scene(id: SceneId, t: Tale): Page[] {
         t.word === "honest" ? "You told him straight out? Good. We're a family that should have tried that sooner." : t.word === "gentle" ? "You read it to him? All of it? Even the page where I call him a turnip?" : "You let the lantern say it. That's how I'd have done it. It took me fifty years too long."),
       ...said("isamu", "Sayo. You still walk like a cart full of pots."), ...said("sayo", "And you still can't make tea."),
       ...said(null, "Nobody says sorry. They hold on to each other's sleeves for a long while, and that seems to cover it."),
-      ...said("sayo", `So you found your answer. "${REASONS[t.reason!].say}." I'd like to see what that looks like. Take me home, will you? Isamu will want his good night at eight.`)];
+      ...said("sayo", tr("So you found your answer. \"{say}.\" I'd like to see what that looks like. Take me home, will you? Isamu will want his good night at eight.", { say: tr(REASONS[t.reason!].say) }))];
     case "chat": return said("sayo", HOME[t.told % HOME.length]);
   }
 }

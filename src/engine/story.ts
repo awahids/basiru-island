@@ -1,6 +1,8 @@
 import { FISH, FISH_IDS, type FishId } from "../art/fish";
 import { hash } from "../art/noise";
+import { t } from "../lang";
 import { def, ITEMS, type ItemId } from "../art/registry";
+import { freshRule, METERS, NODE_IDS, type Rule } from "./rule";
 import { freshTale, REASON_IDS, type Tale } from "./tale";
 
 /** The people of the village. `who` picks the outfit; `home` is where they potter about, in tiles. */
@@ -15,6 +17,8 @@ export const PEOPLE = {
   ren: { name: "Ren", role: "travelling musician", who: 8, home: { a: 86.4, b: 161 } },
   isamu: { name: "Isamu", role: "lantern keeper", who: 9, home: { a: 149.6, b: 130.6 } },
   sayo: { name: "Sayo", role: "your grandmother", who: 10, home: { a: 47.2, b: 48.8 } },
+  /** Comes with the boats from the far reef, if she is let in. */
+  aoi: { name: "Aoi", role: "carpenter", who: 11, home: { a: 50.2, b: 105 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
@@ -81,22 +85,27 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 32, ask: "Put two stone lanterns by my path. Not for me. For whoever comes looking for me.", thanks: "I counted the steps. They're in the right place." },
   ],
   sayo: [],
+  aoi: [
+    { need: { kind: "near", item: "pine", n: 2 }, coins: 30, ask: "Whoever built these doors had never met a door. Bring me some bamboo's worth of shade: two pines near my house will do.", thanks: "Good. Now it smells like a workshop." },
+    { need: { kind: "fish", fish: "aji", n: 2 }, coins: 30, ask: "On the reef we ate mackerel on the first cool day of the year. Two would be enough for all of us.", thanks: "Nobody spoke while we ate. That's the highest praise we have." },
+    { need: { kind: "rice", n: 4 }, coins: 24, ask: "Four bundles of rice. I'd like to be the one who cooks for the neighbours, this once.", thanks: "They came. All of them. I ran out of bowls." },
+  ],
 };
 /** After the written requests each person keeps asking for small things. */
 export function requestOf(id: PersonId, stage: number): Request {
   const list = REQUESTS[id];
-  if (stage < list.length) return list[stage];
+  if (stage < list.length) return { ...list[stage], ask: t(list[stage].ask), thanks: t(list[stage].thanks) };
   const seed = PERSON_IDS.indexOf(id) * 100 + stage, r = hash(seed, 1, 700);
   if (r < 0.35) {
     const n = 4 + Math.floor(hash(seed, 2, 700) * 6);
-    return { need: { kind: "rice", n }, coins: n * 4, ask: `The rice jar is empty again. Could you bring ${n} bundles?`, thanks: "Dinner is saved." };
+    return { need: { kind: "rice", n }, coins: n * 4, ask: t("The rice jar is empty again. Could you bring {n} bundles?", { n }), thanks: t("Dinner is saved.") };
   }
   const fish = FISH_IDS[Math.floor(hash(seed, 3, 700) * FISH_IDS.length)], f = FISH[fish];
-  return { need: { kind: "fish", fish, n: 1 }, coins: f.value * 2 + 4, ask: `I'm in the mood for ${f.name.toLowerCase()}. ${hint(fish)}`, thanks: "Just what I wanted!" };
+  return { need: { kind: "fish", fish, n: 1 }, coins: f.value * 2 + 4, ask: t("I'm in the mood for {fish}. {hint}", { fish: t(f.name).toLowerCase(), hint: hint(fish) }), thanks: t("Just what I wanted!") };
 }
 export const hint = (id: FishId): string => {
   const f: { where: string; when?: string; rain?: boolean } = FISH[id];
-  return `It lives in the ${f.where === "sea" ? "sea" : "river and pond"}${f.when ? `, and bites by ${f.when}` : f.rain ? ", and bites in rain or at night" : ""}.`;
+  return t(`It lives in the ${f.where === "sea" ? "sea" : "river and pond"}${f.when ? `, and bites by ${f.when}` : f.rain ? ", and bites in rain or at night" : ""}.`);
 };
 
 export type Story = {
@@ -111,10 +120,12 @@ export type Story = {
   /** `mark` is the count of `did` when a request was taken. */
   people: Record<PersonId, { stage: number; taken: boolean; mark: number }>;
   tale: Tale;
+  /** Leading the island. */
+  rule: Rule;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -124,7 +135,7 @@ export function progress(s: Story, id: PersonId, near: (id: PersonId, item: Item
   return { have: Math.max(0, Math.min(need.n, have)), need: need.n };
 }
 export const needText = (n: Need): string =>
-  n.kind === "rice" ? "rice" : n.kind === "fish" ? (n.fish === "any" ? "any fish" : FISH[n.fish].name.toLowerCase()) : n.kind === "near" ? `${def(n.item).name.toLowerCase()} near home` : n.what === "bell" ? "ring the bell" : "feed the koi";
+  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t(n.what === "bell" ? "ring the bell" : "feed the koi");
 
 export const accept = (s: Story, id: PersonId): Story => {
   const { need } = requestOf(id, s.people[id].stage);
@@ -179,6 +190,8 @@ const count = (v: unknown): v is number => Number.isInteger(v) && (v as number) 
 const goodTale = (t: Tale): boolean => [0, 1, 2, 3, 4].includes(t.step) && t.lights.every((p) => PERSON_IDS.includes(p)) && new Set(t.lights).size === t.lights.length
   && (t.step === 4 ? REASON_IDS.includes(t.reason!) : t.reason === null) && [t.base, t.tier, t.caught, t.reaped, t.told].every(count) && count(t.chapter) && t.chapter <= 8 && (t.chapter > 0) === (t.step === 4)
   && Array.isArray(t.keeps) && (t.word === null || ["honest", "gentle", "patient"].includes(t.word));
+const goodRule = (r: Rule): boolean => METERS.every((m) => count(r[m]) && r[m] <= 100) && (r.node === null || NODE_IDS.includes(r.node)) && (r.node === null) === (r.end !== null) && (r.end === null || ["again", "lost", "rich", "council"].includes(r.end))
+  && typeof r.on === "boolean" && Number.isInteger(r.honest) && typeof r.picks === "object" && r.low.every((m) => METERS.includes(m)) && count(r.votes) && count(r.term) && r.later.every((l) => NODE_IDS.includes(l.at) && typeof l.echo === "string" && METERS.every((m) => Number.isFinite(l.d[m] ?? 0)));
 export function loadStory(): Story {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Story | null;
@@ -188,11 +201,12 @@ export function loadStory(): Story {
       const fresh = freshStory();
       s.tale = { ...fresh.tale, ...s.tale };
       s.people = { ...fresh.people, ...s.people };
+      s.rule = { ...fresh.rule, ...s.rule };
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2].includes(s.pier) && goodTale(s.tale);
+      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }

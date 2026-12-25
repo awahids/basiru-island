@@ -4,10 +4,11 @@ import type { Season } from "../art/palette";
 import { def, ITEMS, type Category, type ItemId } from "../art/registry";
 import { PRESET_HOURS, type TimeOfDay } from "../engine/grade";
 import type { Weather } from "../engine/weather";
+import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { Icon, type IconName } from "./icons";
 import { drawThumb } from "./thumbs";
-import { Aim, Bag, Coin, DialogBox, Prompts, Purse, SceneCard, ToastLine } from "./Village";
+import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, SceneCard, ToastLine, Welfare } from "./Village";
 
 const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
@@ -39,7 +40,7 @@ function TimeSlider() {
   }, []);
   return (
     <div className="row time">
-      <label htmlFor="hour">Time</label>
+      <label htmlFor="hour">{t("Time")}</label>
       <input id="hour" ref={input} type="range" min={0} max={23.99} step={0.01} onChange={(e) => set({ hour: Number(e.target.value), passing: false })} />
       <output ref={out} htmlFor="hour" />
     </div>
@@ -49,26 +50,26 @@ function TimeSlider() {
 function SkyPanel() {
   const season = useStore((s) => s.season), auto = useStore((s) => s.autoSeason), passing = useStore((s) => s.passing), weather = useStore((s) => s.weather), set = useStore((s) => s.set);
   return (
-    <section className="glass panel" id="sky" aria-label="Time, weather and season">
+    <section className="glass panel" id="sky" aria-label={t("Time, weather and season")}>
       <TimeSlider />
       <div className="row">
         <span />
         <div className="chips">
-          {(Object.keys(PRESET_HOURS) as TimeOfDay[]).map((t) => <button key={t} onClick={() => set({ hour: PRESET_HOURS[t], passing: false })}>{t}</button>)}
-          <button className="pass" aria-pressed={passing} onClick={() => set({ passing: !passing })}>Let time pass</button>
+          {(Object.keys(PRESET_HOURS) as TimeOfDay[]).map((h) => <button key={h} onClick={() => set({ hour: PRESET_HOURS[h], passing: false })}>{t(h)}</button>)}
+          <button className="pass" aria-pressed={passing} onClick={() => set({ passing: !passing })}>{t("Let time pass")}</button>
         </div>
       </div>
       <div className="row">
-        <span id="weather">Weather</span>
+        <span id="weather">{t("Weather")}</span>
         <div className="chips" role="group" aria-labelledby="weather">
-          {WEATHERS.map((w) => <button key={w} aria-pressed={w === weather} onClick={() => set({ weather: w })}>{w}</button>)}
+          {WEATHERS.map((w) => <button key={w} aria-pressed={w === weather} onClick={() => set({ weather: w })}>{t(w)}</button>)}
         </div>
       </div>
       <div className="row">
-        <span id="season">Season</span>
+        <span id="season">{t("Season")}</span>
         <div className="chips" role="group" aria-labelledby="season">
-          <button aria-pressed={auto} onClick={() => set({ autoSeason: !auto })}>auto</button>
-          {SEASONS.map((s) => <button key={s} aria-pressed={s === season} onClick={() => set({ season: s, autoSeason: false })}>{s}</button>)}
+          <button aria-pressed={auto} onClick={() => set({ autoSeason: !auto })}>{t("auto")}</button>
+          {SEASONS.map((s) => <button key={s} aria-pressed={s === season} onClick={() => set({ season: s, autoSeason: false })}>{t(s)}</button>)}
         </div>
       </div>
     </section>
@@ -78,24 +79,24 @@ function SkyPanel() {
 function Card({ name, what, on, onPick, price }: { name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), season = useStore((s) => s.season), key = JSON.stringify(what);
   useEffect(() => { drawThumb(ref.current!, JSON.parse(key), season); }, [key, season]);
-  return <button className="card" data-locked={!!price} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={`${name}, costs ${price} coins`}><Coin /> {price}</em> : name}</button>;
+  return <button className="card" data-locked={!!price} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : name}</button>;
 }
-function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   const tool = useStore((s) => s.tool), set = useStore((s) => s.set), owned = useStore((s) => s.story.owned), act = useStore((s) => s.act);
-  const pick = (t: Tool, on: boolean) => set({ tool: on ? { kind: "look" } : t, selected: null });
+  const pick = (tool: Tool, on: boolean) => set({ tool: on ? { kind: "look" } : tool, selected: null });
   return (
-    <section className="glass inventory" id="build" aria-label="Build">
-      <div className="tabs" role="group" aria-label="Category">{TABS.map((t) => <button key={t} aria-pressed={t === tab} onClick={() => setTab(t)}>{t}</button>)}</div>
+    <section className="glass inventory" id="build" aria-label={t("Build")}>
+      <div className="tabs" role="group" aria-label={t("Category")}>{TABS.map((c) => <button key={c} aria-pressed={c === tab} onClick={() => setTab(c)}>{t(c)}</button>)}</div>
       <div className="cards">
         {tab === "Paths" || tab === "Terrain"
           ? BRUSHES[tab].map(([brush, name]) => {
             const on = tool.kind === "ground" && tool.brush === brush;
-            return <Card key={brush} name={name} what={{ brush }} on={on} onPick={() => pick({ kind: "ground", brush, size: 2 }, on)} />;
+            return <Card key={brush} name={t(name)} what={{ brush }} on={on} onPick={() => pick({ kind: "ground", brush, size: 2 }, on)} />;
           })
           : ITEMS.filter((i) => def(i).category === (tab as Category)).map((item) => {
             const on = tool.kind === "item" && tool.item === item;
             const price = owned.includes(item) ? undefined : def(item).price;
-            return <Card key={item} name={def(item).name} what={{ item }} on={on} price={price} onPick={() => (!price || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
+            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} onPick={() => (!price || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
           })}
       </div>
     </section>
@@ -112,48 +113,52 @@ function ContextBar() {
   if (!act) return null;
   const item = tool.kind === "item" ? tool.item : selected?.item;
   const turns = item && def(item).facings > 1, designs = item && def(item).variants > 1;
-  const edit = <>{turns && <Act icon="rotate" k={touch ? undefined : "R"} onClick={act.rotate}>rotate</Act>}{designs && <Act icon="design" k={touch ? undefined : "V"} onClick={act.design}>{touch ? "design" : "another design"}</Act>}</>;
-  const close = <Act icon="close" label="Done" onClick={act.deselect} />;
-  if (tool.kind === "item") return <div className="glass context"><p>{press}{def(tool.item).scatter ? " or drag" : ""} to place</p>{edit}{close}</div>;
-  if (tool.kind === "erase") return <div className="glass context"><p>{press} or drag to take away</p>{close}</div>;
+  const edit = <>{turns && <Act icon="rotate" k={touch ? undefined : "R"} onClick={act.rotate}>{t("rotate")}</Act>}{designs && <Act icon="design" k={touch ? undefined : "V"} onClick={act.design}>{t(touch ? "design" : "another design")}</Act>}</>;
+  const close = <Act icon="close" label={t("Done")} onClick={act.deselect} />;
+  if (tool.kind === "item") return <div className="glass context"><p>{t(`${press}${def(tool.item).scatter ? " or drag" : ""} to place`)}</p>{edit}{close}</div>;
+  if (tool.kind === "erase") return <div className="glass context"><p>{t(`${press} or drag to take away`)}</p>{close}</div>;
   if (tool.kind === "ground") {
     const least = ["raise", "lower", "flatten", "water"].includes(tool.brush) ? 2 : 1, size = (d: number) => set({ tool: { ...tool, size: Math.max(least, Math.min(6, tool.size + d)) } });
-    return <div className="glass context"><p>{brushName(tool.brush)}: drag to paint</p><Act icon="minus" label="Smaller brush" onClick={() => size(-1)} /><output aria-label="Brush size">{tool.size}</output><Act icon="plus" label="Larger brush" onClick={() => size(1)} />{close}</div>;
+    return <div className="glass context"><p>{t("{name}: drag to paint", { name: t(brushName(tool.brush)) })}</p><Act icon="minus" label={t("Smaller brush")} onClick={() => size(-1)} /><output aria-label={t("Brush size")}>{tool.size}</output><Act icon="plus" label={t("Larger brush")} onClick={() => size(1)} />{close}</div>;
   }
-  if (selected) return <div className="glass context"><p>{def(selected.item).name}<small> drag to move</small></p>{edit}<Act icon="bin" onClick={act.remove} label="Remove">{!touch && "remove"}</Act>{close}</div>;
+  if (selected) return <div className="glass context"><p>{t(def(selected.item).name)}<small> {t("drag to move")}</small></p>{edit}<Act icon="bin" onClick={act.remove} label={t("Remove")}>{!touch && t("remove")}</Act>{close}</div>;
   return <Prompts touch={touch} />;
 }
 
 function Menu({ close }: { close: () => void }) {
-  const act = useStore((s) => s.act), music = useStore((s) => s.music), light = useStore((s) => s.light), set = useStore((s) => s.set);
-  const [sure, setSure] = useState<"island" | "story" | null>(null), [speed, setSpeed] = useState<string | null>(null), alive = useRef(true);
+  const act = useStore((s) => s.act), music = useStore((s) => s.music), light = useStore((s) => s.light), lang = useStore((s) => s.lang), set = useStore((s) => s.set);
+  const [sure, setSure] = useState<"island" | "story" | null>(null), [speed, setSpeed] = useState<string | null>(null), [busy, setBusy] = useState(false), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const test = () => {
-    setSpeed("Measuring for five seconds...");
-    void act?.measure().then((m) => { if (alive.current) setSpeed(`${m.fps} frames per second, slowest ${m.slow} ms, ${m.via}, ${m.size}`); });
+    setBusy(true); setSpeed(t("Measuring for five seconds..."));
+    void act?.measure().then((m) => { if (alive.current) { setBusy(false); setSpeed(t("{fps} frames per second, slowest {slow} ms, {via}, {size}", m)); } });
   };
   return (
-    <section className="glass panel menu" id="menu" aria-label="Menu">
+    <section className="glass panel menu" id="menu" aria-label={t("Menu")}>
+      <div className="chips" role="group" aria-label={t("Language")}>
+        <button lang="id" aria-pressed={lang === "id"} onClick={() => set({ lang: "id" })}>Bahasa Indonesia</button>
+        <button lang="en" aria-pressed={lang === "en"} onClick={() => set({ lang: "en" })}>English</button>
+      </div>
       <div className="chips">
-        <button aria-pressed={music} onClick={() => set({ music: !music })}>Music</button>
-        <button aria-pressed={!!light} onClick={() => set({ light: !light })}>Light mode</button>
-        <button disabled={!!speed?.startsWith("M")} onClick={test}>Speed test</button>
+        <button aria-pressed={music} onClick={() => set({ music: !music })}>{t("Music")}</button>
+        <button aria-pressed={!!light} onClick={() => set({ light: !light })}>{t("Light mode")}</button>
+        <button disabled={busy} onClick={test}>{t("Speed test")}</button>
       </div>
       {speed && <p role="status" className="speed">{speed}</p>}
-      <p>Your island, story and settings save themselves in this browser.</p>
+      <p>{t("Your island, story and settings save themselves in this browser.")}</p>
       {sure
-        ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{sure === "island" ? "Yes, clear the island" : "Yes, new story"}</button><button onClick={() => setSure(null)}>Never mind</button></div>
-        : <div className="chips"><button onClick={() => setSure("island")}>Clear my island</button><button onClick={() => setSure("story")}>Begin the story again</button></div>}
-      {sure === "story" && <p>The letter comes again and everyone meets you anew. Your island, coins and bag stay.</p>}
-      {sure === "island" && <p>Everything you changed goes back. Your story, coins and bag stay. Undo can still bring the island back until you leave.</p>}
+        ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{t(sure === "island" ? "Yes, clear the island" : "Yes, new story")}</button><button onClick={() => setSure(null)}>{t("Never mind")}</button></div>
+        : <div className="chips"><button onClick={() => setSure("island")}>{t("Clear my island")}</button><button onClick={() => setSure("story")}>{t("Begin the story again")}</button></div>}
+      {sure === "story" && <p>{t("The letter comes again and everyone meets you anew. Your island, coins and bag stay.")}</p>}
+      {sure === "island" && <p>{t("Everything you changed goes back. Your story, coins and bag stay. Undo can still bring the island back until you leave.")}</p>}
     </section>
   );
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | null;
+type Panel = "build" | "sky" | "menu" | "bag" | "council" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
   const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
@@ -163,6 +168,8 @@ export function Hud() {
     if (busy || selected || prompts.length) setHint(false);
     if (dialog || scene) setPanel(null);
   }, [busy, tool, selected, prompts, dialog, scene]);
+  // Subscribing here redraws every text when the language changes.
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
   if (!ready) return <Loading />;
   const open = (p: Panel) => { setPanel(panel === p ? null : p); setHint(false); };
@@ -171,29 +178,30 @@ export function Hud() {
   return (
     <>
       <SceneCard touch={touch} />
-      <div className="glass bar zoom" role="group" aria-label="Zoom">
-        <Tool icon="plus" label="Zoom in" disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
-        <Tool icon="minus" label="Zoom out" disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
-        <Tool icon="person" label="Go to the villager" onClick={() => act?.find()} />
+      <div className="glass bar zoom" role="group" aria-label={t("Zoom")}>
+        <Tool icon="plus" label={t("Zoom in")} disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
+        <Tool icon="minus" label={t("Zoom out")} disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
+        <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
-      <div className="corner"><Purse on={panel === "bag"} onClick={() => open("bag")} />{panel !== "bag" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
+      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /></div>{panel !== "bag" && panel !== "council" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && <ContextBar />}
-        {hint && !panel && <p className="glass hint">{touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help."}</p>}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && <ContextBar />}
+        {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
         {panel === "bag" && <Bag />}
+        {panel === "council" && <Council />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "menu" && <Menu close={() => setPanel(null)} />}
-        <div className="glass bar" role="toolbar" aria-label="Island tools">
-          <Tool icon="torii" label="Build" controls="build" on={panel === "build"} onClick={() => open("build")} />
-          <Tool icon="eraser" label="Eraser" on={tool.kind === "erase"} onClick={() => { set({ tool: tool.kind === "erase" ? { kind: "look" } : { kind: "erase" }, selected: null }); setPanel(null); }} />
-          <Tool icon="undo" label="Undo" disabled={!canUndo} onClick={() => act?.undo()} />
-          <Tool icon="redo" label="Redo" disabled={!canRedo} onClick={() => act?.redo()} />
+        <div className="glass bar" role="toolbar" aria-label={t("Island tools")}>
+          <Tool icon="torii" label={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
+          <Tool icon="eraser" label={t("Eraser")} on={tool.kind === "erase"} onClick={() => { set({ tool: tool.kind === "erase" ? { kind: "look" } : { kind: "erase" }, selected: null }); setPanel(null); }} />
+          <Tool icon="undo" label={t("Undo")} disabled={!canUndo} onClick={() => act?.undo()} />
+          <Tool icon="redo" label={t("Redo")} disabled={!canRedo} onClick={() => act?.redo()} />
           <i />
-          <Tool icon="sun" label="Time, weather and season" controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
-          <Tool icon={sound ? "sound" : "mute"} label={sound ? "Mute sound" : "Turn sound on"} onClick={() => set({ sound: !sound })} />
-          <Tool icon="menu" label="Menu" controls="menu" on={panel === "menu"} onClick={() => open("menu")} />
+          <Tool icon="sun" label={t("Time, weather and season")} controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
+          <Tool icon={sound ? "sound" : "mute"} label={t(sound ? "Mute sound" : "Turn sound on")} onClick={() => set({ sound: !sound })} />
+          <Tool icon="menu" label={t("Menu")} controls="menu" on={panel === "menu"} onClick={() => open("menu")} />
         </div>
       </div>
     </>

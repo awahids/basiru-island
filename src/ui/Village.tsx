@@ -1,11 +1,13 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Bitmap } from "../art/bitmap";
 import { trim } from "../art/bitmap";
 import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
-import { aim, objective, REASONS, scene, SIDES } from "../engine/tale";
+import { aim, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
+import { t } from "../lang";
+import { chosen, METER_NAMES, METERS, NODE_IDS, PEOPLE_COUNT, support, VOICES, type Meter } from "../engine/rule";
 import { useStore, type Prompt } from "../store";
 import { Icon, type IconName } from "./icons";
 
@@ -36,7 +38,7 @@ export function Prompts({ touch }: { touch: boolean }) {
   return (
     <div className={`glass context ${prompts[0].id === "bite" ? "urgent" : ""}`}>
       {prompts.map((p, i) => {
-        const [icon, text] = p.id === "talk" ? (["talk", `Talk to ${PEOPLE[p.person].name}`] as const) : PROMPTS[p.id];
+        const [icon, text] = p.id === "talk" ? (["talk", t("Talk to {name}", { name: t(PEOPLE[p.person].name) })] as const) : ([PROMPTS[p.id][0], t(PROMPTS[p.id][1])] as const);
         return <button key={p.id === "bite" ? "pull" : p.id} onClick={() => act.interact(i)}><Icon name={icon} />{!touch && <kbd>{i ? "F" : "E"}</kbd>}{text}</button>;
       })}
     </div>
@@ -49,16 +51,16 @@ export function DialogBox({ touch }: { touch: boolean }) {
   if (!d || !act) return null;
   const { need } = requestOf(d.person, story.people[d.person].stage), yes = { ask: "I'll do it", wait: "I'm on it", done: need.kind === "rice" || need.kind === "fish" ? "Here you go" : "All done", thanks: "See you" }[d.phase];
   return (
-    <section className="glass dialog" role="dialog" aria-label={PEOPLE[d.person].name}>
+    <section className="glass dialog" role="dialog" aria-label={t(PEOPLE[d.person].name)}>
       <Face id={d.person} />
       <div>
-        <h2>{PEOPLE[d.person].name}<small>, {PEOPLE[d.person].role}</small></h2>
+        <h2>{t(PEOPLE[d.person].name)}<small>, {t(PEOPLE[d.person].role)}</small></h2>
         <p>{d.text}</p>
         {d.phase !== "thanks" && <p className="terms">{needText(need)} {d.have}/{d.need}<span><Coin /> {d.coins}</span></p>}
         {d.phase === "thanks" && <p className="terms"><span><Coin /> +{d.coins}</span></p>}
         <div className="chips">
-          <button ref={main} className="go" onClick={act.agree}>{!touch && <kbd>E</kbd>} {yes}</button>
-          {d.phase === "ask" && <button onClick={act.hangUp}>Not now</button>}
+          <button ref={main} className="go" onClick={act.agree}>{!touch && <kbd>E</kbd>} {t(yes)}</button>
+          {d.phase === "ask" && <button onClick={act.hangUp}>{t("Not now")}</button>}
         </div>
       </div>
     </section>
@@ -67,14 +69,14 @@ export function DialogBox({ touch }: { touch: boolean }) {
 
 /** Letters and the turning points of the main story. */
 export function SceneCard({ touch }: { touch: boolean }) {
-  const now = useStore((s) => s.scene), act = useStore((s) => s.act), tale = useStore((s) => s.story.tale), box = useRef<HTMLElement>(null);
+  const now = useStore((s) => s.scene), act = useStore((s) => s.act), story = useStore((s) => s.story), { tale } = story, box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, [now]);
   if (!now || !act) return null;
-  const pages = scene(now.id, tale), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "pen";
-  const who = page.from === "pen" ? (now.id === "postcard" ? (tale.chapter === 8 ? "A postcard that took the slow boat" : "A postcard from Grandmother") : "A letter from Grandmother Sayo") : page.from ? PEOPLE[page.from].name : null, role = page.from && page.from !== "pen" ? PEOPLE[page.from].role : null;
+  const pages = scene(now.id, story), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "pen";
+  const who = page.from === "pen" ? t(now.id === "postcard" ? (tale.chapter === 8 ? "A postcard that took the slow boat" : "A postcard from Grandmother") : "A letter from Grandmother Sayo") : page.from ? t(PEOPLE[page.from].name) : null, role = page.from && page.from !== "pen" ? t(PEOPLE[page.from].role) : null;
   return (
     <div className={letter ? "veil" : "veil low"}>
-      <section ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={who ?? "The old lantern"} className={letter ? "scene letter" : "glass scene"}>
+      <section ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={who ?? t("Journal")} className={letter ? "scene letter" : "glass scene"}>
         {page.from && page.from !== "pen" && <Face id={page.from} />}
         <div>
           {who && <h2>{who}{role && <small>, {role}</small>}</h2>}
@@ -82,8 +84,8 @@ export function SceneCard({ touch }: { touch: boolean }) {
           {letter && last && <p className="signed">Sayo</p>}
           <div className={page.choices ? "answers" : "chips"}>
             {page.choices ? page.choices.map((c) => <button key={c.id} onClick={() => act.next(c.id)}>{c.text}</button>)
-              : <><button className="go" onClick={() => act.next()}>{!touch && <kbd>E</kbd>} {last ? (letter ? "Fold it up" : "Go on") : "Next"}</button>
-                {!last && !pages.at(-1)!.choices && <button onClick={act.skip}>Skip</button>}{pages.length > 1 && <small>{now.page + 1}/{pages.length}</small>}</>}
+              : <><button className="go" onClick={() => act.next()}>{!touch && <kbd>E</kbd>} {t(last ? (letter ? "Fold it up" : "Go on") : "Next")}</button>
+                {!last && !pages.at(-1)!.choices && <button onClick={act.skip}>{t("Skip")}</button>}{pages.length > 1 && <small>{now.page + 1}/{pages.length}</small>}</>}
           </div>
         </div>
       </section>
@@ -95,19 +97,22 @@ export function Aim({ onClick }: { onClick: () => void }) {
   const story = useStore((s) => s.story), act = useStore((s) => s.act);
   // Placed things change without the story changing.
   useStore((s) => s.canUndo); useStore((s) => s.canRedo); useStore((s) => s.selected);
+  const [, again] = useState(0);
+  useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act || !story.tale.step) return null;
+  const who = act.matter()?.who;
   const a = story.tale.chapter && story.tale.chapter < 8 ? null : aim(story, act.placed());
-  return <button className="glass aim" onClick={onClick} aria-label={`Journal: ${objective(story.tale)}`}>{objective(story.tale)}{a && <b> {a.have}/{a.need}</b>}</button>;
+  return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${objective(story.tale)}`}>{objective(story.tale)}{a && <b> {a.have}/{a.need}</b>}</button></>;
 }
 function Journal() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), { tale } = story, a = act && aim(story, act.placed());
   return (
     <>
-      <h2>Journal</h2>
-      <p>{tale.reason ? <>I get up in the morning <b>{REASONS[tale.reason].say.replace(/^To/, "to")}</b>.{a ? ` ${a.have}/${a.need} ${REASONS[tale.reason].unit} since then.` : " Sayo would be proud. The days are yours now."}</> : <>{objective(tale)}.{tale.step === 2 && " Do each person two favours."}{tale.step === 3 && " It stands by the shrine, and waits for evening."}</>}</p>
-      {tale.reason && tale.chapter < 8 && <p>{objective(tale)}.{tale.chapter === 2 && !story.boat && ` It costs ${BOAT_PRICE} coins.`}</p>}
-      <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{tale.lights.includes(id) ? SIDES[id] : PEOPLE[id].name}</li>)}</ul>
-      <div className="chips"><button onClick={() => act?.read("letter")}>Read the first letter</button>{tale.reason && <button onClick={() => act?.read("lit")}>The second</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>The notebook</button>}</div>
+      <h2>{t("Journal")}</h2>
+      <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the shrine, and waits for evening.")}</>}</p>
+      {tale.reason && tale.chapter < 8 && <p>{objective(tale)}. {tale.chapter === 2 && !story.boat && t("It costs {n} coins.", { n: BOAT_PRICE })}</p>}
+      <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{t(tale.lights.includes(id) ? SIDES[id]! : PEOPLE[id].name)}</li>)}</ul>
+      <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}</div>
     </>
   );
 }
@@ -117,21 +122,21 @@ export function Bag() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), rate = act?.rate() ?? 1, spare = sale(story, rate);
   const open = PERSON_IDS.filter((id) => story.people[id].taken);
   return (
-    <section className="glass panel bag" id="bag" aria-label="Bag">
+    <section className="glass panel bag" id="bag" aria-label={t("Bag")}>
       <Journal />
-      <h2>Requests</h2>
-      {open.length ? <ul>{open.map((id) => { const r = requestOf(id, story.people[id].stage), p = act!.progress(id); return <li key={id}><b>{PEOPLE[id].name}</b> {needText(r.need)} {p.have}/{p.need}<span><Coin /> {r.coins}</span></li>; })}</ul>
-        : <p>Nobody is waiting for you. Look for people with a speech mark.</p>}
-      <h2>Fish <small>{story.seen.length}/{FISH_IDS.length} found</small></h2>
+      <h2>{t("Requests")}</h2>
+      {open.length ? <ul>{open.map((id) => { const r = requestOf(id, story.people[id].stage), p = act!.progress(id); return <li key={id}><b>{t(PEOPLE[id].name)}</b> {needText(r.need)} {p.have}/{p.need}<span><Coin /> {r.coins}</span></li>; })}</ul>
+        : <p>{t("Nobody is waiting for you. Look for people with a speech mark.")}</p>}
+      <h2>{t("Fish kinds")} <small>{t("{n}/{all} found", { n: story.seen.length, all: FISH_IDS.length })}</small></h2>
       <div className="fishes">
         {FISH_IDS.map((id: FishId) => {
           const known = story.seen.includes(id);
-          return <figure key={id} title={known ? hint(id) : undefined}><span><Pixels bmp={() => fishSprite(id).bmp} scale={2} dark={!known} /></span><figcaption>{known ? FISH[id].name : "???"}{story.fish[id] > 0 && <b> x{story.fish[id]}</b>}</figcaption></figure>;
+          return <figure key={id} title={known ? hint(id) : undefined}><span><Pixels bmp={() => fishSprite(id).bmp} scale={2} dark={!known} /></span><figcaption>{known ? t(FISH[id].name) : "???"}{story.fish[id] > 0 && <b> x{story.fish[id]}</b>}</figcaption></figure>;
         })}
       </div>
       <div className="row2">
-        <p>Rice <b>{story.rice}</b></p>
-        <button onClick={act?.sell} disabled={!spare.count}>{spare.count ? <>{rate > 1 ? "Sell at the market" : "Sell spare catch"} <Coin /> {spare.earned}</> : "Nothing spare to sell"}</button>
+        <p>{t("Rice")} <b>{story.rice}</b></p>
+        <button onClick={act?.sell} disabled={!spare.count}>{spare.count ? <>{t(rate > 1 ? "Sell at the market" : "Sell spare catch")} <Coin /> {spare.earned}</> : t("Nothing spare to sell")}</button>
       </div>
     </section>
   );
@@ -139,7 +144,44 @@ export function Bag() {
 
 export function Purse({ on, onClick }: { on: boolean; onClick: () => void }) {
   const coins = useStore((s) => s.story.coins);
-  return <button className="glass purse" aria-label={`Bag, ${coins} coins`} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Icon name="bag" /><Coin />{coins}</button>;
+  return <button className="glass purse" aria-label={t("Bag, {n} coins", { n: coins })} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Icon name="bag" /><Coin />{coins}</button>;
+}
+const METER_ICONS: Record<Meter, IconName> = { food: "bowl", purse: "coin", joy: "smile", nature: "tree" };
+const level = (v: number) => (v < 30 ? "low" : v < 60 ? "mid" : "high");
+/** How the island is doing, always in sight once the player leads it. */
+export function Welfare({ on, onClick }: { on: boolean; onClick: () => void }) {
+  const rule = useStore((s) => s.story.rule);
+  if (!rule.on) return null;
+  return (
+    <button className="glass welfare" aria-label={`${t("The island council")}: ${METERS.map((m) => `${t(METER_NAMES[m])} ${rule[m]}`).join(", ")}`} aria-expanded={on} aria-controls="council" aria-pressed={on} onClick={onClick}>
+      {METERS.map((m) => <span key={m} data-level={level(rule[m])}><Icon name={METER_ICONS[m]} /><i><b style={{ width: `${rule[m]}%` }} /></i></span>)}
+    </button>
+  );
+}
+/** The four measures, what people say, and what was decided. */
+export function Council() {
+  const story = useStore((s) => s.story), act = useStore((s) => s.act), { rule } = story, matter = act?.matter();
+  // The matter can become ready while the panel is open.
+  const [, again] = useState(0);
+  useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
+  const made = NODE_IDS.filter((id) => rule.picks[id]);
+  return (
+    <section className="glass panel bag council" id="council" aria-label={t("The island council")}>
+      <h2>{t("The island council")} <small>{t("Year {n}", { n: rule.term })}</small></h2>
+      <ul className="meters">{METERS.map((m) => <li key={m} data-level={level(rule[m])}><Icon name={METER_ICONS[m]} /><span>{t(METER_NAMES[m])}</span><i><b style={{ width: `${rule[m]}%` }} /></i><output>{rule[m]}</output></li>)}</ul>
+      {rule.end
+        ? <><p>{t({ again: "The seal is yours for another year.", lost: "Ren leads the island now. You mend what breaks.", rich: "You still lead. The island is rich, and quieter than it was.", council: "Seven houses share the seal. They argue every week, and it works." }[rule.end])}{rule.end !== "council" && <> {t("{yes} of {all} votes", { yes: rule.votes, all: PEOPLE_COUNT })}.</>}</p>
+          <div className="row2"><button onClick={act?.lead}>{t(rule.end === "lost" || rule.end === "council" ? "Stand again next year" : "Lead for another year")}</button></div></>
+        : <><p>{t("If they voted today: {n}%", { n: support(rule) })}</p>
+          <p className="matter">{!matter ? t("The island is quiet for now.") : matter.who ? t("A matter waits: talk to {name}", { name: t(PEOPLE[matter.who].name) }) : t("Something is in the air. Stay on the home island.")}</p>
+          <div className="chips"><button onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
+          <p>{t("Favours raise Joy, trees raise Nature.")}</p></>}
+      <h2>{t("What people say")}</h2>
+      <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t(v[level(rule[v.by])])}</li>)}</ul>
+      <h2>{t("Your decisions")}</h2>
+      {made.length ? <ul className="voices">{made.map((id) => <li key={id}>{t(chosen(rule, id) ?? "")}</li>)}</ul> : <p>{t("Nothing decided yet.")}</p>}
+    </section>
+  );
 }
 export function ToastLine() {
   const toast = useStore((s) => s.toast);

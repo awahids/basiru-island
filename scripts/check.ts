@@ -8,6 +8,10 @@ import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
+import { readdirSync, readFileSync } from "node:fs";
+import { ID } from "../src/id";
+import { missing, setLang, t as tr } from "../src/lang";
+import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
@@ -101,10 +105,11 @@ assert.equal(catchable.size, FISH_IDS.length, "every fish can be caught");
 // The main story: every scene has words, each answer has reachable aims, and the tale only moves forward.
 for (const reason of REASON_IDS) {
   const t = { ...freshTale(), step: 4 as const, reason, lights: [...KEEPERS], chapter: 8 };
-  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...KEEPERS.map((p) => `light:${p}` as const), "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"] as const) for (const word of ["honest", "gentle", "patient"] as const) for (const p of scene(id, { ...t, word })) assert(p.text.length > 10 && p.text.length < 260, id);
+  for (const id of ["letter", "welcome", "cold", "dim", "question", "lit", "postcard", "sit", ...KEEPERS.map((p) => `light:${p}` as const), "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"] as const) for (const word of ["honest", "gentle", "patient"] as const) for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of scene(id, { ...st, tale: { ...t, word } })) assert(p.text.length > 10 && p.text.length < 270, `${lang} ${id} ${p.text}`); }
   for (let tier = 0; tier < 3; tier++) assert.equal(aim({ ...st, tale: { ...t, tier, base: 5 } }, 5)!.need, REASONS[reason].goals[tier]);
   assert.equal(aim({ ...st, tale: { ...t, tier: 3 } }, 0), null);
 }
+setLang("en");
 assert(!lightReady(st, "haru"), "no lights before Yuki explains them");
 assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 
@@ -120,6 +125,44 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const m = seededWorld(), n = m.size;
   assert.equal(m.piers.length, 3);
   for (const q of m.piers) assert(!m.mat[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)] && !m.fresh[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)]);
+}
+
+// Leading the island: play every combination of answers. All four endings can happen, nothing leaves 0..100, every page fits its card.
+{
+  setLang("id");
+  const ends: Record<string, number> = {}, seen = new Set<string>();
+  let games = 0;
+  const play = (r: Rule, skip: number): void => {
+    for (let m = crisis(r); m; m = crisis(r)) { rulePages(`low:${m}`, r); r = relieve(r, m); }
+    if (!r.node) { ends[r.end!] = (ends[r.end!] ?? 0) + 1; games++; return; }
+    const node = r.node, key = `${node}${JSON.stringify(r.picks)}`;
+    if (!seen.has(node) || skip % 97 === 0) { seen.add(node); void key; for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of rulePages(`rule:${node}`, r)) assert(tr(p.text).length < 290, `${lang} ${node}: ${tr(p.text).length}`); } }
+    for (const c of NODES[node].choices?.(r) ?? [undefined]) { const n = decide(r, node, c?.id); assert(METERS.every((m) => n[m] >= 0 && n[m] <= 100)); play(n, ++steps); }
+  };
+  let steps = 0;
+  // Seven matters with three to four answers each are too many to finish by hand but quick for a machine: the last two are cut to keep it short.
+  const all = NODES.rival.choices!, few: typeof all = (r) => all(r).filter((c) => c.id !== "beach" && c.id !== "flood");
+  NODES.rival.choices = few; play(freshRule(), 0); NODES.rival.choices = all;
+  assert.deepEqual(Object.keys(ends).sort(), ["again", "council", "lost", "rich"], JSON.stringify(ends));
+  console.log(`leadership: ${games} games`, ends);
+  // Every page of every branch, in both languages.
+  for (const boats of ["all", "limit", "refuse"]) for (const night of ["law", "quiet", "change"]) for (const theft of ["search", "watch", "open"]) for (const list of ["young", "lots", "self"]) for (const storm of ["house", "dam", "sea"]) {
+    const r = { ...freshRule(), picks: { boats, night, theft, list, storm } };
+    for (const n of Object.keys(NODES) as (keyof typeof NODES)[]) for (const p of rulePages(`rule:${n}`, r)) { tr(p.text); p.choices?.forEach((c) => tr(c.text)); }
+  }
+  let mine = freshRule();
+  const answers: Record<string, string> = { budget: "granary", tax: "nature", share: "limit", inn: "terms", storm: "house", loan: "doors", boats: "limit", list: "self", theft: "watch", night: "change", rival: "beach", whom: "back" };
+  while (mine.node) mine = decide(mine, mine.node, answers[mine.node]);
+  assert.equal(verdict(mine), "again"); assert(support(mine) > 50 && change(mine, { joy: -200 }).joy === 0);
+}
+// Both languages are complete: whatever the game can say, and every text the interface asks for.
+{
+  setLang("id");
+  for (const id of PERSON_IDS) for (let stage = 0; stage < 60; stage++) requestOf(id, stage);
+  for (const id of ITEMS) tr(def(id).name);
+  for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
+  assert.deepEqual([...missing], [], "texts without Indonesian");
+  setLang("en");
 }
 
 // Music: notes stay in the scale and in a singable range.

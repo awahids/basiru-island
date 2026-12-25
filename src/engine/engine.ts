@@ -20,6 +20,8 @@ import { Life } from "./life";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
 import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
+import { t } from "../lang";
+import { calm, change, crisis, decide, freshRule, NODES, relieve, type Meter, type NodeId, type Rule } from "./rule";
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
@@ -150,6 +152,8 @@ export class Engine {
   private wake = 0;
   // Sky and sounds.
   private seasonAge = 0;
+  /** Seconds until the council's next matter. */
+  private ruleWait = 6;
   private flash = 0;
   private readonly bolt = new PixiSprite({ visible: false, zIndex: 9e5 });
   private boltLeft = 0;
@@ -216,7 +220,7 @@ export class Engine {
     this.lit = this.grade.glow > 0.3;
     this.sound = new Sound(state.sound, state.music);
     this.world = cloneWorld(this.seed);
-    if (load(this.world) === "damaged") state.set({ notice: "Your saved island could not be read, so this is a fresh one." });
+    if (load(this.world) === "damaged") state.set({ notice: t("Your saved island could not be read, so this is a fresh one.") });
     if (state.season !== "autumn") this.world.mat.forEach((m, k) => { if (m === Mat.Paddy) this.world.fresh[k] = 0; });
     this.nextId = Math.max(0, ...this.world.props.keys()) + 1;
     this.terrain = new Terrain(this.world);
@@ -295,7 +299,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), newStory: () => this.newStory(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -545,18 +549,18 @@ export class Engine {
     w.settle();
     this.follow ??= { x: 0, y: -14 };
     this.sound.play("splash");
-    this.toast(matchMedia("(pointer: coarse)").matches ? "Tap the sea to sail" : "Sail with WASD, or click the sea");
+    this.toast(t(matchMedia("(pointer: coarse)").matches ? "Tap the sea to sail" : "Sail with WASD, or click the sea"));
   }
   private land(pier: number): void {
     const w = this.walker, { tip } = this.world.piers[pier], { tale } = this.story;
-    if (pier === 2 && !tale.keeps.includes("chart")) { this.toast("Too misty to land. Someone must have a chart"); return; }
+    if (pier === 2 && !tale.keeps.includes("chart")) { this.toast(t("Too misty to land. Someone must have a chart")); return; }
     this.sailing = false;
     w.ground = this.ground;
     Object.assign(w, { a: tip.a * TILE, b: tip.b * TILE, way: [], pace: 54 });
     w.settle();
     this.tell({ ...this.story, pier });
     this.sound.play("place");
-    this.toast(["Home", "Harbor Isle", "Quiet Isle"][pier]);
+    this.toast(t(["Home", "Harbor Isle", "Quiet Isle"][pier]));
   }
   /** The harbour market pays better for fish. */
   private rate(): number { return Math.hypot(this.walker.a / TILE - HARBOR.a, this.walker.b / TILE - HARBOR.b) < 24 && !this.sailing ? 1.5 : 1; }
@@ -601,7 +605,7 @@ export class Engine {
   private movePeople(dt: number): void {
     const me = this.walker, { dialog } = this.store.getState(), v = this.viewRect;
     for (const p of this.people) {
-      const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, near = isHere(this.story.tale, p.id) && x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
+      const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, near = isHere(this.story, p.id) && x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
       p.body.sprite.visible = p.mark.visible = near;
       if (!near) { p.body.shade.visible = false; continue; }
       const close = Math.hypot(me.a - w.a, me.b - w.b);
@@ -618,7 +622,7 @@ export class Engine {
         w.update(dt, null);
       }
       this.drawPerson(w, p.body, PEOPLE[p.id].who);
-      const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, told = talkScene(this.story, p.id), quiet = told === "chat" || (told === "boat" && this.story.tale.chapter < 2 && this.story.coins < BOAT_PRICE);
+      const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, told = this.sceneFor(p.id), quiet = told === "chat" || (told === "boat" && this.story.tale.chapter < 2 && this.story.coins < BOAT_PRICE);
       const kind = quiet ? null : told ? (told === "welcome" || (told === "boat" && this.story.coins < BOAT_PRICE) ? "ask" : "ready") : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
       p.mark.visible = !!kind && dialog?.person !== p.id;
       if (kind) {
@@ -632,7 +636,7 @@ export class Engine {
   }
   private talk(id: PersonId): void {
     this.walker.way = [];
-    const told = talkScene(this.story, id);
+    const told = this.sceneFor(id);
     if (told) { this.show(told); return; }
     const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome);
     this.store.setState({ dialog: { person: id, phase: !s.taken ? "ask" : have >= need ? "done" : "wait", have, need, text: r.ask, coins: r.coins }, prompts: [], selected: null });
@@ -651,13 +655,14 @@ export class Engine {
       const { have, need } = progress(this.story, person, this.nearHome), r = requestOf(person, this.story.people[person].stage);
       if (have < need) { this.talk(person); return; }
       this.tell(finish(this.story, person));
+      this.better({ joy: 2 });
       this.store.setState({ dialog: { ...dialog, phase: "thanks", text: r.thanks } });
       this.sound.play("coin");
       const { w } = this.people.find((p) => p.id === person)!;
       this.life.shower(w.a, w.b, w.h);
     } else {
       this.hangUp();
-      if (dialog.phase === "thanks" && talkScene(this.story, person)) this.talk(person);
+      if (dialog.phase === "thanks" && this.sceneFor(person)) this.talk(person);
     }
   }
   private hangUp(): void { this.store.setState({ dialog: null }); }
@@ -666,15 +671,15 @@ export class Engine {
     if (!count) return;
     this.tell(story);
     this.sound.play("coin");
-    this.toast(`Sold ${count} for ${earned} coins`);
+    this.toast(t("Sold {n} for {coins} coins", { n: count, coins: earned }));
   }
   private buy(item: ItemId): boolean {
     const { price = 0, name } = def(item), s = this.story;
     if (s.owned.includes(item)) return true;
-    if (s.coins < price) { this.sound.play("blocked"); this.toast(`${name}: ${price - s.coins} more coins needed`); return false; }
+    if (s.coins < price) { this.sound.play("blocked"); this.toast(t("{name}: {n} more coins needed", { name: t(name), n: price - s.coins })); return false; }
     this.tell({ ...s, coins: s.coins - price, owned: [...s.owned, item] });
     this.sound.play("catch");
-    this.toast(`${name} is yours. Place as many as you like`);
+    this.toast(t("{name} is yours. Place as many as you like", { name: t(name) }));
     return true;
   }
 
@@ -710,7 +715,7 @@ export class Engine {
   private next(choice?: string): void {
     const { scene: now } = this.store.getState();
     if (!now) return;
-    const pages = scene(now.id, this.story.tale), page = pages[now.page];
+    const pages = scene(now.id, this.story), page = pages[now.page];
     if (page.choices && !choice) return;
     if (now.page < pages.length - 1) { this.store.setState({ scene: { ...now, page: now.page + 1 } }); this.sound.play("pick"); } else this.endScene(choice);
   }
@@ -721,27 +726,29 @@ export class Engine {
     set({ scene: null });
     const { id } = now;
     if (now.again) return;
+    if (id.startsWith("rule:")) { this.ruled(id.slice(5) as NodeId, choice); return; }
+    if (id.startsWith("low:")) { this.tell({ ...this.story, rule: relieve(this.story.rule, id.slice(4) as Meter) }); return; }
     if (id === "letter") this.retell({ step: 1 });
     else if (id === "welcome") this.retell({ step: 2 });
     else if (id.startsWith("light:")) {
       const who = id.slice(6) as PersonId, lights = [...tale.lights, who];
       this.retell({ lights, step: lights.length === KEEPERS.length ? 3 : 2 });
       this.sound.play("catch");
-      this.toast(`A small light: ${SIDES[who]!.toLowerCase()}`);
+      this.toast(t("A small light: {side}", { side: t(SIDES[who]!).toLowerCase() }));
     } else if (id === "lit") this.retell({ chapter: 1 });
-    else if (id === "view") { this.retell({ chapter: 2 }); this.toast("You keep the notebook"); this.sound.play("pick"); }
+    else if (id === "view") { this.retell({ chapter: 2 }); this.toast(t("You keep the notebook")); this.sound.play("pick"); }
     else if (id === "boat" && choice === "buy") {
       const s = this.story;
-      if (s.coins < BOAT_PRICE) { this.sound.play("blocked"); this.toast(`The boat: ${BOAT_PRICE - s.coins} more coins needed`); return; }
+      if (s.coins < BOAT_PRICE) { this.sound.play("blocked"); this.toast(t("{name}: {n} more coins needed", { name: t("The boat"), n: BOAT_PRICE - s.coins })); return; }
       this.tell({ ...s, coins: s.coins - BOAT_PRICE, boat: true, pier: 0, tale: { ...tale, chapter: tale.chapter === 2 ? 3 : tale.chapter } });
       this.sound.play("catch");
-      this.toast("She's yours! She waits at the end of the pier");
+      this.toast(t("She's yours! She waits at the end of the pier"));
     } else if (id === "nami") this.retell({ chapter: 4 });
     else if (id === "recipe" || id === "chart") {
       const keeps = [...tale.keeps, id];
       this.retell({ keeps, chapter: keeps.length === 2 ? 5 : 4 });
       this.sound.play("catch");
-      this.toast(id === "chart" ? "Goro's chart of the misty sea" : "A recipe for plum rice, for two");
+      this.toast(t(id === "chart" ? "Goro's chart of the misty sea" : "A recipe for plum rice, for two"));
     } else if (id === "isamu") this.retell({ chapter: 6 });
     else if (id === "notebook" && choice) {
       this.retell({ word: choice as Tale["word"], chapter: 7 });
@@ -755,7 +762,7 @@ export class Engine {
       this.tell({ ...this.story, coins: this.story.coins + 300, tale: { ...tale, chapter: 8 } });
       this.bringHome("sayo");
       this.sound.play("catch");
-      this.toast("Grandmother is going home. 300 coins from her umbrella");
+      this.toast(t("Grandmother is going home. 300 coins from her umbrella"));
     } else if (id === "chat") this.retell({ told: tale.told + 1 });
     else if (id === "dim" && choice === "wait") { set({ hour: 18.7 }); this.show("question"); }
     else if (id === "question" && choice) {
@@ -765,12 +772,12 @@ export class Engine {
       this.sound.play("bell");
       this.life.shower(a * TILE, b * TILE, this.terrain.height(a * TILE, b * TILE));
       this.show("lit");
-    } else if (id === "sit" && choice && choice !== "keep") { this.answer(choice as ReasonId); this.sound.play("bell"); this.toast("The lantern listens"); }
+    } else if (id === "sit" && choice && choice !== "keep") { this.answer(choice as ReasonId); this.sound.play("bell"); this.toast(t("The lantern listens")); }
     else if (id === "postcard") {
       const gift = GIFTS[tale.tier];
       this.tell({ ...this.story, coins: this.story.coins + gift, tale: { ...tale, tier: tale.tier + 1 } });
       this.sound.play("coin");
-      this.toast(`${gift} coins were tucked inside`);
+      this.toast(t("{n} coins were tucked inside", { n: gift }));
     }
   }
   private answer(reason: ReasonId): void { this.retell({ step: 4, reason, tier: 0, base: deeds(this.story, reason, this.additions()) }); }
@@ -782,6 +789,94 @@ export class Engine {
     // The post waits while Sayo herself is the story.
     if ((chapter > 4 && chapter < 8) || (chapter === 8 && this.story.pier)) return;
     if (a && a.have >= a.need) this.show("postcard");
+  }
+  // --- leading the island ------------------------------------------------------------------------------
+
+  private get idle(): boolean { const { scene: now, dialog, tool, ready } = this.store.getState(); return ready && !now && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing; }
+  /** The seal is offered once the first light is earned; after that one matter follows another. */
+  private matter(): { who: PersonId | null } | null {
+    const { rule, tale } = this.story;
+    if (!rule.node || this.ruleWait > 0 || (rule.node === "seal" && !tale.lights.length && tale.step < 3)) return null;
+    return { who: NODES[rule.node].who };
+  }
+  /** What someone has to say first: the main story, then the council's business. */
+  private sceneFor(id: PersonId): SceneId | null {
+    const told = talkScene(this.story, id);
+    if (told && told !== "boat" && told !== "chat") return told;
+    return this.matter()?.who === id ? `rule:${this.story.rule.node!}` : told;
+  }
+  private better(d: Partial<Record<Meter, number>>): void {
+    const { rule } = this.story;
+    if (rule.on && !rule.end) this.tell({ ...this.story, rule: calm(change(rule, d)) });
+  }
+  /** Called twice a second. */
+  private stepRule(dt: number): void {
+    const { rule } = this.story;
+    if (rule.on && !rule.end && this.store.getState().ready && !this.store.getState().scene) {
+      const low = crisis(rule);
+      if (low && this.idle) { this.show(`low:${low}`); return; }
+    }
+    if (!rule.node || !this.store.getState().ready) return;
+    if (this.ruleWait > 0) {
+      if (!this.store.getState().scene) this.ruleWait -= dt;
+      if (this.ruleWait <= 0) this.enter(rule.node);
+      return;
+    }
+    // What nobody brings happens by itself, but only at home.
+    if (this.matter()?.who === null && this.idle && !this.story.pier) { this.enter(rule.node); this.show(`rule:${rule.node}`); }
+  }
+  /** The world keeps step with the story: its season, its hour and its storm. */
+  private enter(node: NodeId): void {
+    const { season, hour } = NODES[node], { autoSeason, set } = this.store.getState();
+    if (NODES[node].who === null && this.story.pier) return;
+    if (season && autoSeason) set({ season });
+    if (hour !== undefined) set({ hour, passing: false });
+    if (node === "storm") { set({ weather: "rain" }); this.sound.play("bell"); } else if (node === "loan") set({ weather: "auto" });
+  }
+  private ruled(node: NodeId, choice?: string): void {
+    const before = this.story.rule;
+    // Closed without an answer: whoever asked keeps waiting, and what happens by itself comes back soon.
+    if (NODES[node].choices && !choice) { if (NODES[node].who === null) this.ruleWait = 12; return; }
+    const rule = decide(before, node, choice);
+    this.tell({ ...this.story, rule: calm(rule) });
+    this.ruleWait = rule.wait;
+    if (node === "seal") { this.sound.play("catch"); this.toast(t("You now lead the island")); }
+    if (node === "count") { this.sound.play("bell"); const w = this.walker; this.life.shower(w.a, w.b, w.h); }
+    this.raise(node, choice);
+    if (rule.node && NODES[rule.node].chain) this.show(`rule:${rule.node}`);
+  }
+  /** Decisions that can be seen: new buildings on free ground near where they belong. */
+  private raise(node: NodeId, choice?: string): void {
+    const plans: Record<string, [ItemId, number, number][]> = {
+      "budget:granary": [["kura", 74, 80]], "budget:harbour": [["paperLantern", 44.5, 107], ["paperLantern", 48.5, 105.5], ["banner", 49.5, 108]], "budget:clinic": [["farmhouse", 58, 66]],
+      "inn:yes": [["farmhouse", 55, 101], ["paperLantern", 53, 104]], "inn:terms": [["farmhouse", 55, 101], ["cedar", 58, 104], ["cedar", 59, 101]],
+      "boats:all": [["farmhouse", 51, 99], ["farmhouse", 40, 104]], "boats:limit": [["farmhouse", 51, 99]],
+    };
+    const plan = plans[`${node}:${choice}`];
+    if (!plan) return;
+    let any = false;
+    for (const [item, a0, b0] of plan) build: for (let r = 0; r < 14; r += 0.5) for (let i = 0; i < Math.max(1, r * 5); i++) {
+      const q = (i / Math.max(1, r * 5)) * Math.PI * 2, p = { item, variant: 0, facing: 0, a: Math.round((a0 + Math.cos(q) * r) * 2) / 2, b: Math.round((b0 + Math.sin(q) * r) * 2) / 2 };
+      if (!this.fits(p)) continue;
+      const after: Prop = { ...p, id: this.nextId++ };
+      this.write({ kind: "prop", id: after.id, before: null, after }, "after");
+      any = true;
+      break build;
+    }
+    if (any) { this.changed(); this.toast(t("The island has changed")); }
+  }
+  private give(what: "food" | "purse"): void {
+    const s = this.story, short = what === "food" ? s.rice < 10 : s.coins < 50;
+    if (short) { this.sound.play("blocked"); this.toast(t("Not enough in your bag")); return; }
+    this.tell(what === "food" ? { ...s, rice: s.rice - 10 } : { ...s, coins: s.coins - 50 });
+    this.better(what === "food" ? { food: 5, joy: 1 } : { purse: 6 });
+    this.sound.play("coin");
+    this.toast(t(what === "food" ? "Thank you. The granary is a little fuller" : "Thank you. The treasury is a little fuller"));
+  }
+  private leadOn(): void {
+    const rule: Rule = freshRule(this.story.rule.term + 1);
+    this.tell({ ...this.story, rule });
+    this.ruleWait = rule.wait;
   }
   private newStory(): void {
     const { story } = this;
@@ -814,7 +909,7 @@ export class Engine {
     this.life.dust(a - b, (a + b) / 2, 9);
     this.sound.play("cut");
     this.tell({ ...this.story, rice: this.story.rice + tiles.length, tale: { ...this.story.tale, reaped: this.story.tale.reaped + tiles.length } });
-    this.toast(`Rice +${tiles.length} (${this.story.rice})`);
+    this.toast(t("Rice +{n} ({all})", { n: tiles.length, all: this.story.rice }));
     this.changed();
   }
   /** The next crop: when autumn ends, or a new day begins. */
@@ -845,12 +940,12 @@ export class Engine {
     const f = this.fishing;
     if (!f) return;
     this.endFishing();
-    if (f.phase === "wait") { this.toast(f.left < 1.6 ? "Too early! Wait for the !" : "Reeled in"); return; }
+    if (f.phase === "wait") { this.toast(t(f.left < 1.6 ? "Too early! Wait for the !" : "Reeled in")); return; }
     const id = bite(f.sea, this.store.getState().hour, this.climate.rain > 0.3, Math.random()), first = !this.story.seen.includes(id);
     this.tell({ ...this.story, fish: { ...this.story.fish, [id]: this.story.fish[id] + 1 }, seen: first ? [...this.story.seen, id] : this.story.seen, tale: { ...this.story.tale, caught: this.story.tale.caught + 1 } });
     this.showCatch(id, f.at);
     this.sound.play("catch");
-    this.toast(`${first ? "New! " : ""}${FISH[id].name} caught`);
+    this.toast(t(first ? "New! {fish} caught" : "{fish} caught", { fish: t(FISH[id].name) }));
   }
   private showCatch(id: FishId, at: Spot): void {
     this.leap?.sprite.destroy();
@@ -881,7 +976,7 @@ export class Engine {
     if (w.moving || this.store.getState().tool.kind !== "look") { this.endFishing(); return; }
     f.left -= dt;
     if (f.phase === "wait" && f.left <= 0) { f.phase = "bite"; f.left = 1.5; this.sound.play("bite"); this.life.splash(f.at.a - f.at.b, (f.at.a + f.at.b) / 2); this.showPrompts([{ id: "bite" }]); }
-    else if (f.phase === "bite" && f.left <= 0) { this.endFishing(); this.toast("It got away..."); return; }
+    else if (f.phase === "bite" && f.left <= 0) { this.endFishing(); this.toast(t("It got away...")); return; }
     f.nibble -= dt;
     const twitch = f.phase === "wait" && f.nibble < 0.18;
     if (f.nibble < 0) f.nibble = 0.9 + Math.random() * 1.6;
@@ -936,7 +1031,7 @@ export class Engine {
     const { story } = this, dock = this.world.piers[story.pier].tip;
     if (story.boat && Math.hypot(w.a - dock.a * TILE, w.b - dock.b * TILE) < 30) out.push({ id: "board" });
     if (story.tale.chapter === 1 && w.h >= PEAK * LEVEL) out.push({ id: "view" });
-    const person = this.people.filter((p) => isHere(story.tale, p.id)).map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
+    const person = this.people.filter((p) => isHere(story, p.id)).map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)[0];
     if (person.d < 24) out.push({ id: "talk", person: person.id });
     for (const p of this.seen) {
       if (p.prop.item !== "shrine") continue;
@@ -1049,6 +1144,7 @@ export class Engine {
   private place(prop: Omit<Prop, "id">): void {
     const p: Prop = { ...prop, id: this.nextId++ };
     this.perform({ kind: "prop", id: p.id, before: null, after: p });
+    if (["sakura", "maple", "pine", "cedar", "bamboo"].includes(p.item) && this.story.rule.nature < 85) this.better({ nature: 1 });
     this.celebrate(p);
   }
   private celebrate(p: Prop): void {
@@ -1302,7 +1398,7 @@ export class Engine {
     if (this.fishing) { this.reel(); return; }
     if (this.store.getState().dialog) { this.hangUp(); return; }
     // Tapping a person walks over to them.
-    const spot = this.worldAt(e), person = this.sailing ? undefined : this.people.find((p) => isHere(this.story.tale, p.id) && Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
+    const spot = this.worldAt(e), person = this.sailing ? undefined : this.people.find((p) => isHere(this.story, p.id) && Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
     if (person) {
       if (Math.hypot(person.w.a - this.walker.a, person.w.b - this.walker.b) < 24) this.talk(person.id); else this.walker.goTo(person.w.a + 6, person.w.b + 12);
       return;
@@ -1451,7 +1547,7 @@ export class Engine {
       if (s.season !== prev.season) this.seasonAge = 0;
       if (s.season !== prev.season && prev.season === "autumn") this.regrow();
       if (s.season !== prev.season) { this.writeGrade(); this.dressAll(); }
-      if (s.season !== prev.season || s.weather !== prev.weather || s.autoSeason !== prev.autoSeason || s.music !== prev.music || s.light !== prev.light) this.keepAt = -99;
+      if (s.season !== prev.season || s.weather !== prev.weather || s.autoSeason !== prev.autoSeason || s.music !== prev.music || s.light !== prev.light || s.lang !== prev.lang) this.keepAt = -99;
       if (s.light !== prev.light) this.resize();
       if (s.music !== prev.music) this.sound.setMusic(s.music);
       if (s.sound !== prev.sound) { this.sound.set(s.sound); rememberSound(s.sound); }
@@ -1519,7 +1615,7 @@ export class Engine {
     }
     this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
-    if (this.frame % 6 === 0) this.listenAround();
+    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); }
     if (this.frame % 24 === 0) this.checkPost();
     if (this.frame - this.keepAt > 48) this.keepSky();
   }
@@ -1571,7 +1667,7 @@ export class Engine {
     if (ready) this.thunder(dt);
     if (ready && this.store.getState().autoSeason && !this.store.getState().scene && (this.seasonAge += dt) > SEASON_SECONDS) {
       this.store.setState({ season: NEXT[season] });
-      this.toast(`${NEXT[season][0].toUpperCase()}${NEXT[season].slice(1)} has come`);
+      this.toast(t(`${NEXT[season][0].toUpperCase()}${NEXT[season].slice(1)} has come`));
     }
     this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
     this.watchPace(dt);
@@ -1585,9 +1681,9 @@ export class Engine {
 
   private keepSky(): void {
     this.keepAt = this.frame;
-    const { hour, passing, season, weather, zoom, music, light, autoSeason } = this.store.getState(), { tip } = this.world.piers[this.story.pier];
+    const { hour, passing, season, weather, zoom, music, light, lang, autoSeason } = this.store.getState(), { tip } = this.world.piers[this.story.pier];
     // At sea the last pier is remembered, where the boat will be again.
-    keep({ hour, passing, season, weather, autoSeason, age: this.seasonAge, zoom, music, light, spot: this.sailing ? { a: tip.a * TILE, b: tip.b * TILE } : { a: this.walker.a, b: this.walker.b } });
+    keep({ hour, passing, season, weather, autoSeason, age: this.seasonAge, zoom, music, light, lang, spot: this.sailing ? { a: tip.a * TILE, b: tip.b * TILE } : { a: this.walker.a, b: this.walker.b } });
   }
   /** Turn the light mode on by itself after ten slow seconds, once, unless the player already chose. */
   private watchPace(dt: number): void {
@@ -1598,7 +1694,7 @@ export class Engine {
     if (p.time < 5) return;
     p.bad = p.frames / p.time < 40 ? p.bad + 1 : 0;
     p.frames = p.time = 0;
-    if (p.bad > 1) { this.store.setState({ light: true }); this.toast("Light mode is on for a smoother island"); }
+    if (p.bad > 1) { this.store.setState({ light: true }); this.toast(t("Light mode is on for a smoother island")); }
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

@@ -12,6 +12,7 @@
 - [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
 - [x] Mountain with a peak, lake, waterfalls and stairs to the top; the river starts there
 - [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
+- [x] Leading the island for a year, council panel, Indonesian and English
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
@@ -72,6 +73,16 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 
 ## Music
 `music.ts` is pure: bar number + mood (hour, season, rain) in, notes out. Bright five-note scale by day in spring and summer, darker one at night, in autumn and winter. `Sound.score` keeps one bar ahead of the clock.
+
+## Leading the island
+- `rule.ts` holds the year as leader: scenes with answers, four measures (food, treasury, joy, nature), consequences that arrive with a later scene, crises, and the vote. It is pure; `npm run check` plays more than a hundred thousand combinations and expects all four endings.
+- Yuki offers the seal after the first light. A scene comes from a person (they get a mark, and the corner says whom to see) or by itself (storm, morning after, night at the granary), and then only on the home island. `chain` scenes follow at once.
+- The world keeps step: season, hour, storm, new buildings (`raise` in the engine), and Aoi, who lives on the island only if she was let in.
+- After the vote play goes on. Losing is not the end: another year can be led from the council panel.
+
+## Two languages
+- English in the code is the key; `id.ts` has the Indonesian, or `L(en, id)` sets both side by side. `t()` gives the text in the chosen language. The check fails on any text without Indonesian.
+- The first language follows the browser; the menu switches it.
 
 ## Sea and boat
 - The first island is made on a 128x128 map (object numbers depend on it) and then laid into a 192x192 sea by `archipelago`. Saves name their map size, so old ones are read and moved over.
