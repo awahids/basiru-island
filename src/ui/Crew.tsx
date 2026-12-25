@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { def } from "../art/registry";
-import { beds, FEAST, FEAST_STEPS, FEE, headcount, isDone, JOB_IDS, JOBS, priceOf, rateOf, room, SKILL_DAYS, skillOf, WAGE, WORK_IDS, WORKS, workday, type Note } from "../engine/crew";
+import { beds, FEAST, FEAST_STEPS, FEE, headcount, isDone, JOB_IDS, JOBS, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, SPARE, WAGE, WORK_IDS, WORKS, workday, type Note } from "../engine/crew";
+import { duty } from "../engine/daily";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
 import { useStore } from "../store";
@@ -9,7 +10,7 @@ import { Coin } from "./Village";
 
 const STORE = { food: ["bowl", "Food"], wood: ["log", "Wood"], stone: ["stone", "Stone"] } as const satisfies Record<string, readonly [IconName, string]>;
 const GOODS = Object.keys(STORE) as (keyof typeof STORE)[];
-const WARN: Record<Note, string | null> = { unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", full: "The store is full", done: null };
+const WARN: Record<Note, string | null> = { unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "The store is full", done: null };
 const GOAL: Record<Goal["what"], string> = { works: "Public works finished", favours: "Favours done", welfare: "How everyone is doing" };
 const signed = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
 
@@ -26,7 +27,7 @@ function Skill({ days }: { days: number }) {
 
 /** Hired hands, the shared store, and what they build. */
 export function CrewPanel({ close }: { close: () => void }) {
-  const story = useStore((s) => s.story), { crew, coins, rice } = story, act = useStore((s) => s.act), set = useStore((s) => s.set);
+  const story = useStore((s) => s.story), { crew, coins, rice } = story, act = useStore((s) => s.act), set = useStore((s) => s.set), passing = useStore((s) => s.passing);
   // Works can be placed or finished while the panel is open.
   const [, again] = useState(0);
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
@@ -43,6 +44,7 @@ export function CrewPanel({ close }: { close: () => void }) {
       <ul className="meters">
         {GOODS.map((g) => <li key={g}><Icon name={STORE[g][0]} /><span>{t(STORE[g][1])}</span><i><b style={{ width: `${(crew[g] / cap) * 100}%` }} /></i><output>{Math.floor(crew[g])}/{cap}</output></li>)}
         <li data-level={crew.forest < 35 ? "low" : crew.forest < 60 ? "mid" : "high"}><Icon name="tree" /><span>{t("Forest")}</span><i><b style={{ width: `${crew.forest}%` }} /></i><output>{Math.round(crew.forest)}</output></li>
+        <li data-level={crew.game < SPARE ? "low" : crew.game < SHY ? "mid" : "high"}><Icon name="paw" /><span>{t("Wildlife")}</span><i><b style={{ width: `${crew.game}%` }} /></i><output>{Math.round(crew.game)}</output></li>
       </ul>
       <div className="chips">
         <button disabled={rice < 1 || crew.food >= cap - 1} onClick={act.stock}>{t("Put in 5 rice")}</button>
@@ -57,6 +59,8 @@ export function CrewPanel({ close }: { close: () => void }) {
         <button aria-label={t("Hire one {job}", { job: t(JOBS[j].name) })} disabled={n >= beds(site, crew) || coins < FEE} onClick={() => act.hire(j, 1)}><Icon name="plus" /></button>
       </li>)}</ul>
       <p>{t("Hiring costs {fee} coins. A day lasts a minute: each hand who works eats 1 food and earns {wage} coins. Whoever has nothing to do rests for free. The marks show skill: it grows with every day of work and stays on the island.", { fee: FEE, wage: WAGE })}</p>
+      <p>{t("Everyone works from six to half past four, with a long noon break to pray, eat and shop. After that they go to the park, to the musala at dusk, and to bed. What is hunted is slaughtered the halal way, and never more than grows back if you hire few hunters.")}</p>
+      {n > 0 && duty("hand", useStore.getState().hour, 0) !== "work" && <p className="matter">{t(passing ? "They are resting now." : "They are resting now, and the clock stands still. Let time pass under the sun button, or nobody gets up.")}</p>}
       {n > 0 && <p className="matter">{t("Next day: food {f}, wood {w}, stone {s}, coins {c}", { f: signed(next.crew.food - crew.food), w: signed(next.crew.wood - crew.wood), s: signed(next.crew.stone - crew.stone), c: signed(next.coins - coins) })}</p>}
       {next.notes.map((q) => WARN[q] && <p key={q} className="warn">{t(WARN[q]!)}</p>)}
 

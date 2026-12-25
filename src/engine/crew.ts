@@ -7,6 +7,7 @@ export const JOBS = {
   woodcutter: { name: "Woodcutter", does: "{n} wood a day; tires the forest" },
   mason: { name: "Stone gatherer", does: "{n} stone a day" },
   planter: { name: "Tree planter", does: "Gives the forest {n} points back a day" },
+  hunter: { name: "Hunter", does: "{n} food a day; rabbits and deer grow fewer" },
   builder: { name: "Builder", does: "{n} steps a day on a public work" },
 } as const;
 export type JobId = keyof typeof JOBS;
@@ -38,6 +39,8 @@ export type Crew = {
   rank: 0 | 1 | 2;
   /** 0..100. Cutting takes, planting and time give back. */
   forest: number;
+  /** 0..100. Rabbits and deer: hunting takes, time and a healthy forest give back. */
+  game: number;
   /** Steps done on each work. */
   works: Partial<Record<WorkId, number>>;
   /** Neighbours came to help today already. */
@@ -45,12 +48,14 @@ export type Crew = {
   /** When the last day ended, in ms. */
   at: number;
 };
-const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0, mason: 0, planter: 0, builder: 0 });
-export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 0, stone: 0, forest: 80, works: {}, helped: false, at: 0 });
+const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0, mason: 0, planter: 0, hunter: 0, builder: 0 });
+export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 0, stone: 0, forest: 80, game: 80, works: {}, helped: false, at: 0 });
 
 /** What stands on the island: finished works, and the one being built. */
 export type Site = { up: WorkId[]; open: WorkId | null; season: Season };
 
+/** Below this the animals are hard to find, and below SPARE nobody hunts at all. */
+export const SHY = 40, SPARE = 15;
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
 export const skillOf = (days: number): 1 | 2 | 3 => (days >= SKILL_DAYS[1] ? 3 : days >= SKILL_DAYS[0] ? 2 : 1);
@@ -60,6 +65,7 @@ export function rateOf(job: JobId, c: Crew, s: Site): number {
   if (job === "builder") return 1 + skill;
   if (job === "fisher") return (s.up.includes("lighthouse") ? 6 : 4) * more;
   if (job === "farmer") return { spring: 5, summer: 5, autumn: 8, winter: 2 }[s.season] * (s.up.includes("publicWell") ? 1.5 : 1) * more;
+  if (job === "hunter") return (c.game < SHY ? 3 : 6) * more;
   if (job === "woodcutter") return (c.forest < 35 ? 1.5 : 3) * more;
   return (job === "mason" ? 2 : 4) * more;
 }
@@ -78,7 +84,7 @@ export function build(c: Crew, open: WorkId | null, n: number): { crew: Crew; st
   return { crew: { ...c, wood: Math.max(0, c.wood - steps * wood), stone: Math.max(0, c.stone - steps * stone), works: { ...c.works, [open]: done + steps } }, steps };
 }
 
-export type Note = "hungry" | "unpaid" | "bare" | "full" | "done";
+export type Note = "hungry" | "unpaid" | "bare" | "scarce" | "full" | "done";
 /** One working day. Whoever has nothing to do, nothing to eat or no pay rests, and costs nothing. */
 export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: number; notes: Note[] } {
   let crew = { ...c, skill: { ...c.skill }, helped: false }, purse = coins;
@@ -90,17 +96,19 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
     purse -= WAGE; crew.food -= 1;
     return true;
   };
-  const each = (job: JobId, can: () => boolean, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) if (can() && start(job === "fisher" || job === "farmer")) { work(); crew.skill[job]++; } };
+  const each = (job: JobId, can: () => boolean, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) if (can() && start(job === "fisher" || job === "farmer" || job === "hunter")) { work(); crew.skill[job]++; } };
   const fits = (what: "food" | "wood" | "stone") => () => crew[what] < cap - 0.5 || (notes.add("full"), false);
   const bring = (what: "food" | "wood" | "stone", job: JobId) => { crew[what] = Math.min(cap, crew[what] + rateOf(job, crew, s)); };
   each("fisher", fits("food"), () => bring("food", "fisher"));
   each("farmer", fits("food"), () => bring("food", "farmer"));
+  each("hunter", () => (crew.game < SPARE ? (notes.add("scarce"), false) : fits("food")()), () => { bring("food", "hunter"); crew.game -= 2; });
   each("woodcutter", () => (crew.forest < 10 ? (notes.add("bare"), false) : fits("wood")()), () => { bring("wood", "woodcutter"); crew.forest -= 2; });
   each("mason", fits("stone"), () => bring("stone", "mason"));
   each("planter", () => crew.forest < 100, () => { crew.forest = Math.min(100, crew.forest + rateOf("planter", crew, s)); });
   each("builder", () => build(crew, s.open, 1).steps > 0, () => { crew = build(crew, s.open, rateOf("builder", crew, s)).crew; });
   crew.food = Math.max(0, crew.food);
   crew.forest = Math.min(100, crew.forest + 1);
+  crew.game = Math.max(0, Math.min(100, crew.game + 0.8 + crew.forest / 80));
   if (s.open && isDone(crew, s.open)) notes.add("done");
   return { crew, coins: purse, notes: [...notes] };
 }
@@ -108,4 +116,4 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
 export const priceOf = (what: "food" | "wood" | "stone", s: Site): number => Math.floor({ food: 12, wood: 22, stone: 30 }[what] * (s.up.includes("market") ? 1.5 : 1));
 
 const amount = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e6;
-export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 20 && amount(c.skill[j])) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest].every(amount) && c.forest <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);
+export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 20 && amount(c.skill[j])) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);

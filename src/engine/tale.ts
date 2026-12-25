@@ -63,7 +63,7 @@ export function aim(s: Story, placed: number): { have: number; need: number } | 
   return { have: Math.max(0, Math.min(need, deeds(s, reason, placed) - base)), need };
 }
 export const objective = (t: Tale): string =>
-  t.step < 2 ? tr("Find Yuki at the shrine") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
+  t.step < 2 ? tr("Find Yuki at the musala") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
     : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 /** What the whole story asks for now, whichever part it is in. */
@@ -154,7 +154,7 @@ function written(id: TaleScene, t: Tale): Page[] {
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",
       "There is a word you should know: basiru. Today we build yours, tomorrow someone else's. Every roof on this island went up that way, mine too. When something is too heavy for you, say it out loud, and somebody will come.",
-      "Someone must mind the island while I'm away. The old lantern by the shrine has gone dark, and matches won't help. It doesn't burn oil. It burns an answer.",
+      "Someone must mind the island while I'm away. The old lantern by the musala has gone dark, and matches won't help. It doesn't burn oil. It burns an answer.",
       "The question is a small one: why do you get up in the morning? I asked you once, and you said, \"Because the alarm rings.\" Stay until you have a better one.");
     case "welcome": return said("yuki",
       "You must be Sayo's grandchild. You stand just like her, as if the ground were about to ask you something.",
@@ -176,7 +176,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "sit": return [{ from: null, text: tr("The lantern burns steadily. Your answer was: \"{say}.\" Is it still true?", { say: tr(REASONS[t.reason!].say) }), choices: [{ id: "keep", text: "Yes, it still is" }, ...REASON_CHOICES.filter((c) => c.id !== t.reason)] }];
     // --- the second part
     case "view": return [
-      ...said(null, "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
+      ...said(null, "From up here you can see everything: the musala, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
         "Wedged under the gate is a biscuit tin. Inside is a notebook, in your grandmother's hand."),
       ...said("pen", "My brother Isamu rowed away when he was nineteen. I called him selfish, and he didn't turn round. That night I lit the lantern to say I was sorry. Across the water, he lit his.",
         "We said good night like that for fifty years. Then, ten winters ago, his light stopped. I've lit mine every evening all the same. I think he is still angry with me."),

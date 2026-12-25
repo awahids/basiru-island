@@ -50,13 +50,18 @@ export function floatSprite(frame: number): Sprite {
   return { bmp, ax: 2, ay: 4 };
 }
 
+/** What somebody is busy with, shown now and then. */
+export type Doing = "eat" | "shop" | "sleep";
 /** Speech marks over a villager: a request, an answer due, or a bite. */
-export function markSprite(kind: "ask" | "ready" | "bite"): Sprite {
+export function markSprite(kind: "ask" | "ready" | "bite" | Doing): Sprite {
   const rows = {
     ask: ["#######", "#..!..#", "#..!..#", "#..!..#", "#.....#", "#..!..#", "#######", "   #   "],
     ready: ["#######", "#.....#", "#....v#", "#v..v.#", "#.vv..#", "#.....#", "#######", "   #   "],
+    eat: ["#######", "#..w.w#", "#.w.w.#", "#.....#", "#lllll#", "#.lll.#", "#######", "   #   "],
+    shop: ["#######", "#..o..#", "#.o.o.#", "#ooooo#", "#ooooo#", "#.ooo.#", "#######", "   #   "],
+    sleep: ["#######", "#zzzz.#", "#...z.#", "#..z..#", "#.z...#", "#.zzzz#", "#######", "   #   "],
     bite: [" bbb ", " bbb ", " bbb ", "  b  ", "     ", " bb  ", " bb  "],
-  }[kind], bmp = new Bitmap(rows[0].length, rows.length), key: Record<string, number> = { "#": plaster[4], ".": plaster[4], "!": lacquer[2], v: conifer[3], b: maple[4] };
+  }[kind], bmp = new Bitmap(rows[0].length, rows.length), key: Record<string, number> = { "#": plaster[4], ".": plaster[4], "!": lacquer[2], v: conifer[3], b: maple[4], w: plaster[1], l: lacquer[2], o: wood[2], z: roof[2] };
   rows.forEach((r, y) => [...r].forEach((c, x) => { if (key[c]) bmp.set(x, y, key[c]); }));
   return { bmp: selOut(bmp, 0, kind === "bite" ? -2 : -2), ax: 3, ay: rows.length };
 }

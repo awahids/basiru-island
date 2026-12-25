@@ -1,6 +1,6 @@
 import { BAR, bar, secondsPerBeat, type Mood, type Note } from "./music";
 
-type Cue = "place" | "blocked" | "erase" | "paint" | "pick" | "undo" | "step" | "bell" | "splash" | "cast" | "bite" | "catch" | "coin" | "talk" | "cut" | "oar";
+type Cue = "place" | "blocked" | "erase" | "paint" | "pick" | "undo" | "step" | "drum" | "splash" | "cast" | "bite" | "catch" | "coin" | "talk" | "cut" | "oar";
 
 /** Everything is synthesized. Nothing exists until the first click, because browsers forbid it. */
 export class Sound {
@@ -198,7 +198,7 @@ export class Sound {
   play(cue: Cue): void {
     if (!this.on || !this.ctx) return;
     const now = performance.now();
-    if (cue !== "bell") { if (now - this.last < 45) return; this.last = now; }
+    if (cue !== "drum") { if (now - this.last < 45) return; this.last = now; }
     const v = 1 + (Math.random() - 0.5) * 0.1;
     if (cue === "place") { this.tone(210 * v, 90, 0.12, 0.5, "triangle"); this.tone(620 * v, 830, 0.09, 0.12, "sine", 0.03); }
     else if (cue === "blocked") this.tone(150, 110, 0.12, 0.2, "square");
@@ -213,9 +213,14 @@ export class Sound {
     else if (cue === "talk") [0, 1, 2, 3].forEach((i) => this.tone((330 + Math.random() * 160), 380, 0.05, 0.12, "triangle", i * 0.07));
     else if (cue === "cut") { this.tone(1500 * v, 500, 0.06, 0.09, "sawtooth"); this.tone(1100 * v, 400, 0.06, 0.07, "sawtooth", 0.06); }
     else if (cue === "oar") { this.tone(300 * v, 130, 0.16, 0.07, "sine"); this.tone(720 * v, 330, 0.09, 0.03, "sine", 0.05); }
-    else if (cue === "bell") for (const [f, g, t] of [[392, 0.26, 2.6], [786, 0.13, 1.9], [1174, 0.08, 1.2], [2110, 0.03, 0.6]]) this.tone(f, f * 0.996, t, g, "sine");
+    else if (cue === "drum") this.bedug(1);
     else if (cue === "undo") this.tone(500, 380, 0.09, 0.16, "sine");
     else this.tone(700 * v, 900, 0.06, 0.12, "sine");
+  }
+  /** The big drum of the musala: slow, then quicker. `near` 0..1. */
+  bedug(near: number): void {
+    if (!this.on || !this.ctx || near <= 0) return;
+    for (const at of [0, 0.62, 1.1, 1.46, 1.72]) { this.tone(104, 52, 0.55, 0.75 * near, "sine", at); this.tone(210, 90, 0.09, 0.3 * near, "triangle", at); }
   }
   /** The empty rice trough of Baramaya: three beats of wood on wood. `near` 0..1, `side` -1 left to 1 right. */
   trough(near: number, side: number): void {

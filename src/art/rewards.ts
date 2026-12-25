@@ -23,20 +23,6 @@ export function wellSolids(): Solid[] {
   ];
 }
 
-/** Seated fox guardian on a plinth, with a red bib. Looks toward +b. */
-export function foxSolids(): Solid[] {
-  const fur = [stone[1], stone[2], plaster[2], plaster[3], plaster[4]], red = [lacquer[0], lacquer[1], lacquer[2], lacquer[3], lacquer[3]], ink = [bark[0], bark[0], bark[0], bark[0], bark[0]];
-  const block = (r: number, z0: number, z1: number) => box(-r, r, -r, r, z0, z1, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 2 : 1]);
-  return [
-    block(7, 0, 3), block(5.5, 3, 9), block(6.5, 9, 11),
-    egg(0, -1.4, 15.5, 3.6, 5, fur), egg(0, 0.6, 18.5, 2.7, 4, fur), egg(-1.5, 3, 12.8, 1.2, 3.6, fur), egg(1.5, 3, 12.8, 1.2, 3.6, fur),
-    egg(0, 1.6, 20.4, 2.8, 1.5, red), egg(0, 2.4, 18.6, 1.9, 2, red),
-    egg(0, 1.2, 24, 3, 2.8, fur), egg(0, 3.8, 23.2, 1.3, 1.1, fur), egg(0, 5, 23.4, 0.6, 0.6, ink),
-    egg(-1.8, 0.6, 27.4, 1, 2.6, fur), egg(1.8, 0.6, 27.4, 1, 2.6, fur), egg(-1.5, 3.6, 24.6, 0.6, 0.7, ink), egg(1.5, 3.6, 24.6, 0.6, 0.7, ink),
-    egg(3.4, -3.4, 17, 1.7, 5, fur), egg(3.9, -3.9, 22, 1.2, 2.2, [plaster[4], plaster[4], plaster[4], plaster[4], plaster[4]]),
-  ];
-}
-
 /** Carp streamers. Frames go from hanging to flying as the wind picks up. */
 export function koinoboriSolids(frame: number): Solid[] {
   const colors = [[roof[0], roof[1], roof[2]], [lacquer[1], lacquer[2], lacquer[3]], [maple[2], maple[3], maple[4]]], lift = frame / 3;

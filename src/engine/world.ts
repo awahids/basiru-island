@@ -536,6 +536,14 @@ function archipelago(old: World): World {
     if ((item === "cedar" || item === "pine") && huts.some((p) => Math.hypot(p.a - a, p.b - b) < 3.6)) continue;
     if (item && !inUse(a, b, item === "flowers" ? 1 : item === "sakura" ? 2 : 1.4)) add(item, a, b, Math.floor(hash(i, j, 782) * 2.99));
   }
+
+  // --- daily life on the first island: somewhere to eat, to shop and to play, and two buffalo by the fields
+  next = 8 * LATER;
+  for (const [item, a, b, v, f] of [["warung", 58, 67.6, 0, 0], ["lapak", 51.6, 63.6, 0, 1], ["lapak", 51.6, 67.8, 1, 1], ["playground", 63.2, 75.1, 0, 0], ["buffalo", 65.5, 90.5, 0, 0], ["buffalo", 58.5, 91, 1, 1]] as const) {
+    // Bushes and stones that stood there make room.
+    for (const [id, p] of props) if (["bush", "rocks", "flowers"].includes(p.item) && Math.hypot(p.a - a, p.b - b) < (item === "buffalo" ? 1 : 2.4)) props.delete(id);
+    add(item, a, b, v, f);
+  }
   return w;
 }
 /** The other lantern of the story. */

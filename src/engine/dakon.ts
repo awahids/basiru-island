@@ -55,4 +55,4 @@ export function choose(b: Board, s: Side, skill: number, random: () => number = 
 }
 /** Old Jiro is polite at first. */
 export const skillAfter = (wins: number): number => (wins < 1 ? 0 : wins < 3 ? 1 : 2);
-export const STAKE = 3;
+export const PRESENT = 3;

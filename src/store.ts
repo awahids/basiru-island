@@ -112,19 +112,21 @@ export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
 type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: homeLang(), spot: null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 9, passing: true, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: homeLang(), spot: null };
 export function recall(): Kept {
   try {
-    const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true };
+    const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true; hours?: true };
     // Before the wide view existed the closest thing to it was 2, so that number says nothing about taste.
     if (!old.wide) delete old.zoom;
+    // Before the island had hours the clock stood still for everybody; that was no choice either.
+    if (!old.hours) delete old.passing;
     const k = { ...NEW, ...old };
     const ok = ["en", "id"].includes(k.lang) && Number.isFinite(k.hour) && k.hour >= 0 && k.hour < 24 && ["spring", "summer", "autumn", "winter"].includes(k.season) && ["auto", "clear", "rain", "snow", "windy"].includes(k.weather)
       && STEPS.includes(k.zoom) && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
     return ok ? k : NEW;
   } catch { return NEW; }
 }
-export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify({ ...k, wide: true })); } catch { /* not kept */ } };
+export const keep = (k: Kept) => { try { localStorage.setItem(KEPT, JSON.stringify({ ...k, wide: true, hours: true })); } catch { /* not kept */ } };
 const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({

@@ -10,7 +10,7 @@ import { freshTale, REASON_IDS, type Tale } from "./tale";
 
 /** The people of the village. `who` picks the outfit; `home` is where they potter about, in tiles. */
 export const PEOPLE = {
-  yuki: { name: "Yuki", role: "shrine keeper", who: 4, home: { a: 51.4, b: 49.6 } },
+  yuki: { name: "Yuki", role: "keeper of the musala", who: 4, home: { a: 51.4, b: 49.6 } },
   jiro: { name: "Old Jiro", role: "retired fisherman", who: 2, home: { a: 61.6, b: 55.8 } },
   haru: { name: "Haru", role: "gardener", who: 1, home: { a: 56.5, b: 73.2 } },
   mika: { name: "Mika", role: "rice farmer", who: 3, home: { a: 77, b: 82 } },
@@ -47,9 +47,9 @@ export type Request = { need: Need; ask: string; thanks: string; coins: number }
 
 const REQUESTS: Record<PersonId, Request[]> = {
   yuki: [
-    { need: { kind: "did", what: "bell", n: 1 }, coins: 10, ask: "Welcome! Would you ring the shrine bell? It wakes the whole island.", thanks: "What a clear sound. The birds heard it too." },
-    { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 25, ask: "The path gets dark at night. Could you set up two stone lanterns near the shrine?", thanks: "Now nobody will trip on the steps. Thank you." },
-    { need: { kind: "near", item: "sakura", n: 3 }, coins: 35, ask: "I dream of more blossom here. Would you plant three sakura near the shrine?", thanks: "It smells like spring already." },
+    { need: { kind: "did", what: "bell", n: 1 }, coins: 10, ask: "Welcome! Would you beat the drum at the musala? The whole island tells the time by it.", thanks: "What a deep sound. The birds heard it too." },
+    { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 25, ask: "The path gets dark at night. Could you set up two stone lanterns near the musala?", thanks: "Now nobody will trip on the steps. Thank you." },
+    { need: { kind: "near", item: "sakura", n: 3 }, coins: 35, ask: "I dream of more blossom here. Would you plant three sakura near the musala?", thanks: "It smells like spring already." },
   ],
   jiro: [
     { need: { kind: "fish", fish: "any", n: 1 }, coins: 12, ask: "My old hands shake too much to fish. Catch me anything you like. Wait for the real bite!", thanks: "Ha! You have the touch." },
@@ -67,7 +67,7 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "rice", n: 6 }, coins: 24, ask: "Can you help with the harvest? Rice turns golden in autumn. Six bundles would do.", thanks: "Many hands make light work." },
     { need: { kind: "near", item: "fence", n: 3 }, coins: 20, ask: "Something keeps trampling my rows. Three pieces of fence near the house?", thanks: "Let them try to get past that." },
     { need: { kind: "rice", n: 12 }, coins: 45, ask: "We're making rice cakes for everyone. Twelve bundles of rice, if you can.", thanks: "The first one is yours." },
-    { need: { kind: "fish", fish: "tai", n: 1 }, coins: 50, ask: "My sister is getting married! A red sea bream brings luck. They bite by day, in the sea.", thanks: "What a beauty. She will be so happy." },
+    { need: { kind: "fish", fish: "tai", n: 1 }, coins: 50, ask: "My sister is getting married! I want a red sea bream for the guests. They bite by day, in the sea.", thanks: "What a beauty. She will be so happy." },
   ],
   kenji: [
     { need: { kind: "fish", fish: "aji", n: 2 }, coins: 26, ask: "I've glue on both hands and nothing in my stomach. Two horse mackerel, if you're out there anyway.", thanks: "Straight from the boat I built. Tastes better." },
@@ -179,7 +179,7 @@ export function progress(s: Story, id: PersonId, near: (id: PersonId, item: Item
   return { have: Math.max(0, Math.min(need.n, have)), need: need.n };
 }
 export const needText = (n: Need): string =>
-  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t({ bell: "ring the bell", feed: "feed the koi", race: "touch the race post", store: "rice stored" }[n.what]);
+  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t({ bell: "beat the drum", feed: "feed the koi", race: "touch the race post", store: "rice stored" }[n.what]);
 
 export const accept = (s: Story, id: PersonId): Story => {
   const { need } = requestOf(id, s.people[id].stage);
@@ -247,7 +247,7 @@ export function loadStory(): Story {
       s.people = { ...fresh.people, ...s.people };
       s.rule = { ...fresh.rule, ...s.rule };
       s.did = { ...fresh.did, ...s.did };
-      s.crew = { ...fresh.crew, ...s.crew };
+      s.crew = { ...fresh.crew, ...s.crew, hands: { ...fresh.crew.hands, ...s.crew?.hands }, skill: { ...fresh.crew.skill, ...s.crew?.skill } };
       s.ash = { ...fresh.ash, ...s.ash };
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;

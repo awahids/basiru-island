@@ -177,7 +177,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
     p("rahman", "It's Udin. He turned round for his buffalo. The mountain road.", "Udin. Dia balik lagi demi kerbaunya. Di jalan ke gunung."),
   ],
   udin: () => [
-    p(null, "You find him by the bells. He is sitting in the middle of the road, between two grey hills that turn out to be buffalo. One of his feet points in a way that feet don't.", "Kamu menemukannya dari bunyi genta. Dia duduk di tengah jalan, di antara dua bukit kelabu yang ternyata kerbau. Salah satu kakinya mengarah ke tempat yang tidak semestinya."),
+    p(null, "You find him by the snorting. He is sitting in the middle of the road, between two grey hills that turn out to be buffalo. One of his feet points in a way that feet don't.", "Kamu menemukannya dari bunyi dengus. Dia duduk di tengah jalan, di antara dua bukit kelabu yang ternyata kerbau. Salah satu kakinya mengarah ke tempat yang tidak semestinya."),
     p("udin", "I told them to run. They looked at me. They've never once done what I told them, but I thought, just this one time.", "Sudah kusuruh lari. Mereka cuma menatapku. Memang belum pernah mereka menurut, tapi kupikir, sekali ini saja."),
     p("udin", "There's a cart behind them. That's the seed rice of the whole village. That's next year, that is. Everyone forgot it, so I went back.", "Di belakang mereka ada gerobak. Isinya benih padi seluruh desa. Itu tahun depan. Semua orang lupa, jadi aku balik."),
     ask("udin", "I can't walk, they won't, and that can't. So, jockey. What now?", "Aku tidak bisa jalan, mereka tidak mau, dan gerobaknya tidak mungkin. Jadi bagaimana, joki?",
@@ -188,7 +188,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
   kin: ({ ash }) => [
     by(ash.picks.udin, {
       cart: p(null, "It takes three hours to the palace, one step at a time. Nobody has left without you. On the cart lie eleven sacks of seed, and Udin, asleep, with his mouth full of ash.", "Tiga jam sampai istana, selangkah demi selangkah. Tidak ada yang berangkat tanpa kalian. Di atas gerobak ada sebelas karung benih, dan Udin, tertidur, mulutnya penuh abu."),
-      carry: p(null, "He is heavier than he looks, and he talks to the buffalo over your shoulder until the bells can't be heard any more. After that he doesn't talk.", "Dia lebih berat dari kelihatannya. Lewat bahumu dia terus bicara kepada kerbaunya, sampai bunyi gentanya tak terdengar lagi. Setelah itu dia diam."),
+      carry: p(null, "He is heavier than he looks, and he talks to the buffalo over your shoulder until he can't hear them any more. After that he doesn't talk.", "Dia lebih berat dari kelihatannya. Lewat bahumu dia terus bicara kepada kerbaunya, sampai dengusnya tak terdengar lagi. Setelah itu dia diam."),
       loose: p(null, "They walk as if there were no hurry and no ash, and they turn off the road twice where you wouldn't have. Behind you, at both places, the bridge is gone.", "Mereka berjalan seolah tidak ada yang mendesak dan tidak ada abu, dan dua kali berbelok di tempat yang tidak akan kamu pilih. Di kedua tempat itu, jembatannya ternyata sudah runtuh."),
     }),
     p("siti", "You're late. Did you wipe your feet?", "Kalian terlambat. Sudah bersihkan kaki?"),

@@ -30,7 +30,7 @@ export const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels
 const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><path fill="#ea954a" d="M2 0h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1v-1h-1v-5h1v-1h1z" /><path fill="#f7c878" d="M2 1h5v1h1v5h-1v1h-5v-1h-1v-5h1z" /><path fill="#a3342e" d="M3 3h3v3h-3z" /></svg>;
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
-  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"], load: ["bag", "Load the boat"], heave: ["hammer", "Lift together"],
+  bell: ["hand", "Beat the drum"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"], load: ["bag", "Load the boat"], heave: ["hammer", "Lift together"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {
@@ -110,7 +110,7 @@ function Journal() {
   return (
     <>
       <h2>{t("Journal")}</h2>
-      <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the shrine, and waits for evening.")}</>}</p>
+      <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the musala, and waits for evening.")}</>}</p>
       {tale.reason && tale.chapter < 8 && <p>{objective(tale)}. {tale.chapter === 2 && !story.boat && t("It costs {n} coins.", { n: BOAT_PRICE })}</p>}
       {ashOn(story) && <p className="matter">{goal(story)}.</p>}
       {story.ash.at !== "calm" && !!answers(story).length && <><h2>{t("The ash year")}</h2><ul className="voices">{answers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}

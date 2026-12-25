@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cellAt, DAKON, dakonBoard } from "../art/dakon";
-import { choose, freshBoard, moves, settled, skillAfter, sow, STAKE, type Board, type Side, type Step } from "../engine/dakon";
+import { choose, freshBoard, moves, settled, skillAfter, sow, PRESENT, type Board, type Side, type Step } from "../engine/dakon";
 import { t } from "../lang";
 import { useStore } from "../store";
 import { Face, Pixels } from "./Village";
@@ -13,7 +13,7 @@ const HELLO = [
 type End = "won" | "lost" | "even";
 const BYE: Record<End, string> = {
   won: "Forty years at this board, and you beat me between two fish. Take three bundles of rice.",
-  lost: "Up to three bundles for the old man. Come back when your hands stop thinking.",
+  lost: "You think with your hands, and that is the trouble. Come back when they stop.",
   even: "Nobody owes anybody. My wife used to call that a good evening.",
 };
 
@@ -74,7 +74,7 @@ export function Dakon() {
           {end ? <button className="go" onClick={again}>{t("Play again")}</button> : <button disabled={!run || run.i >= run.steps.length - 1} onClick={() => run && setRun({ ...run, i: run.steps.length - 1 })}>{t("Skip ahead")}</button>}
           <button onClick={() => set({ dakon: false })}>{t(end ? "Get up" : "Leave the game")}</button>
         </div>
-        <details><summary>{t("How to play")}</summary><p>{t("Tap a field in the lower row. The hand sows one shell into each field to the left, into your barn, and on past Jiro's fields. Last shell in your barn: go again. In a field with shells: they are picked up and sown on. In an empty field of yours: you take it and everything across. Whoever has more shells at the end wins, and the loser gives {n} bundles of rice.", { n: STAKE })}</p></details>
+        <details><summary>{t("How to play")}</summary><p>{t("Tap a field in the lower row. The hand sows one shell into each field to the left, into your barn, and on past Jiro's fields. Last shell in your barn: go again. In a field with shells: they are picked up and sown on. In an empty field of yours: you take it and everything across. Whoever has more shells at the end wins. Nothing is at stake; if you win, Jiro gives you {n} bundles of rice as a present.", { n: PRESENT })}</p></details>
       </section>
     </div>
   );

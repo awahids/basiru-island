@@ -7,6 +7,8 @@ import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
+import { about } from "../src/engine/herd";
+import { duty, pace, shiftRate } from "../src/engine/daily";
 import { answers, ashOn, ashScene, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
@@ -142,7 +144,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     for (const p of m.props.values()) if (p.item === "jukung") assert(sea.has(tile(p.a, p.b)), "Saleh Bay and Bima Bay are open");
     for (const q of m.hills) for (let d = 0; d < q.r; d += 0.25) assert(Math.abs(h(q.a + d, q.b) - h(q.a + d + 0.5, q.b)) < 11, "every hill can be climbed");
   }
-  for (const p of m.props.values()) assert(p.id < 4e6 === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
+  for (const p of m.props.values()) assert((p.id < 4e6 || p.id >= 8e6) === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
   assert.equal(lokaSolids(false).length, 99 + 2 + 6 + 1 + 2 + 5, "the palace stands on 99 posts");
   for (let a = RACE.a0; a < RACE.a1; a++) for (const b of [RACE.b - 1, RACE.b, RACE.b + 1]) assert.equal(m.mat[Math.floor(b) * n + Math.floor(a)], Mat.Mud, "the race field is whole");
   assert(jettyAway(JETTY[2][0], JETTY[2][1]) < 1 && jettyAway(0, 100) > JETTY_WIDE);
@@ -186,6 +188,27 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   store.set("pixel-island-story", JSON.stringify({ ...s, coins: 41, crew, people, did }));
   const now = loadStory();
   assert(now.coins === 41 && now.crew.hands.fisher === 3 && now.crew.rank === 0 && now.crew.skill.fisher === 0 && now.did.dakon === 0 && !isHere(now, "laila") && isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "laila") && !isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "daeng"));
+}
+
+// Things a player puts close together all come back.
+{
+  const w = seededWorld(), first = Math.max(...w.props.keys()) + 1;
+  for (let i = 0; i < 3; i++) w.props.set(first + i, { id: first + i, item: "bench", a: 56.5 + i, b: 95, variant: 0, facing: 0 });
+  save(seededWorld(), w);
+  const back = seededWorld(); assert.equal(load(back), "loaded"); assert(back.props.size === w.props.size && [0, 1, 2].every((i) => back.props.has(first + i)), "placed things vanish on reload");
+}
+
+// The hours of the day: nobody works at night, a whole day brings in what it always did, and children sleep.
+{
+  let real = 0, worked = 0;
+  for (let h = 0; h < 24; h += 0.05) { const dt = 1 / pace(h); real += dt; worked += dt * shiftRate(h, true); for (let k = 0; k < 9; k++) { if (h < 5.9 || h > 19) assert(duty("hand", h, k) === "home" && duty("kid", h, k) === "home", `up at ${h}`); assert(duty("resident", h, k) !== "work"); } }
+  assert(Math.abs(worked / real - 1) < 0.01, "the clock must not change what a day earns"); assert(shiftRate(23, false) === 0 && shiftRate(12, true) === 0 && shiftRate(10, false) === 1);
+  const seen = new Set([0, 1, 2].flatMap((k) => Array.from({ length: 96 }, (_, i) => duty("hand", i / 4, k)))); for (const d of ["work", "eat", "shop", "pray", "play", "home"] as const) assert(seen.has(d), d);
+  // One hunter can go on forever, five empty the woods and then rest; a save from before hunting loads.
+  const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring" }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
+  assert(hunt(1).low > 60 && !hunt(1).scarce); assert(hunt(5).low < 20 && hunt(5).scarce); assert(about(80, 13) === 13 && about(15, 13) < 4 && about(0, 13) === 1);
+  const s = freshStory(), { hunter: _h, ...hands } = { ...s.crew.hands, fisher: 2 }, { hunter: _j, ...skill } = s.crew.skill, { game: _g, ...crew } = { ...s.crew, hands, skill }; store.set("pixel-island-story", JSON.stringify({ ...s, coins: 55, crew })); const now = loadStory(); assert(now.coins === 55 && now.crew.hands.hunter === 0 && now.crew.hands.fisher === 2 && now.crew.game === 80);
+  const w = seededWorld(); for (const item of ["warung", "playground", "shrine"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);
 }
 
 // The ash year: every path from the first signal to the last letter, for every kind of ending of the year before; texts fit the card and exist in both languages.

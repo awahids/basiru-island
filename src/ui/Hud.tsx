@@ -204,7 +204,7 @@ export function Hud() {
         {panel === "map" && <BigMap close={() => setPanel(null)} />}
         {panel === "menu" && <Menu close={() => setPanel(null)} />}
         <div className="glass bar" role="toolbar" aria-label={t("Island tools")}>
-          <Tool icon="torii" label={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
+          <Tool icon="house" label={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
           <Tool icon="eraser" label={t("Eraser")} on={tool.kind === "erase"} onClick={() => { set({ tool: tool.kind === "erase" ? { kind: "look" } : { kind: "erase" }, selected: null }); setPanel(null); }} />
           <Tool icon="undo" label={t("Undo")} disabled={!canUndo} onClick={() => act?.undo()} />
           <Tool icon="redo" label={t("Redo")} disabled={!canRedo} onClick={() => act?.redo()} />

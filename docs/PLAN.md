@@ -170,3 +170,20 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Rice is cut only in autumn; for Nami's pot fish can stand in for it, or a player without rice would be stuck in winter.
 - The sixth barn is a prop of the story (id -4, `sixthBarn`, six stages); it is not an edit of the player's and cannot be built.
 - The distant model is the eruption of Tambora in 1815, which the game does not name. Loss is spoken of, never shown.
+
+## Daily life and animals
+
+- `src/engine/daily.ts` holds the hours (`duty()`) and where they are spent (`PLACE`, best place first). A day of the clock is 480 s; the hours of sleep pass twice as fast. The clock runs by default.
+- The shared store only fills in working hours, faster by `BUSY`, so that a whole day brings in what it did before. With the clock standing still at night nobody works, and the panel says so.
+- Hands go home and are not drawn at night. People with names stay where they can be found; whoever has something to tell does not leave for lunch.
+- Out of sight nobody walks: they are simply at the next place. In view they do walk.
+- `src/engine/herd.ts`: a buffalo is still an object the player owns and moves in build mode; otherwise a walking animal is drawn in its place. Wild animals think only in view. Hunting is the number `crew.game`, like the forest; the chase is only the picture of it. No blood, no arrow.
+- One hunter can go on forever, two or more empty the woods.
+- Seeded objects of this part count from 8,000,000.
+- Making room for later additions once deleted the player's own things on reload when two stood within three tiles of each other. Only seeded objects may ever be removed there (`edits.ts`, with a check).
+
+## A Muslim-friendly island
+
+- The old shrine is the musala, its bell a drum (bedug), its fox a jar of water for washing. The building keeps its look, as asked. Item ids (`shrine`, `torii`, `fox`) stay, or old saves would not load.
+- Nothing is wagered: Jiro gives a present to whoever wins at congklak and takes nothing from whoever loses.
+- No luck charms, no alcohol, no pork, no call to prayer played as a sound effect. Game is slaughtered the halal way.

@@ -44,14 +44,14 @@ function hat(ca: number, cb: number, z0: number, r: number, tall: number): Solid
 export const DIRECTIONS = 8;
 export const WALK_FRAMES = 4;
 /** Frame 0 stands; 1..4 are the walk. */
-type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[] };
+type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[]; /** A headscarf instead of hair. */ veil?: number[] };
 /** 0 is the player; the others are the people of the village. */
 export const OUTFITS: Outfit[] = [
   { coat: R.roof, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.bark },
   { coat: R.conifer, legs: R.wood, scarf: R.paper, hat: false, hair: R.bark },
   { coat: R.stone, legs: R.roof, scarf: null, hat: true, hair: R.plaster },
   { coat: R.maple, legs: R.bark, scarf: R.plaster, hat: true, hair: R.bark },
-  { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
+  { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: R.bark, veil: R.lacquer },
   { coat: R.roof, legs: R.bark, scarf: R.plaster, hat: false, hair: R.bark },
   { coat: R.lacquer, legs: R.bark, scarf: R.plaster, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
   { coat: R.wood, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.plaster },
@@ -62,7 +62,7 @@ export const OUTFITS: Outfit[] = [
   { coat: R.lacquer, legs: R.paper, scarf: null, hat: true, hair: R.bark },
   { coat: R.paper, legs: R.roof, scarf: null, hat: false, hair: R.plaster },
   { coat: R.lacquer, legs: R.paper, scarf: R.paper, hat: false, hair: R.bark },
-  { coat: R.sakura, legs: R.maple, scarf: R.maple, hat: false, hair: R.bark },
+  { coat: R.sakura, legs: R.maple, scarf: null, hat: false, hair: R.bark, veil: R.maple },
   // 16 on: hired hands, in the order of their jobs.
   { coat: R.water, legs: R.sand, scarf: R.plaster, hat: true, hair: R.bark },
   { coat: R.sand, legs: R.earth, scarf: R.conifer, hat: true, hair: R.bark },
@@ -71,9 +71,17 @@ export const OUTFITS: Outfit[] = [
   { coat: R.conifer, legs: R.sand, scarf: R.sakura, hat: true, hair: R.bark },
   { coat: R.paper, legs: R.roof, scarf: R.lacquer, hat: false, hair: R.bark },
   // 22 on: people who came later.
-  { coat: R.maple, legs: R.lacquer, scarf: R.sakura, hat: false, hair: R.bark },
+  { coat: R.maple, legs: R.lacquer, scarf: null, hat: false, hair: R.bark, veil: R.sakura },
   { coat: R.plaster, legs: R.roof, scarf: R.water, hat: false, hair: R.plaster },
+  // 24 the hunter; 25 on: children.
+  { coat: R.foliage, legs: R.bark, scarf: R.sand, hat: true, hair: R.bark },
+  { coat: R.water, legs: R.stone, scarf: null, hat: false, hair: R.bark },
+  { coat: R.lacquer, legs: R.plaster, scarf: null, hat: false, hair: R.bark, veil: R.plaster },
+  { coat: R.foliage, legs: R.earth, scarf: null, hat: false, hair: R.bark },
+  { coat: R.sakura, legs: R.maple, scarf: null, hat: false, hair: R.bark, veil: R.sakura },
 ];
+export const HUNTER = 24, KID = 25, KIDS = 4;
+const globe = egg;
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);
   const t = (dir / DIRECTIONS) * Math.PI * 2, fa = Math.cos(t), fb = Math.sin(t), sa = -fb, sb = fa;
@@ -81,6 +89,8 @@ export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const { wood, bark, sand } = R, skin = [wood[1], bark[3], sand[1], sand[2], sand[3]];
   const at = (f: number, s: number) => [fa * f + sa * s, fb * f + sb * s] as const;
   const [l0, l1] = at(swing, 1.5), [r0, r1] = at(-swing, -1.5), [al, bl] = at(-swing * 0.9 + 0.3, 3), [ar, br] = at(swing * 0.9 + 0.3, -3);
+  // Children are drawn smaller, with a head that is large for them.
+  const small = who >= KID ? 0.7 : 1, egg: typeof globe = (a, b, z, r, rz, ramp, bias) => { const head = z > 12.5 ? small + (1 - small) * 0.45 : small; return globe(a * small, b * small, z * small + (z > 12.5 ? (1 - small) * 1.4 : 0), r * head, rz * head, ramp, bias); };
   const solids: Solid[] = [
     egg(l0, l1, 2, 1.5, 2.4, pick(o.legs), -1), egg(r0, r1, 2, 1.5, 2.4, pick(o.legs), -1),
     egg(0, 0, 7.6 + bob, 2.9, 4.4, coat),
@@ -88,8 +98,8 @@ export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
     egg(al, bl, 5.2 + bob, 0.9, 1, skin), egg(ar, br, 5.2 + bob, 0.9, 1, skin),
     ...(o.scarf ? [egg(...at(0.2, 0), 10.8 + bob, 2.9, 1.2, pick(o.scarf))] : []),
     egg(...at(0.4, 0), 14 + bob, 3, 3, skin),
-    egg(...at(-0.8, 0), 14.6 + bob, 3, 3, hair, -1),
-    ...(o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
+    ...(o.veil ? [egg(...at(-0.9, 0), 14.9 + bob, 3.4, 3.3, pick(o.veil)), egg(...at(-0.5, 0), 11.2 + bob, 3.3, 2.2, pick(o.veil))] : [egg(...at(-0.8, 0), 14.6 + bob, 3, 3, hair, -1)]),
+    ...(o.veil ? [] : o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
   ];
   // Eyes sit low under the brim so they show in this steep view.
   for (const s of [1.25, -1.25]) { const [x, y] = at(3.1, s); solids.push(egg(x, y, 13.3 + bob, 0.62, 0.9, [bark[0], bark[0], bark[0], bark[0], bark[0]])); }
@@ -205,23 +215,28 @@ export function boltSprite(variant: number): Sprite {
   return { bmp, ax: foot, ay: h - 3 };
 }
 
-/** A water buffalo around (0, cb), walking toward +a, or toward -a with `way` -1. Design 1 is a pale one. */
-function buffaloParts(cb: number, way: number, variant: number, stride: number): Solid[] {
+/** A water buffalo around (0, cb), facing `turn` (radians from +a). Design 1 is a pale one. */
+function buffaloParts(cb: number, turn: number, variant: number, stride: number, eat = false): Solid[] {
   const hide = variant % 2 ? [R.plaster[0], R.plaster[1], R.plaster[2], R.plaster[3], R.plaster[3]] : [R.roof[0], R.stone[0], R.stone[1], R.stone[1], R.stone[2]], horn = [R.wood[2], R.wood[3], R.sand[2], R.sand[3], R.sand[3]];
-  const e = (a: number, b: number, z: number, r: number, rz: number, ramp = hide, bias = 0) => egg(a * way, cb + b, z, r, rz, ramp, bias), up = Math.abs(stride) * 1.2;
+  const e = (a: number, b: number, z: number, r: number, rz: number, ramp = hide, bias = 0) => egg(a * c - b * s, cb + a * s + b * c, z, r, rz, ramp, bias), c = Math.cos(turn), s = Math.sin(turn), low = eat ? 7.6 : 0, up = Math.abs(stride) * 1.2;
   const leg = (a: number, b: number, s: number) => e(a + stride * s * 3.4, b, 3 + (stride * s > 0 ? 1 : 0), 1.7, 3.8, hide, -1);
   return [
     leg(-6, -2.8, 1), leg(-6, 2.8, -1), leg(6, -2.8, -1), leg(6, 2.8, 1),
     e(-5.5, 0, 9.5 + up, 5.4, 5.2), e(0, 0, 9.8 + up, 5.6, 5.4), e(5.5, 0, 10 + up, 5, 5.2),
-    e(11.5, 0, 11.5 + up, 3.3, 3.2), e(14.2, 0, 9.8 + up, 2.2, 2, hide, -1),
-    ...[-1, 1].flatMap((s) => [e(11, s * 3, 14.2 + up, 1.2, 1.2, horn), e(9.4, s * 4.6, 15.2 + up, 1.1, 1.1, horn), e(7.4, s * 5.2, 16.4 + up, 0.9, 1, horn)]),
+    ...(eat ? [e(9.4, 0, 8, 3, 3.2)] : []), e(11.5, 0, 11.5 + up - low, 3.3, 3.2), e(14.2, 0, 9.8 + up - low, 2.2, 2, hide, -1),
+    ...[-1, 1].flatMap((k) => [e(11, k * 3, 14.2 + up - low, 1.2, 1.2, horn), e(9.4, k * 4.6, 15.2 + up - low, 1.1, 1.1, horn), e(7.4, k * 5.2, 16.4 + up - low, 0.9, 1, horn)]),
     e(-11.2, 0, 8 + up, 0.9, 3.4, hide, -1),
   ];
 }
-export const buffaloSolids = (variant: number): Solid[] => buffaloParts(0, 1, variant, 0);
+export const buffaloSolids = (variant: number): Solid[] => buffaloParts(0, 0, variant, 0);
+/** One that walks about: frame 0 stands, 1..4 walk or run, 5 grazes. */
+export function buffaloSprite(dir: number, frame: number, variant: number): Sprite {
+  const out = render(buffaloParts(0, (dir / DIRECTIONS) * Math.PI * 2, variant, [0, 1, 0, -1, 0, 0][frame], frame === 5), 64, 52, 32, 38);
+  return { ...out, bmp: selOut(out.bmp, 0, -1) };
+}
 /** Racing pair under one yoke, with the sledge the rider stands on. `way` as above; frame 0 stands, 1..4 run. */
 export function teamSprite(way: number, frame: number): Sprite {
   const s = [0, 1, 0, -1, 0][frame] || (frame ? 0.3 : 0), bar = (a0: number, a1: number, b0: number, b1: number, z0: number, z1: number, c: number) => box(Math.min(a0 * way, a1 * way), Math.max(a0 * way, a1 * way), b0, b1, z0, z1, (_a, _b, _z, f) => R.wood[f === "top" ? c : c - 2]);
-  const out = render([...buffaloParts(-8, way, 0, s), ...buffaloParts(8, way, 1, -s), bar(6, 8, -12, 12, 15, 17, 4), bar(-20, 6, -1, 1, 8, 9.5, 3), bar(-22, -14, -5, 5, 2, 3.6, 4)], 92, 64, 46, 42);
+  const out = render([...buffaloParts(-8, way < 0 ? Math.PI : 0, 0, s), ...buffaloParts(8, way < 0 ? Math.PI : 0, 1, -s), bar(6, 8, -12, 12, 15, 17, 4), bar(-20, 6, -1, 1, 8, 9.5, 3), bar(-22, -14, -5, 5, 2, 3.6, 4)], 92, 64, 46, 42);
   return { ...out, bmp: selOut(out.bmp, 0, -1) };
 }
