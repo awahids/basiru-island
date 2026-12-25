@@ -8,7 +8,7 @@ import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
 import { about } from "../src/engine/herd";
-import { duty, pace, shiftRate } from "../src/engine/daily";
+import { duty, pace, postBy, shiftRate } from "../src/engine/daily";
 import { cue, fasting, fourAim, fourAnswers, fourScene, fourTurn, fourWhere, goodFour, type FourScene } from "../src/engine/four";
 import { answers, ashOn, ashScene, freshAsh, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
@@ -370,6 +370,15 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     assert.notDeepEqual(stage(id, 0, s, list), stage(id, 1, s, list), `echo of ${node}:${c.id}`);
   }
   console.log(`stage: ${ids.length} scenes, ${pictures.size} pictures, ${pages} pages looked at`);
+}
+// Keepers go with their building, also when it is turned; and the places written in the engine are the ones the island starts with.
+{
+  const props = [...seededWorld().props.values()], at = (item: string) => props.find((p) => p.item === item)!, shrine = at("shrine"), musala = at("musala"), engine = readFileSync("src/engine/engine.ts", "utf8");
+  assert(engine.includes(`FIRST_SHRINE = { a: ${shrine.a}, b: ${shrine.b}, facing: ${shrine.facing} }`) && musala.facing === 1);
+  const post = { a: musala.a + 3, b: musala.b + 1 };
+  assert.deepEqual(postBy(post, musala, musala), post);
+  assert.deepEqual(postBy(post, musala, { a: 60, b: 90, facing: 1 }), { a: 63, b: 91 });
+  assert.deepEqual(postBy(post, musala, { a: 60, b: 90, facing: 0 }), { a: 61, b: 93 });
 }
 // Both languages are complete: whatever the game can say, and every text the interface asks for.
 {

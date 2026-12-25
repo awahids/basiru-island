@@ -17,7 +17,7 @@ import { keep, MIN_ZOOM, recall, rememberSound, type Brush, type Prompt, type St
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
 import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
-import { asleep, DAY_SECONDS, duty, pace, PLACE, shiftRate, type Duty } from "./daily";
+import { asleep, DAY_SECONDS, duty, pace, PLACE, postBy, shiftRate, type Duty } from "./daily";
 import { PRESENT } from "./dakon";
 import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene } from "./four";
 import { Herd } from "./herd";
@@ -66,6 +66,8 @@ type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boo
 type Spot = { a: number; b: number };
 /** Somebody without a name: a hired hand or a child. */
 type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; rest: number; tired: number };
+/** The two buildings with a keeper, as they stand at first. */
+const FIRST_SHRINE = { a: 50, b: 45.5, facing: 0 }, FIRST_MUSALA = { ...MUSALA_AT, facing: 1 };
 /** The middle of the village on the first island. */
 const HUB = { a: 53, b: 82 };
 /** The order in which the clothes of the hired hands are drawn. */
@@ -174,6 +176,7 @@ export class Engine {
   private readonly kids: Folk[] = [];
   /** Where people eat, shop, pray, learn, play and sleep, as things stand now. */
   private places: Partial<Record<Duty, Prop>> = {};
+  private shrine: Prop | null = null;
   private herd!: Herd;
   private shift = 0;
   private notes = "";
@@ -342,6 +345,7 @@ export class Engine {
     this.herd = new Herd(this.ground, () => { const { sprite, shade } = this.makeBody(); return { sprite, shade }; });
     this.herd.sync([...this.world.props.values()]);
     this.findPlaces();
+    for (const id of ["yuki", "hamid", "naya"] as const) this.bringHome(id);
     this.catchUp();
     this.showWorks(true);
     this.standLantern();
@@ -666,14 +670,19 @@ export class Engine {
   }
   /** Things of one kind the player added within ten tiles of someone's home. */
   private nearHome = (id: PersonId, item: ItemId): number => {
-    const { home } = PEOPLE[id];
+    const home = this.postOf(id);
     let n = 0;
     for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < 10) n++;
     return n;
   };
   /** Where the story has put somebody, if it has. */
   private moved(id: PersonId): Spot | null { return fourWhere(this.party > this.clock ? { four: { at: "eid", picks: {} } } : this.story, id, this.places.pray ?? MUSALA_AT) ?? whereIs(this.story, id); }
-  private homeOf(id: PersonId): Spot { return this.moved(id) ?? (id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : PEOPLE[id].home); }
+  private homeOf(id: PersonId): Spot { return this.moved(id) ?? (id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : this.postOf(id)); }
+  /** Where somebody lives and works. The keepers go with their building; without it they stay where it was, Yuki by the old lantern. */
+  private postOf(id: PersonId): Spot {
+    const { home } = PEOPLE[id], now = id === "yuki" ? this.shrine : id === "hamid" || id === "naya" ? this.places.pray : null;
+    return now ? postBy(home, id === "yuki" ? FIRST_SHRINE : FIRST_MUSALA, now) : home;
+  }
   /** Put someone at home, for example when they come back from a journey. */
   private bringHome(id: PersonId): void { const { w } = this.people.find((p) => p.id === id)!, h = this.homeOf(id); Object.assign(w, { a: h.a * TILE, b: h.b * TILE, way: [] }); w.settle(); }
   /** What somebody with a name does now. Whoever has something to tell waits where they can be found. */
@@ -1361,6 +1370,7 @@ export class Engine {
   private findPlaces(): void {
     const near = (p: Prop) => Math.hypot(p.a - HUB.a, p.b - HUB.b), props = [...this.world.props.values()].filter((p) => p.a < 100 && p.b < 118 && near(p) < 60 && (!isWork(p.item) || isDone(this.story.crew, p.item)));
     this.places = {};
+    this.shrine = props.filter((p) => p.item === "shrine").sort((p, q) => Math.hypot(p.a - FIRST_SHRINE.a, p.b - FIRST_SHRINE.b) - Math.hypot(q.a - FIRST_SHRINE.a, q.b - FIRST_SHRINE.b))[0] ?? null;
     for (const [d, items] of Object.entries(PLACE) as [Duty, readonly ItemId[]][]) for (const item of items) { const best = props.filter((p) => p.item === item).sort((p, q) => near(p) - near(q))[0]; if (best) { this.places[d] = best; break; } }
   }
   /** Where number `k` stands for this, in ground units, or null if there is no such place. */

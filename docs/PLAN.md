@@ -190,6 +190,7 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 
 ## Shrine and musala, and four seasons (fourth part)
 
+- Keepers go with their building when the player moves or turns it (`postBy`): Pak Hamid and Naya with the musala, Yuki with the shrine. Favours "near" it count from the new place. Without the building they return to where it stood at first, so Yuki keeps the old lantern company.
 - Both stand on the first island: the old shrine with Yuki, and the musala with Pak Hamid (`MUSALA_AT`), a building of its own (`musalaSolids`). The drum hangs there. The shrine has no bell.
 - `src/engine/four.ts` holds the script in both languages and its rules: `FOUR` the order, `cue()` what moves each step on, `fourTurn()` the only way forward, `fourWhere()` where people gather. Checked end to end for every answer.
 - It begins 40 s after the ash year is over, at home, in the morning. Each story starts in its season: the first teacher (spring), the last deer (summer), a wedding between two islands (autumn), the month of fasting and the feast (winter into spring).

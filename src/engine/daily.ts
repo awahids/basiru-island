@@ -32,6 +32,13 @@ export const PLACE: Partial<Record<Duty, readonly ItemId[]>> = {
   eat: ["warung", "stall"], shop: ["market", "lapak"], pray: ["musala"], play: ["playground", "bench"], recess: ["school", "musala"], learn: ["school", "musala"], home: ["lodge", "farmhouse"],
 };
 
+/** Keepers stand by their building. Where that is once the player has moved or turned it: `at` is the post beside the building as it stood at first. */
+type Stand = { a: number; b: number; facing: number };
+export function postBy(at: { a: number; b: number }, first: Stand, now: Stand): { a: number; b: number } {
+  const da = at.a - first.a, db = at.b - first.b, turned = (first.facing + now.facing) % 2;
+  return { a: now.a + (turned ? db : da), b: now.b + (turned ? da : db) };
+}
+
 /** A working day of the shared store is a minute long. It only runs in working hours, and faster there, so that a whole day of the clock brings in as much as before.
  *  With the clock standing still it runs at its own pace by day, and not at all by night. */
 export function shiftRate(hour: number, passing: boolean): number {
