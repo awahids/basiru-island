@@ -6,6 +6,7 @@ import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
 import { answers, ashOn } from "../engine/ash";
+import { fourAim, fourAnswers, past } from "../engine/four";
 import { aim, goal, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
 import { t } from "../lang";
 import { chosen, METER_NAMES, METERS, NODE_IDS, PEOPLE_COUNT, support, VOICES, type Meter } from "../engine/rule";
@@ -102,7 +103,7 @@ export function Aim({ onClick }: { onClick: () => void }) {
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act || !story.tale.step) return null;
   const who = act.matter()?.who;
-  const a = ashOn(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
+  const a = ashOn(story) || fourAim(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
   return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${goal(story)}`}>{goal(story)}{a && <b> {a.have}/{a.need}</b>}</button></>;
 }
 function Journal() {
@@ -110,12 +111,13 @@ function Journal() {
   return (
     <>
       <h2>{t("Journal")}</h2>
-      <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the musala, and waits for evening.")}</>}</p>
+      <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the shrine, and waits for evening.")}</>}</p>
       {tale.reason && tale.chapter < 8 && <p>{objective(tale)}. {tale.chapter === 2 && !story.boat && t("It costs {n} coins.", { n: BOAT_PRICE })}</p>}
-      {ashOn(story) && <p className="matter">{goal(story)}.</p>}
+      {(ashOn(story) || fourAim(story)) && <p className="matter">{goal(story)}.</p>}
       {story.ash.at !== "calm" && !!answers(story).length && <><h2>{t("The ash year")}</h2><ul className="voices">{answers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
+      {!!fourAnswers(story).length && <><h2>{t("Four seasons")}</h2><ul className="voices">{fourAnswers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
       <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{t(tale.lights.includes(id) ? SIDES[id]! : PEOPLE[id].name)}</li>)}</ul>
-      <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}{story.ash.at === "done" && <button onClick={() => act?.read("ash:after")}>{t("Her last letter")}</button>}</div>
+      <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}{story.ash.at === "done" && <button onClick={() => act?.read("ash:after")}>{t("Her last letter")}</button>}{past(story.four, "done") && <button onClick={() => act?.read("four:eid")}>{t("The day of the feast")}</button>}</div>
     </>
   );
 }

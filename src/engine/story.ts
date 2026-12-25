@@ -1,4 +1,5 @@
 import { freshAsh, goodAsh, type Ash } from "./ash";
+import { freshFour, goodFour, type Four } from "./four";
 import { FISH, FISH_IDS, type FishId } from "../art/fish";
 import { hash } from "../art/noise";
 import { t } from "../lang";
@@ -10,7 +11,7 @@ import { freshTale, REASON_IDS, type Tale } from "./tale";
 
 /** The people of the village. `who` picks the outfit; `home` is where they potter about, in tiles. */
 export const PEOPLE = {
-  yuki: { name: "Yuki", role: "keeper of the musala", who: 4, home: { a: 51.4, b: 49.6 } },
+  yuki: { name: "Yuki", role: "shrine keeper", who: 4, home: { a: 51.4, b: 49.6 } },
   jiro: { name: "Old Jiro", role: "retired fisherman", who: 2, home: { a: 61.6, b: 55.8 } },
   haru: { name: "Haru", role: "gardener", who: 1, home: { a: 56.5, b: 73.2 } },
   mika: { name: "Mika", role: "rice farmer", who: 3, home: { a: 77, b: 82 } },
@@ -28,6 +29,9 @@ export const PEOPLE = {
   siti: { name: "Ina Siti", role: "keeper of the rice barns", who: 15, home: { a: BARNS.a + 3, b: BARNS.b + 2.4 } },
   /** These two move in when the hamlet becomes a village, and the village a harbour town. */
   laila: { name: "Laila", role: "weaver", who: 22, home: { a: 49.5, b: 82.5 } },
+  hamid: { name: "Pak Hamid", role: "keeper of the musala", who: 29, home: { a: 46.2, b: 66.6 } },
+  /** Haru's sister. She comes back from the city after the ash year. */
+  naya: { name: "Naya", role: "teacher", who: 30, home: { a: 45.8, b: 64.4 } },
   daeng: { name: "Pak Daeng", role: "harbour master", who: 23, home: { a: 37.5, b: 104.5 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
@@ -47,9 +51,9 @@ export type Request = { need: Need; ask: string; thanks: string; coins: number }
 
 const REQUESTS: Record<PersonId, Request[]> = {
   yuki: [
-    { need: { kind: "did", what: "bell", n: 1 }, coins: 10, ask: "Welcome! Would you beat the drum at the musala? The whole island tells the time by it.", thanks: "What a deep sound. The birds heard it too." },
-    { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 25, ask: "The path gets dark at night. Could you set up two stone lanterns near the musala?", thanks: "Now nobody will trip on the steps. Thank you." },
-    { need: { kind: "near", item: "sakura", n: 3 }, coins: 35, ask: "I dream of more blossom here. Would you plant three sakura near the musala?", thanks: "It smells like spring already." },
+    { need: { kind: "did", what: "bell", n: 1 }, coins: 10, ask: "Welcome! Would you do something for Pak Hamid? He has hurt his shoulder. Beat the drum at the musala, down the steps and to the west. The whole island tells the time by it.", thanks: "What a deep sound. The birds heard it too." },
+    { need: { kind: "near", item: "stoneLantern", n: 2 }, coins: 25, ask: "The path gets dark at night. Could you set up two stone lanterns near the shrine?", thanks: "Now nobody will trip on the steps. Thank you." },
+    { need: { kind: "near", item: "sakura", n: 3 }, coins: 35, ask: "I dream of more blossom here. Would you plant three sakura near the shrine?", thanks: "It smells like spring already." },
   ],
   jiro: [
     { need: { kind: "fish", fish: "any", n: 1 }, coins: 12, ask: "My old hands shake too much to fish. Catch me anything you like. Wait for the real bite!", thanks: "Ha! You have the touch." },
@@ -125,6 +129,16 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "near", item: "berugak", n: 1 }, coins: 45, ask: "A loom needs a floor, a roof and people walking past with gossip. Would you build a berugak near my house?", thanks: "Four people sat down before I'd hung up my thread. I'll never be alone or finished again." },
     { need: { kind: "rice", n: 6 }, coins: 34, ask: "Six bundles of rice. I starch the warp with rice water, and then I eat the rest. Nothing is wasted.", thanks: "The next cloth has a small boat in it. That's you. You're the one leaning the wrong way." },
   ],
+  hamid: [
+    { need: { kind: "near", item: "fox", n: 1 }, coins: 26, ask: "People wash before they pray, and here they queue at the well. One more water jar near the musala would help. You'll find it under Build.", thanks: "Cool, clean, and with a ladle. You've no idea how happy a ladle can make an old man." },
+    { need: { kind: "fish", fish: "any", n: 3 }, coins: 28, ask: "The children stay for supper after reading, and they've noticed that I can't cook. Three fish of any kind?", thanks: "They asked if you are coming tomorrow, too. I tried not to take it personally." },
+    { need: { kind: "near", item: "paperLantern", n: 2 }, coins: 32, ask: "The way home from evening prayer is dark. Two paper lanterns near the musala, so that people linger and talk?", thanks: "They lingered until ten. Half of this island's quarrels were settled under that lamp." },
+  ],
+  naya: [
+    { need: { kind: "near", item: "bench", n: 2 }, coins: 32, ask: "I've got five children and one step to sit on. Two benches near the musala, please. Low ones. No, any will do, they grow.", thanks: "Now they fight over who sits in front. In the city they fought over who sits at the back." },
+    { need: { kind: "fish", fish: "ika", n: 1 }, coins: 44, ask: "A squid, please. For the lesson. We need the ink, and I'd like them to see that a book begins with something slippery.", thanks: "Everybody is blue. They wrote their names on the paper, on the table and on Haru." },
+    { need: { kind: "near", item: "flowers", n: 4 }, coins: 30, ask: "We're counting petals tomorrow. Four flower patches near the musala? It's for arithmetic. Mostly.", thanks: "Eight, thirteen, twenty-one. The little ones found it before I'd said a word." },
+  ],
   daeng: [
     { need: { kind: "near", item: "paperLantern", n: 3 }, coins: 36, ask: "I have listed what this harbour lacks. The list is long, so we begin with light. Three paper lanterns near my post.", thanks: "Item one: done. You've no idea how rarely I write that." },
     { need: { kind: "fish", fish: "ika", n: 2 }, coins: 70, ask: "A captain wagers that nobody here can catch two squid. I don't wager. I merely wrote his name down. Two squid, please.", thanks: "He paid. He also apologised to the squid. A strange man." },
@@ -166,10 +180,12 @@ export type Story = {
   crew: Crew;
   /** The ash year, the third part of the story. */
   ash: Ash;
+  /** Four seasons, the fourth part. */
+  four: Four;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(), four: freshFour(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -249,11 +265,12 @@ export function loadStory(): Story {
       s.did = { ...fresh.did, ...s.did };
       s.crew = { ...fresh.crew, ...s.crew, hands: { ...fresh.crew.hands, ...s.crew?.hands }, skill: { ...fresh.crew.skill, ...s.crew?.skill } };
       s.ash = { ...fresh.ash, ...s.ash };
+      s.four = { ...fresh.four, ...s.four };
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash);
+      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash) && goodFour(s.four);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }

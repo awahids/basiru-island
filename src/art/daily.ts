@@ -1,6 +1,6 @@
 import { DIRECTIONS, egg } from "./critters";
 import { selOut } from "./bitmap";
-import { box, decal, gableRoof, render, type Solid, type Sprite } from "./iso";
+import { box, decal, gableRoof, hipRoof, render, type Solid, type Sprite } from "./iso";
 import { R } from "./palette";
 import { tileCourses } from "./shrine";
 
@@ -12,6 +12,44 @@ const table = (a: number, b: number): Solid[] => [
   leg(a - 9, b, 8), leg(a + 9, b, 8), box(a - 11, a + 11, b - 4, b + 4, 8, 9.6, (p, q, _z, f) => (f !== "top" ? wood[f === "left" ? 2 : 1] : Math.hypot(mod(p - a + 11, 7.4) - 3.7, q - b) < 1.9 ? plaster[4] : Math.hypot(mod(p - a + 11, 7.4) - 3.7, q - b) < 2.6 ? lacquer[2] : wood[mod(Math.floor(q), 3) ? 4 : 3])),
   leg(a - 8, b + 8, 4), leg(a + 8, b + 8, 4), box(a - 10, a + 10, b + 6.6, b + 9.4, 4, 5.4, (_a, _b, _z, f) => wood[f === "top" ? 3 : 1]),
 ];
+
+/** The musala: a low wooden hall under two roofs, one above the other, with the big drum on its porch. Built new; it borrows nothing from the shrine. */
+export const MUSALA = { F: 25, D: 24, tall: 72 };
+export function musalaSolids(lit: boolean): Solid[] {
+  const { F, D } = MUSALA, { conifer } = R, floor = 7, top = 32, w = 17, front = 11;
+  const slate = (r: number, z0: number, z1: number, at = 0): Solid => {
+    const s = hipRoof(r, z0, z1, () => 1);
+    return { ...s, paint: (a, b) => { const x = Math.abs(a), y = Math.abs(b), run = r - Math.max(x, y), side = y > x ? (b > 0 ? 1 : 0) : a > 0 ? 0 : 1, row = mod(run, 4), u = y > x ? a : b; if (Math.abs(x - y) < 1 && a > 0 && b > 0) return conifer[4]; if (run < 1.6) return wood[side ? 4 : 2]; return row > 3.1 || mod(Math.floor(u + Math.floor(run / 4) * 3 + at), 6) < 1 ? conifer[side ? 1 : 0] : conifer[side ? 3 : 2]; } };
+  };
+  const wall: Solid["paint"] = (a, b, z, f) => {
+    const left = f === "left", u = left ? a : b, h = z - floor;
+    if (h > 22 || h < 1.4 || Math.abs(Math.abs(u) - w + 1) < 1) return wood[left ? 3 : 1];
+    // Pointed windows with a lattice, and on the front a door.
+    const door = left && Math.abs(u) < 4.6 && h < 17 - Math.abs(u) * 0.5;
+    if (door) return Math.abs(u) > 3.6 || h > 15.6 - Math.abs(u) * 0.5 ? wood[4] : lit ? paper[Math.abs(u) < 1 ? 3 : 2] : bark[1];
+    const c = Math.abs(Math.abs(u) - 10.4), open = c < 3 && h > 4 && h < 15 - c * 0.9;
+    if (open) return c > 2.2 || h < 5 ? wood[4] : mod(Math.floor(u), 2) || mod(Math.floor(h), 3) === 0 ? (lit ? paper[1] : conifer[2]) : lit ? paper[3] : bark[1];
+    return plaster[left ? 4 : 2];
+  };
+  const post = (a: number, b: number) => box(a - 1.2, a + 1.2, b - 1.2, b + 1.2, floor, top + 1, beam), gold = [maple[2], maple[3], maple[4], paper[2], paper[2]];
+  return [
+    box(-F, F, -D, D, 0, 3.4, (a, b, z, f) => (f === "top" ? stone[4] : mod(Math.floor(f === "left" ? a : b) + Math.floor(z / 2) * 4, 8) < 1 ? stone[1] : stone[f === "left" ? 3 : 2])),
+    box(-7, 7, D - 2, D + 5, 0, 2.2, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 3 : 1]),
+    { ...box(-F + 3, F - 3, -D + 3, D - 3, 3.4, floor, (a, _b, _z, f) => (f === "top" ? wood[mod(Math.floor(a), 5) ? 4 : 3] : wood[f === "left" ? 2 : 1])), dry: true },
+    box(-w, w, -D + 5, front, floor, top, wall),
+    ...[-F + 5, -8, 8, F - 5].map((a) => post(a, D - 5)), post(F - 5, -D + 6), post(F - 5, 0),
+    // The drum: a hollow trunk with a hide on each end, on a low stand.
+    ...[-14.5].flatMap((a) => [
+      ...[0, 1, 2, 3].map((k) => egg(a, front + 3 + k * 1.8, floor + 7, 4.4, 4.4, [bark[1], wood[1], wood[2], wood[2], wood[3]])),
+      decal("b", front + 12, (u, z) => { const d = Math.hypot(u - a, z - floor - 7); return d < 3.4 ? plaster[d < 1.2 ? 3 : 4] : d < 4.6 ? wood[mod(Math.floor(Math.atan2(z - floor - 7, u - a) * 3), 2) ? 1 : 4] : 0; }),
+      box(a - 4, a + 4, front + 8, front + 10, floor, floor + 2.6, beam),
+    ]),
+    slate(F + 3, top, top + 13), box(-9, 9, -9, 9, top + 6, top + 16, (a, b, z, f) => (z > top + 14.4 ? wood[3] : mod(Math.floor(f === "left" ? a : b), 4) < 1 ? wood[f === "left" ? 3 : 1] : lit ? paper[2] : plaster[f === "left" ? 4 : 2])),
+    slate(14, top + 15, top + 27, 2), egg(0, 0, top + 28, 1.6, 1.7, gold), egg(0, 0, top + 31, 1, 1.4, gold),
+    // The crescent, turned to whoever comes up the path.
+    { hit: (A, B) => ({ z: (0.5 - A - B) / 2, face: "left" }), paint: (a, b, z) => { const u = (a - b) / 1.6, v = z - top - 35.4, d = Math.hypot(u, v); return Math.abs(a + b - 0.5) < 1 && d < 3 && Math.hypot(u - 0.9, v - 1.1) > 2.3 ? paper[2] : 0; } },
+  ];
+}
 
 /** The eating house: woven walls, an open counter with dishes, two tables outside. */
 const RED = [maple[0], maple[0], maple[1], maple[2], maple[3], maple[3]];
@@ -88,13 +126,13 @@ export const GRAZE = 5;
 /** Deer and rabbits. Frame 0 stands and listens, 1..4 run, 5 grazes. Deer of design 1 carry antlers. */
 export function beastSprite(kind: Beast, dir: number, frame: number, variant = 0): Sprite {
   const t = (dir / DIRECTIONS) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), eat = frame === GRAZE, step = [0, 1, 0, -1, 0, 0][frame], white = [plaster[2], plaster[3], plaster[4], plaster[4], plaster[4]], ink = [bark[0], bark[0], bark[0], bark[0], bark[0]];
-  const put = (coat: number[]) => (a: number, b: number, z: number, r: number, rz: number, ramp = coat, bias = 0) => egg((a * c - b * s) * big, (a * s + b * c) * big, z * big, r * big, rz * big, ramp, bias), big = kind === "rabbit" ? 1.4 : 1;
+  const put = (coat: number[]) => (a: number, b: number, z: number, r: number, rz: number, ramp = coat, bias = 0) => egg((a * c - b * s) * big, (a * s + b * c) * big, z * big, r * big, rz * big, ramp, bias), big = kind === "rabbit" ? 1.4 : variant === 2 ? 0.62 : 1;
   if (kind === "rabbit") {
     const e = put(variant % 2 ? [stone[1], stone[2], plaster[2], plaster[3], plaster[4]] : [wood[0], wood[1], wood[3], sand[2], sand[3]]), up = [0, 1.4, 2.8, 1.2, 0.2, 0][frame], h = eat ? -1.2 : 0;
     const out = render([e(-1.2, 0, 2.6 + up, 2.4, 2.3), e(0.6, 0, 2.7 + up, 1.9, 2), e(2.6, 0, 4.4 + up + h, 1.6, 1.5), e(2, 0.8, 7 + up + h, 0.6, 1.9), e(2, -0.8, 7 + up + h, 0.6, 1.9), e(-3.5, 0, 3.2 + up, 1, 1, white), e(3.7, 0.8, 4.8 + up + h, 0.4, 0.5, ink), e(3.7, -0.8, 4.8 + up + h, 0.4, 0.5, ink)], 28, 28, 14, 21);
     return { ...out, bmp: selOut(out.bmp, 0, -1) };
   }
-  const e = put([bark[1], wood[1], wood[2], wood[3], sand[2]]), up = Math.abs(step) * 1.6;
+  const e = put(variant === 2 ? [wood[1], wood[2], wood[3], sand[2], plaster[3]] : [bark[1], wood[1], wood[2], wood[3], sand[2]]), up = Math.abs(step) * 1.6;
   const limb = (a: number, b: number, k: number) => e(a + step * k * 3.4, b, 4 + (step * k > 0 ? 1.4 : 0), 0.95, 4.4, undefined, -1);
   const head = eat ? [[7, 0, 9.4, 1.6, 2.4], [8.8, 0, 5.6, 1.4, 2.2], [10, 0, 3, 1.7, 1.5], [11.4, 0, 2.2, 1, 0.9]] : [[5.8, 0, 13.6, 1.8, 3.2], [7, 0, 17, 1.4, 2.4], [8.2, 0, 19.4, 1.9, 1.7], [10, 0, 18.6, 1.1, 1]];
   const [ha, , hz] = head[2], horn = [bark[2], wood[3], sand[2], sand[3], sand[3]];

@@ -11,22 +11,25 @@ export type Duty = "home" | "work" | "eat" | "shop" | "pray" | "play" | "learn" 
 export type Kind = "hand" | "resident" | "kid";
 const LUNCH = { from: 11.75, half: 12.75, to: 13.75 }, DUSK = 16.5, MAGHRIB = { from: 18, to: 18.8 };
 /** `k` tells people apart, so that they do not all stand in one queue. */
-export function duty(kind: Kind, hour: number, k: number): Duty {
+/** In the month of fasting grown-ups rest at noon instead of eating, everybody eats together at dusk, and the prayers after that are long. */
+export function duty(kind: Kind, hour: number, k: number, fast = false): Duty {
   const inside = (from: number, to: number) => hour >= from && hour < to;
-  if (inside(MAGHRIB.from, MAGHRIB.to)) return "pray";
+  if (fast && inside(MAGHRIB.from, MAGHRIB.to)) return "eat";
+  if (inside(MAGHRIB.from, MAGHRIB.to) || (fast && inside(MAGHRIB.to, 20))) return "pray";
   if (kind === "kid") {
     if (inside(LUNCH.from, LUNCH.half)) return "eat";
     return inside(6.25, 9.25) || inside(9.85, LUNCH.from) ? "learn" : inside(9.25, 9.85) ? "recess" : inside(LUNCH.half, MAGHRIB.from) ? "play" : "home";
   }
-  if (inside(LUNCH.from, LUNCH.half)) return k % 2 ? "eat" : "pray";
-  if (inside(LUNCH.half, LUNCH.to)) return k % 2 ? "shop" : "eat";
+  const rest = kind === "hand" ? "home" : "post";
+  if (inside(LUNCH.from, LUNCH.half)) return k % 2 ? (fast ? rest : "eat") : "pray";
+  if (inside(LUNCH.half, LUNCH.to)) return k % 2 ? "shop" : fast ? rest : "eat";
   if (inside(DUSK, MAGHRIB.from)) return k % 3 ? "play" : "shop";
   if (kind === "resident") return "post";
   return inside(6, DUSK) ? "work" : "home";
 }
 /** Where that is, best place first. A public work counts only once it is finished. */
 export const PLACE: Partial<Record<Duty, readonly ItemId[]>> = {
-  eat: ["warung", "stall"], shop: ["market", "lapak"], pray: ["shrine"], play: ["playground", "bench"], recess: ["school", "shrine"], learn: ["school", "shrine"], home: ["lodge", "farmhouse"],
+  eat: ["warung", "stall"], shop: ["market", "lapak"], pray: ["musala"], play: ["playground", "bench"], recess: ["school", "musala"], learn: ["school", "musala"], home: ["lodge", "farmhouse"],
 };
 
 /** A working day of the shared store is a minute long. It only runs in working hours, and faster there, so that a whole day of the clock brings in as much as before.

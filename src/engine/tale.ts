@@ -1,6 +1,7 @@
 import { t as tr } from "../lang";
 import { rulePages, type RuleScene } from "./rule";
 import { ashAim, ashOn, ashPages, ashScene, type AshScene } from "./ash";
+import { fourAim, fourPages, fourScene, past, type FourScene } from "./four";
 import { BOAT_PRICE, type PersonId, type Story } from "./story";
 
 /** The main story. Four people each hold one side of a question; the player's answer becomes a long-term aim. */
@@ -33,7 +34,9 @@ export type Tale = {
 /** What someone has to say before anything else, if the story has reached them. */
 export function talkScene(s: Story, id: PersonId): SceneId | null {
   const { tale: t } = s, stage = s.people[id].stage, ash = ashScene(s, id);
-  if (ash) return ash;
+  if (ash && !ash.startsWith("hello:")) return ash;
+  const four = fourScene(s, id);
+  if (four || ash) return four ?? ash;
   if (id === "yuki" && t.step === 1) return "welcome";
   if (lightReady(s, id)) return `light:${id}`;
   if (id === "kenji" && !s.boat) return "boat";
@@ -45,7 +48,7 @@ export function talkScene(s: Story, id: PersonId): SceneId | null {
 }
 /** Sayo is away until the second lantern burns, waits on Quiet Isle, and then comes home. */
 /** Laila and Pak Daeng come as the place grows. */
-export const isHere = (s: Story, id: PersonId): boolean => ((id === "sayo" || id === "isamu") && s.ash.at === "cross" ? false : id === "sayo" && s.ash.at === "isamu" ? false : id === "laila" ? s.crew.rank > 0 : id === "daeng" ? s.crew.rank > 1 : id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
+export const isHere = (s: Story, id: PersonId): boolean => ((id === "sayo" || id === "isamu") && s.ash.at === "cross" ? false : id === "sayo" && s.ash.at === "isamu" ? false : id === "naya" ? past(s.four, "naya") : id === "laila" ? s.crew.rank > 0 : id === "daeng" ? s.crew.rank > 1 : id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
 export const freshTale = (): Tale => ({ step: 0, lights: [], reason: null, base: 0, tier: 0, caught: 0, reaped: 0, chapter: 0, keeps: [], word: null, told: 0 });
 
 /** What each light stands for. */
@@ -63,14 +66,14 @@ export function aim(s: Story, placed: number): { have: number; need: number } | 
   return { have: Math.max(0, Math.min(need, deeds(s, reason, placed) - base)), need };
 }
 export const objective = (t: Tale): string =>
-  t.step < 2 ? tr("Find Yuki at the musala") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
+  t.step < 2 ? tr("Find Yuki at the shrine") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
     : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 /** What the whole story asks for now, whichever part it is in. */
-export const goal = (s: Story): string => { if (!ashOn(s)) return objective(s.tale); const a = ashAim(s.ash); return tr(a.text, a.vars); };
+export const goal = (s: Story): string => { const a = ashOn(s) ? ashAim(s.ash) : fourAim(s); return a ? tr(a.text, a.vars) : objective(s.tale); };
 
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene;
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene | FourScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -135,9 +138,9 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
-type TaleScene = Exclude<SceneId, RuleScene | AshScene>;
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene>;
 function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }
@@ -154,7 +157,7 @@ function written(id: TaleScene, t: Tale): Page[] {
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",
       "There is a word you should know: basiru. Today we build yours, tomorrow someone else's. Every roof on this island went up that way, mine too. When something is too heavy for you, say it out loud, and somebody will come.",
-      "Someone must mind the island while I'm away. The old lantern by the musala has gone dark, and matches won't help. It doesn't burn oil. It burns an answer.",
+      "Someone must mind the island while I'm away. The old lantern by the shrine has gone dark, and matches won't help. It doesn't burn oil. It burns an answer.",
       "The question is a small one: why do you get up in the morning? I asked you once, and you said, \"Because the alarm rings.\" Stay until you have a better one.");
     case "welcome": return said("yuki",
       "You must be Sayo's grandchild. You stand just like her, as if the ground were about to ask you something.",
@@ -176,7 +179,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "sit": return [{ from: null, text: tr("The lantern burns steadily. Your answer was: \"{say}.\" Is it still true?", { say: tr(REASONS[t.reason!].say) }), choices: [{ id: "keep", text: "Yes, it still is" }, ...REASON_CHOICES.filter((c) => c.id !== t.reason)] }];
     // --- the second part
     case "view": return [
-      ...said(null, "From up here you can see everything: the musala, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
+      ...said(null, "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
         "Wedged under the gate is a biscuit tin. Inside is a notebook, in your grandmother's hand."),
       ...said("pen", "My brother Isamu rowed away when he was nineteen. I called him selfish, and he didn't turn round. That night I lit the lantern to say I was sorry. Across the water, he lit his.",
         "We said good night like that for fifty years. Then, ten winters ago, his light stopped. I've lit mine every evening all the same. I think he is still angry with me."),

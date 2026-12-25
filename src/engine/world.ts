@@ -544,7 +544,13 @@ function archipelago(old: World): World {
     for (const [id, p] of props) if (["bush", "rocks", "flowers"].includes(p.item) && Math.hypot(p.a - a, p.b - b) < (item === "buffalo" ? 1 : 2.4)) props.delete(id);
     add(item, a, b, v, f);
   }
+  // Every release that seeds objects starts a new block: what a player placed counts on from the end of the one before.
+  next = 9 * LATER;
+  for (const [id, p] of props) if (["bush", "rocks", "flowers", "cedar"].includes(p.item) && Math.abs(p.a - MUSALA_AT.a - 1) < 4 && Math.abs(p.b - MUSALA_AT.b) < 3) props.delete(id);
+  add("musala", MUSALA_AT.a, MUSALA_AT.b, 0, 1); add("fox", MUSALA_AT.a + 2.6, MUSALA_AT.b - 2.2, 0, 1);
   return w;
 }
+/** The musala of the first island, beside the path across from the market. */
+export const MUSALA_AT = { a: 42.8, b: 66.2 };
 /** The other lantern of the story. */
 export const SECOND = { a: 146.5, b: 129 };

@@ -9,7 +9,8 @@ import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
 import { about } from "../src/engine/herd";
 import { duty, pace, shiftRate } from "../src/engine/daily";
-import { answers, ashOn, ashScene, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
+import { cue, fasting, fourAim, fourAnswers, fourScene, fourTurn, fourWhere, goodFour, type FourScene } from "../src/engine/four";
+import { answers, ashOn, ashScene, freshAsh, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
@@ -18,7 +19,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
 import { missing, setLang, t as tr } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
-import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page } from "../src/engine/tale";
+import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { beds, build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
@@ -208,7 +209,31 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring" }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
   assert(hunt(1).low > 60 && !hunt(1).scarce); assert(hunt(5).low < 20 && hunt(5).scarce); assert(about(80, 13) === 13 && about(15, 13) < 4 && about(0, 13) === 1);
   const s = freshStory(), { hunter: _h, ...hands } = { ...s.crew.hands, fisher: 2 }, { hunter: _j, ...skill } = s.crew.skill, { game: _g, ...crew } = { ...s.crew, hands, skill }; store.set("pixel-island-story", JSON.stringify({ ...s, coins: 55, crew })); const now = loadStory(); assert(now.coins === 55 && now.crew.hands.hunter === 0 && now.crew.hands.fisher === 2 && now.crew.game === 80);
-  const w = seededWorld(); for (const item of ["warung", "playground", "shrine"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);
+  const w = seededWorld(); for (const item of ["warung", "playground", "shrine", "musala"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);
+}
+
+// Four seasons: from the first cloud to the feast, with every answer; both languages fit the card.
+{
+  const base: Story = { ...freshStory(), boat: true, ash: { ...freshAsh(), at: "done", back: true }, tale: { ...freshStory().tale, step: 4, reason: "care", chapter: 8 } }, seen = new Set<string>();
+  let words = 0, ends = 0; const said = new Set<string>();
+  const show = (s: Story, id: FourScene) => { let out: Page[] = []; for (const lang of ["en", "id"] as const) { setLang(lang); out = scene(id, s); for (const q of out) { assert(q.text.length > 2 && q.text.length < 300, `${lang} ${id} ${q.text.length}: ${q.text}`); assert(!/[{}]|undefined/.test(q.text), q.text); q.choices?.forEach((c) => assert(c.text.length < 95, c.text)); if (lang === "id" && !said.has(q.text)) { said.add(q.text); words += q.text.split(" ").length; } } } assert(out.slice(0, -1).every((q) => !q.choices)); seen.add(id); return out; };
+  for (let k = 0; k < 3; k++) for (const [udin, night, stage] of [["carry", "help", 0], ["cart", undefined, 3]] as const) {
+    let s: Story = { ...base, ash: { ...base.ash, picks: { udin } }, rule: { ...base.rule, picks: night ? { night } : {} }, people: { ...base.people, mika: { ...base.people.mika, stage } } }, n = 0;
+    while (s.four.at !== "done") {
+      assert(n++ < 30 && goodFour(s.four)); const c = cue(s)!; assert(c, s.four.at);
+      if ("talk" in c.by) { assert.equal(talkScene(s, c.by.talk), `four:${c.scene}`); assert(isHere(s, c.by.talk)); }
+      if (!("wait" in c.by)) assert(fourAim(s) && goal(s).length > 8 && !/[{}]/.test(goal(s)), `no aim at ${s.four.at}`);
+      const choices = show(s, `four:${c.scene}`).at(-1)!.choices; if (choices) assert(choices.length === 3 && fourTurn(s.four, `four:${c.scene}`) === s.four);
+      s = { ...s, four: fourTurn(s.four, `four:${c.scene}`, choices?.[k].id) };
+    }
+    setLang("id"); assert.equal(fourAnswers(s).length, 7); show(s, "four:eid"); ends++;
+  }
+  assert(fourScene(freshStory(), "naya") === null && !isHere(freshStory(), "naya") && !isHere(base, "naya"));
+  const at = { a: 40, b: 60 }, spots = PERSON_IDS.map((p) => fourWhere({ four: { at: "eid", picks: {} } }, p, at)!); assert(spots.every(Boolean) && spots.every((p, i) => spots.every((q, j) => i === j || Math.hypot(p.a - q.a, p.b - q.b) > 0.8)), "two people on one spot");
+  assert(fasting({ at: "table", picks: {} }) && !fasting({ at: "eid", picks: {} }) && !fasting({ at: "hilal", picks: {} }));
+  for (let h = 5; h < 17.9; h += 0.25) for (let k = 0; k < 6; k++) assert(duty("hand", h, k, true) !== "eat" && duty("resident", h, k, true) !== "eat", "eats by day"); assert(duty("hand", 18.2, 1, true) === "eat" && duty("hand", 19.2, 1, true) === "pray");
+  const { four: _f, ...old } = { ...base, coins: 66 }, { hold: _h, ...crew } = old.crew, { hamid: _p, naya: _n, ...people } = old.people; store.set("pixel-island-story", JSON.stringify({ ...old, crew, people })); const now = loadStory(); assert(now.coins === 66 && now.four.at === "quiet" && now.crew.hold === 15 && now.people.hamid.stage === 0);
+  console.log(`four seasons: ${ends} ways to the end, ${seen.size} scenes, ${words} Indonesian words`); setLang("en");
 }
 
 // The ash year: every path from the first signal to the last letter, for every kind of ending of the year before; texts fit the card and exist in both languages.
@@ -318,7 +343,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   setLang("id");
   for (const id of PERSON_IDS) for (let stage = 0; stage < 60; stage++) requestOf(id, stage);
   for (const id of ITEMS) tr(def(id).name);
-  for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of f === "ash.ts" ? [] : readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
+  for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of f === "ash.ts" || f === "four.ts" ? [] : readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
   assert.deepEqual([...missing], [], "texts without Indonesian");
   setLang("en");
 }

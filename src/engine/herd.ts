@@ -22,6 +22,8 @@ export type Around = {
   /** 0..100: how much wildlife there is left. */
   game: number;
   calm: boolean;
+  /** The story: only one deer is left, and whether its fawn has been seen. */
+  last: boolean; fawn: boolean;
   seen(a: number, b: number, margin: number): boolean; mat(a: number, b: number): number; caught(w: Walker): void;
 };
 /** How many wild animals of the first island are about, of `all`. */
@@ -30,23 +32,30 @@ const PACE = { buffalo: { walk: 16, run: 74 }, deer: { walk: 20, run: 104 }, rab
 /** kind, how many, the middle of where they live in tiles, how far around it, on the first island or not */
 const WILD: [Animal["kind"], number, number, number, number, boolean][] = [
   ["deer", 3, 40, 62, 9, true], ["deer", 2, 73, 72, 7, true], ["rabbit", 3, 44, 79, 8, true], ["rabbit", 3, 72, 92, 9, true], ["rabbit", 2, 59, 53, 5, true],
+  // The fawn of the last deer. It is only there once the player has seen it.
+  ["deer", 1, 41, 63, 3, true],
   ["deer", 5, ARUNIKA.a + 3, ARUNIKA.b + 6, 9, false], ["rabbit", 3, QUIET.a, QUIET.b + 3, 7, false], ["rabbit", 3, HARBOR.a - 6, HARBOR.b + 3, 7, false], ["deer", 4, 225, 76, 9, false], ["rabbit", 3, 238, 60, 8, false],
 ];
+
+/** Its number in the list above. */
+const FAWN = 13;
 
 /** Buffalo, deer and rabbits. They only think while somebody can see them. */
 export class Herd {
   readonly beasts: Animal[] = [];
   /** Seconds until a hunter needs the next one. */
   private pause = 0;
+  /** The deer the story is about. */
+  get lastDeer(): Walker { return this.beasts[0].w; }
   constructor(private readonly ground: Ground, private readonly make: () => { sprite: PixiSprite; shade: PixiSprite }) {
     let n = 0;
     for (const [kind, many, a, b, range, hunted] of WILD) for (let k = 0; k < many; k++, n++) {
       const t = hash(n, 1, 900) * 6.28, r = Math.sqrt(hash(n, 2, 900)) * range;
-      this.add(kind, k, { a: (a + Math.cos(t) * r) * TILE, b: (b + Math.sin(t) * r) * TILE }, range * TILE * 0.6, null, hunted);
+      this.add(kind, n === FAWN ? 2 : k % 2, { a: (a + Math.cos(t) * r) * TILE, b: (b + Math.sin(t) * r) * TILE }, range * TILE * 0.6, null, hunted);
     }
   }
   private add(kind: Animal["kind"], look: number, home: Spot, range: number, prop: number | null, hunted = false): void {
-    this.beasts.push({ kind, look: look % 2, w: new Walker(this.ground, home.a, home.b), ...this.make(), home, range, mood: "graze", left: Math.random() * 6, heading: 0, prop, hunted, here: true, chased: 0 });
+    this.beasts.push({ kind, look, w: new Walker(this.ground, home.a, home.b), ...this.make(), home, range, mood: "graze", left: Math.random() * 6, heading: 0, prop, hunted, here: true, chased: 0 });
   }
   /** Buffalo follow the objects the player owns: a new one walks off, one that was moved has a new home. */
   sync(props: Prop[]): void {
@@ -60,7 +69,7 @@ export class Herd {
       b.home = { a: p.a * TILE, b: p.b * TILE };
       Object.assign(b.w, b.home); b.w.settle();
     }
-    for (const p of own.values()) this.add("buffalo", p.variant, { a: p.a * TILE, b: p.b * TILE }, 60, p.id);
+    for (const p of own.values()) this.add("buffalo", p.variant % 2, { a: p.a * TILE, b: p.b * TILE }, 60, p.id);
   }
   /** The wild animal closest to a hunter. */
   prey(w: Walker): Spot | null {
@@ -68,16 +77,19 @@ export class Herd {
     return q ? { a: q.w.a, b: q.w.b } : null;
   }
   step(dt: number, e: Around): void {
-    const wild = this.beasts.filter((b) => b.hunted), want = about(e.game, wild.length);
+    const young = this.beasts[FAWN], wild = this.beasts.filter((b) => b.hunted && b !== young), want = about(e.game, wild.length);
+    // Nobody hunts the fawn, and nobody hunts while it is about the last one.
+    young.here = e.fawn;
+    if (e.last) for (const b of wild) b.here = b === this.beasts[0];
     let now = wild.filter((b) => b.here).length;
     this.pause -= dt;
     // Each hunter follows one animal: the closest.
     const after = new Map<Animal, Walker>();
-    for (const h of e.hunters) { const b = wild.filter((q) => q.here).sort((p, q) => Math.hypot(p.w.a - h.a, p.w.b - h.b) - Math.hypot(q.w.a - h.a, q.w.b - h.b))[0]; if (b && Math.hypot(b.w.a - h.a, b.w.b - h.b) < 120) after.set(b, h); }
+    if (!e.last) for (const h of e.hunters) { const b = wild.filter((q) => q.here).sort((p, q) => Math.hypot(p.w.a - h.a, p.w.b - h.b) - Math.hypot(q.w.a - h.a, q.w.b - h.b))[0]; if (b && Math.hypot(b.w.a - h.a, b.w.b - h.b) < 120) after.set(b, h); }
     for (const b of this.beasts) {
       const { w } = b, seen = e.seen(w.a, w.b, 60);
       // Fewer when they were hunted too much. Nobody sees one come or go.
-      if (b.hunted && !seen) {
+      if (b.hunted && b !== young && !e.last && !seen) {
         if (b.here && now > want) { b.here = false; now--; }
         else if (!b.here && now < want && !e.seen(b.home.a, b.home.b, 60)) { b.here = true; now++; b.chased = 0; Object.assign(w, b.home); w.settle(); }
       }

@@ -2,7 +2,7 @@ import {
   autoDetectRenderer, Container, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
-import { boltSprite, buffaloSprite, DIRECTIONS, HUNTER, KID, KIDS, targetSprite, villagerShades, villagerSprite } from "../art/critters";
+import { boltSprite, buffaloSprite, DIRECTIONS, HUNTER, KID, KIDS, SAMSU, targetSprite, villagerShades, villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, floatSprite, markSprite, type Doing, type FishId } from "../art/fish";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
@@ -19,6 +19,7 @@ import { Chunks } from "./chunks";
 import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
 import { asleep, DAY_SECONDS, duty, pace, PLACE, shiftRate, type Duty } from "./daily";
 import { PRESENT } from "./dakon";
+import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene } from "./four";
 import { Herd } from "./herd";
 import { goals, mayGrow, RANKS } from "./village";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
@@ -33,11 +34,11 @@ import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
 import { AWAY, beds, build, DAY, FEAST, FEAST_STEPS, FEE, headcount, isDone, isWork, JOB_IDS, JOBS, priceOf, room, skillOf, stageOf, WORKS, workday, type JobId, type Note, type Site, type WorkId } from "./crew";
-import { FALLS, HARBOR, hillAt, Mat, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, HARBOR, hillAt, Mat, MUSALA_AT, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 /** Those who live on the first island and share its hours. */
-const LOCALS: readonly PersonId[] = ["yuki", "jiro", "haru", "mika", "kenji", "aoi", "laila", "daeng", "sayo"];
+const LOCALS: readonly PersonId[] = ["yuki", "jiro", "haru", "mika", "kenji", "aoi", "laila", "daeng", "sayo", "hamid", "naya"];
 const HEART = -2, SECOND_HEART = -3, SIXTH_BARN = -4;
 const TICK = 1 / 12; // animation clock: every sprite and water frame changes on this beat
 const MAX_LAMPS = 48;
@@ -164,7 +165,7 @@ export class Engine {
   private notes = "";
   /** The buffalo team on Baramaya: where it is, which way it goes, and the race, if the player rides. */
   /** The ash year: seconds to the next scene that comes by itself, to the next beat of the trough, and to the next pull at the barn. */
-  private ashWait = 30; private beat = 0; private rest = 0; private wasGrey = false;
+  private ashWait = 30; private fourWait = 0; /** Until when the guests of the wedding and the feast stay on. */ private party = 0; private fourAt = ""; private watched = 0; private beat = 0; private rest = 0; private wasGrey = false;
   /** Open water from the boat to Baramaya: sound does not go through islands, so nobody is steered onto one. */
   private water: Spot[] = [];
   private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
@@ -312,7 +313,7 @@ export class Engine {
       this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5, day: "post", due: "post" });
     }
     store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [], scene: null });
-    for (const id of PERSON_IDS) if (whereIs(this.story, id)) this.bringHome(id);
+    for (const id of PERSON_IDS) if (this.moved(id)) this.bringHome(id);
     this.herd = new Herd(this.ground, () => { const { sprite, shade } = this.makeBody(); return { sprite, shade }; });
     this.herd.sync([...this.world.props.values()]);
     this.findPlaces();
@@ -643,13 +644,15 @@ export class Engine {
     for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < 10) n++;
     return n;
   };
-  private homeOf(id: PersonId): Spot { return whereIs(this.story, id) ?? (id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : PEOPLE[id].home); }
+  /** Where the story has put somebody, if it has. */
+  private moved(id: PersonId): Spot | null { return fourWhere(this.party > this.clock ? { four: { at: "eid", picks: {} } } : this.story, id, this.places.pray ?? MUSALA_AT) ?? whereIs(this.story, id); }
+  private homeOf(id: PersonId): Spot { return this.moved(id) ?? (id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : PEOPLE[id].home); }
   /** Put someone at home, for example when they come back from a journey. */
   private bringHome(id: PersonId): void { const { w } = this.people.find((p) => p.id === id)!, h = this.homeOf(id); Object.assign(w, { a: h.a * TILE, b: h.b * TILE, way: [] }); w.settle(); }
   /** What somebody with a name does now. Whoever has something to tell waits where they can be found. */
   private dayOf(id: PersonId, k: number): Duty {
-    if (!LOCALS.includes(id) || ashOn(this.story) || whereIs(this.story, id) || this.sceneFor(id) && this.sceneFor(id) !== "chat" || (this.story.people[id].taken && progress(this.story, id, this.nearHome).have >= requestOf(id, this.story.people[id].stage).need.n)) return "post";
-    return duty("resident", this.store.getState().hour, k);
+    if (!LOCALS.includes(id) || ashOn(this.story) || this.moved(id) || this.sceneFor(id) && this.sceneFor(id) !== "chat" || (this.story.people[id].taken && progress(this.story, id, this.nearHome).have >= requestOf(id, this.story.people[id].stage).need.n)) return "post";
+    return duty("resident", this.store.getState().hour, k, fasting(this.story.four));
   }
   private tripOf(d: Duty, k: number): Spot | null { const at = this.standFor(d, 5 + k); return at && { a: at.a / TILE, b: at.b / TILE }; }
   private movePeople(dt: number): void {
@@ -679,7 +682,7 @@ export class Engine {
       }
       this.drawPerson(w, p.body, PEOPLE[p.id].who);
       const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, told = this.sceneFor(p.id), quiet = told === "chat" || told === "ash:stay" || (told === "boat" && this.story.tale.chapter < 2 && this.story.coins < BOAT_PRICE);
-      const kind = quiet || (!told && this.story.ash.at === "raise") ? null : told ? (told === "welcome" || (told === "boat" && this.story.coins < BOAT_PRICE) ? "ask" : "ready") : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
+      const kind = quiet || (!told && this.story.ash.at === "raise") || this.party > this.clock || this.story.four.at === "wed" || this.story.four.at === "eid" ? null : told ? (told === "welcome" || (told === "boat" && this.story.coins < BOAT_PRICE) ? "ask" : "ready") : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
       p.mark.visible = !!kind && dialog?.person !== p.id;
       if (kind) {
         const e = this.atlas.get(`mark:${kind}`, () => markSprite(kind), { tint: 4 });
@@ -692,7 +695,12 @@ export class Engine {
   }
   private talk(id: PersonId): void {
     this.walker.way = [];
-    if (id === "nami" && this.story.ash.at === "feed" && !this.story.ash.picks.pot && !this.fillPot()) return;
+    if (id === "nami" && this.story.ash.at === "feed" && !this.story.ash.picks.pot) {
+      if (!this.fillPot(POT)) return;
+      this.tell({ ...this.story, ash: { ...this.story.ash, picks: { ...this.story.ash.picks, pot: "full" } } });
+    }
+    const due = fourMay(this.story) ? cue(this.story) : null;
+    if (due && "bring" in due.by && due.by.to === id) { if (due.by.bring === "dish" ? this.fillPot(DISH) : this.layTable()) this.open(due.scene); return; }
     const told = this.sceneFor(id);
     if (told) { this.show(told); return; }
     const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome);
@@ -788,6 +796,7 @@ export class Engine {
     const { id } = now;
     if (now.again) return;
     if (id.startsWith("rule:")) { this.ruled(id.slice(5) as NodeId, choice); return; }
+    if (id.startsWith("four:")) { this.foured(id as FourScene, choice); return; }
     if (id.startsWith("ash:") || id.startsWith("hello:")) { this.ashen(id as AshScene, choice); return; }
     if (id.startsWith("low:")) { this.tell({ ...this.story, rule: relieve(this.story.rule, id.slice(4) as Meter) }); return; }
     if (id === "letter") this.retell({ step: 1 });
@@ -1019,12 +1028,57 @@ export class Engine {
     this.toast(t(LIFTS[up - 1]));
     if (up === HEAVES) { this.sound.play("drum"); this.life.shower(SIXTH.a * TILE, SIXTH.b * TILE, 40); }
   }
-  /** Nami's pot: hand over what it needs, or hear what is missing. Rice is only cut in autumn, so more fish will do instead. */
-  private fillPot(): boolean {
-    const s = this.story, fish = { ...s.fish }, have = FISH_IDS.reduce((n, f) => n + fish[f], 0), rice = Math.min(s.rice, POT.rice), need = POT.fish + POT.rice - rice;
-    if (have < need) { this.toast(t(rice < POT.rice ? "For the pot: {f}/{F} fish, {r}/{R} rice. Where rice is short, fish will do" : "For the pot: {f}/{F} fish, {r}/{R} rice", { f: Math.min(have, need), F: need, r: rice, R: POT.rice })); this.sound.play("blocked"); return false; }
+  // --- four seasons ---------------------------------------------------------------------------------------
+
+  /** Scenes of the fourth part that nobody brings. Read from the story, so a reload changes nothing. Called twice a second. */
+  private stepFour(dt: number): void {
+    const s = this.story, w = this.walker, c = fourMay(s) ? cue(s) : null, { hour } = this.store.getState();
+    if (this.party && this.party <= this.clock) { this.party = 0; for (const p of this.people) if (!LOCALS.includes(p.id) || !this.inView(p.w.a, p.w.b, 0)) this.bringHome(p.id); }
+    if (this.fourAt !== s.four.at) { this.fourAt = s.four.at; this.fourWait = c && "wait" in c.by ? c.by.wait : 0; }
+    if (!c || !this.idle || this.matter()) return;
+    if ("wait" in c.by) { if (!s.pier && (this.fourWait -= dt) <= 0 && hour >= c.by.from && hour < c.by.to) this.open(c.scene); return; }
+    if (!("go" in c.by)) return;
+    const at = this.places.pray ?? MUSALA_AT, late = hour < c.by.from ? hour + 24 : hour;
+    if (late < c.by.from || late >= c.by.to) return;
+    if (c.by.go === "hill" ? s.pier === 3 && w.h >= 72 : !s.pier && Math.hypot(w.a / TILE - at.a, w.b / TILE - at.b) < 6.5) this.open(c.scene);
+  }
+  /** Begin a scene with the light it needs. */
+  private open(beat: NonNullable<ReturnType<typeof cue>>["scene"]): void {
+    const { set } = this.store.getState(), hour = ({ wed: 9.5, hilal: 18.1, fast: 4.2, iftar: 18, takbir: 19.6, eid: 7.5 } as Record<string, number>)[beat], season = ({ cloud: "spring", rows: "summer", rice: "autumn", moon: "winter", eid: "spring" } as Record<string, Season>)[beat];
+    if (hour !== undefined) set({ hour });
+    if (season) set({ season });
+    if (beat === "wed" || beat === "eid") { const m = this.places.pray ?? MUSALA_AT; for (let k = 0; k < 3; k++) this.life.shower((m.a + 3 + k) * TILE, m.b * TILE, 30); }
+    if (beat === "iftar" || beat === "eid") this.sound.play("drum");
+    this.show(`four:${beat}`);
+  }
+  /** A scene of the fourth part was read to its end. */
+  private foured(id: FourScene, choice?: string): void {
+    const before = this.story, four = fourTurn(before.four, id, choice), places = new Map(this.people.map((p) => [p.id, this.homeOf(p.id)])), { crew } = before;
+    if (four === before.four) return;
+    if (id === "four:wed" || id === "four:eid") this.party = this.clock + 50;
+    // What was decided about the woods is a real rule from now on.
+    const law = ({ ban: { hold: 70 }, born: { hold: 45 }, share: { hold: 25, forest: Math.min(100, crew.forest + 10) } } as Record<string, Partial<typeof crew>>)[id === "four:law" ? choice! : ""] ?? {};
+    const game = id === "four:rows" ? Math.min(crew.game, 12) : id === "four:law" ? Math.max(crew.game, 48) : crew.game;
+    const d: Partial<Record<Meter, number>> = ({ "four:after": { joy: 5 }, "four:edge": { nature: 6 }, "four:wed": { joy: 8 }, "four:iftar": { joy: 5 }, "four:eid": { joy: 10 } } as Record<string, Partial<Record<Meter, number>>>)[id] ?? {};
+    this.tell({ ...before, four, crew: { ...crew, ...law, game }, rule: before.rule.on ? calm(change(before.rule, d)) : before.rule });
+    if (["four:after", "four:edge", "four:dish", "four:hilal"].includes(id)) this.sound.play("catch");
+    if (id === "four:eid") { const s = this.story; this.tell({ ...s, coins: s.coins + 200 }); this.sound.play("coin"); this.toast(t("Everyone put a coin into your pocket, like for a child: 200")); }
+    for (const p of this.people) { const old = places.get(p.id)!, now = this.homeOf(p.id); if (old.a !== now.a || old.b !== now.b) this.bringHome(p.id); }
+  }
+  /** Fish and rice for a big pot. Rice is only cut in autumn, so more fish will do instead. */
+  private fillPot(want: { fish: number; rice: number }): boolean {
+    const s = this.story, fish = { ...s.fish }, have = FISH_IDS.reduce((n, f) => n + fish[f], 0), rice = Math.min(s.rice, want.rice), need = want.fish + want.rice - rice;
+    if (have < need) { this.toast(t(rice < want.rice ? "For the pot: {f}/{F} fish, {r}/{R} rice. Where rice is short, fish will do" : "For the pot: {f}/{F} fish, {r}/{R} rice", { f: Math.min(have, need), F: need, r: rice, R: want.rice })); this.sound.play("blocked"); return false; }
     for (let k = 0; k < need; k++) fish[FISH_IDS.filter((f) => fish[f]).sort((p, q) => FISH[p].value - FISH[q].value)[0]]--;
-    this.tell({ ...s, fish, rice: s.rice - rice, ash: { ...s.ash, picks: { ...s.ash.picks, pot: "full" } } });
+    this.tell({ ...s, fish, rice: s.rice - rice });
+    return true;
+  }
+  /** Food for the long table: out of the store first, then rice and fish from the bag. */
+  private layTable(): boolean {
+    const s = this.story, fish = { ...s.fish }, store = Math.min(TABLE, Math.floor(s.crew.food)), rice = Math.min(TABLE - store, s.rice), left = TABLE - store - rice, have = FISH_IDS.reduce((n, f) => n + fish[f], 0);
+    if (have < left) { this.toast(t("For the table: {n}/{all} food. The store, rice and fish all count", { n: TABLE - left + have, all: TABLE })); this.sound.play("blocked"); return false; }
+    for (let k = 0; k < left; k++) fish[FISH_IDS.filter((f) => fish[f]).sort((p, q) => FISH[p].value - FISH[q].value)[0]]--;
+    this.tell({ ...s, fish, rice: s.rice - rice, crew: { ...s.crew, food: s.crew.food - store } });
     return true;
   }
 
@@ -1203,7 +1257,8 @@ export class Engine {
   }
   /** Where number `k` stands for this, in ground units, or null if there is no such place. */
   private standFor(d: Duty, k: number): Spot | null {
-    const p = this.places[d];
+    // While they fast, one table stands outside the musala for everybody.
+    const p = d === "eat" && fasting(this.story.four) ? this.places.pray : this.places[d];
     if (!p) return null;
     const f = footprintOf(p.item, p.facing), turned = p.facing % 2, wide = turned ? [f.b0, f.b1] : [f.a0, f.a1], out = (turned ? f.a1 : f.b1) + 7;
     if (d === "home") return { a: p.a * TILE + (turned ? out : 4), b: p.b * TILE + (turned ? -4 : out) };
@@ -1232,17 +1287,18 @@ export class Engine {
   }
   /** Hired hands and children keep the hours of the day: work, noon, work again, the park, the musala, bed. */
   private moveHands(dt: number): void {
-    const { crew } = this.story, { hour, passing, scene: now } = this.store.getState(), dark = gloom(this.story.ash) === 1;
+    const { crew } = this.story, { hour, passing, scene: now } = this.store.getState(), dark = gloom(this.story.ash) === 1, fast = fasting(this.story.four);
     if (headcount(crew) && !now && (this.shift += dt * shiftRate(hour, passing)) >= DAY) { this.shift = 0; this.endDay(); }
     for (const job of JOB_IDS) {
       const mine = this.hands.filter((h) => h.job === job);
       for (let k = mine.length; k < crew.hands[job]; k++) this.hands.push({ ...this.makeFolk(this.hands.length, HUB), job });
       for (const h of mine.slice(crew.hands[job])) { this.dropFolk(h); this.hands.splice(this.hands.indexOf(h), 1); }
     }
-    while (this.kids.length < KIDS) this.kids.push(this.makeFolk(this.kids.length, HUB));
-    for (const h of this.hands) this.moveFolk(h, dt, duty("hand", hour, h.k), h.job);
+    // Samsu's family stayed after the ash year.
+    while (this.kids.length < KIDS + (fourMay(this.story) ? 1 : 0)) this.kids.push(this.makeFolk(this.kids.length, HUB));
+    for (const h of this.hands) this.moveFolk(h, dt, duty("hand", hour, h.k, fast), h.job);
     // Under ash the children stay in.
-    for (const c of this.kids) this.moveFolk(c, dt, dark ? "home" : duty("kid", hour, c.k), null);
+    for (const c of this.kids) this.moveFolk(c, dt, dark ? "home" : duty("kid", hour, c.k, fast), null);
   }
   private moveFolk(f: Folk, dt: number, due: Duty, job: JobId | null): void {
     const { w } = f, tired = due === "work" && f.tired > 4 && !!this.places.play, d: Duty = tired ? "play" : due;
@@ -1272,7 +1328,7 @@ export class Engine {
       const p = this.places[d];
       if (p && d !== "work") w.dir = (Math.round((Math.atan2(p.b * TILE - w.b, p.a * TILE - w.a) / (Math.PI * 2)) * 8) + 8) % 8;
     }
-    this.drawPerson(w, f.body, job === "hunter" ? HUNTER : job ? 16 + CREW_LOOKS.indexOf(job) : KID + f.k);
+    this.drawPerson(w, f.body, job === "hunter" ? HUNTER : job ? 16 + CREW_LOOKS.indexOf(job) : f.k < KIDS ? KID + f.k : SAMSU);
     this.sign(f.mark, w, w.way.length ? null : d === "eat" ? "eat" : d === "shop" ? "shop" : null, f.k);
   }
   /** The movements of a job, once somebody has reached the place. */
@@ -1288,7 +1344,8 @@ export class Engine {
   /** Buffalo, deer and rabbits. */
   private moveHerd(dt: number): void {
     const { hour, tool } = this.store.getState(), hunters = this.hands.filter((h) => h.job === "hunter" && h.duty === "work").map((h) => h.w), live = tool.kind === "look";
-    this.herd.step(dt, { walker: this.walker, hunters, hour, game: this.story.crew.game, calm: gloom(this.story.ash) < 1, seen: (a, b, m) => this.inView(a, b, m), mat: (a, b) => this.terrain.mat(a, b), caught: (w) => this.life.dust(w.a - w.b, (w.a + w.b) / 2 - w.h, 6) });
+    this.herd.step(dt, { walker: this.walker, hunters, hour, game: this.story.crew.game, calm: gloom(this.story.ash) < 1, last: this.story.four.at === "deer", fawn: past(this.story.four, "law"), seen: (a, b, m) => this.inView(a, b, m), mat: (a, b) => this.terrain.mat(a, b), caught: (w) => this.life.dust(w.a - w.b, (w.a + w.b) / 2 - w.h, 6) });
+    this.watchDeer(dt);
     for (const b of this.herd.beasts) {
       const { w } = b, on = b.here && this.inView(w.a, w.b, 40) && (live || b.kind !== "buffalo");
       b.sprite.visible = b.shade.visible = on;
@@ -1299,6 +1356,14 @@ export class Engine {
       const r = { buffalo: 14, deer: 8, rabbit: 5 }[b.kind], s = this.atlas.get(`shadow:${b.kind}`, () => shadowSprite(beastShades(r)), { shade: true });
       b.shade.texture = s.texture; b.shade.position.set(x - s.ax, y - s.ay);
     }
+  }
+  /** The last deer lets herself be seen by somebody who stands still. */
+  private watchDeer(dt: number): void {
+    if (this.story.four.at !== "deer" || !fourMay(this.story) || !this.idle) return;
+    const w = this.walker, d = this.herd.lastDeer, far = Math.hypot(d.a - w.a, d.b - w.b), was = this.watched;
+    this.watched = far < 150 && !w.moving ? was + dt : 0;
+    if (far < 150 && Math.floor(was / 4) === 0 && was === 0 && !w.moving) this.toast(t("There she is. Stand still"));
+    if (this.watched > 3.5) { this.watched = 0; this.show("four:deer"); }
   }
   /** Buffalo walk about; while the player builds, each stands where it was put, so that it can be moved. */
   private roams(p: Prop): boolean { return p.item === "buffalo" && this.store.getState().tool.kind === "look"; }
@@ -1476,9 +1541,9 @@ export class Engine {
     if (person.d < 24) out.push({ id: "talk", person: person.id });
     if (person.d < 24 && person.id === "jiro" && story.tale.step > 1) out.push({ id: "dakon" });
     for (const p of this.seen) {
-      if (p.prop.item !== "shrine") continue;
-      const f = footprintOf("shrine", p.prop.facing), turned = p.prop.facing % 2, a = p.prop.a * TILE + (turned ? f.a1 + 5 : 0), b = p.prop.b * TILE + (turned ? 0 : f.b1 + 5);
-      if (Math.hypot(w.a - a, w.b - b) < 24) { out.push({ id: "bell" }); break; }
+      if (p.prop.item !== "musala") continue;
+      const f = footprintOf("musala", p.prop.facing), turned = p.prop.facing % 2, a = p.prop.a * TILE + (turned ? f.a1 + 5 : 0), b = p.prop.b * TILE + (turned ? 0 : f.b1 + 5);
+      if (Math.hypot(w.a - a, w.b - b) < 30) { out.push({ id: "bell" }); break; }
     }
     const heart = this.placed.get(HEART)!.prop;
     if (Math.hypot(w.a - heart.a * TILE, w.b - heart.b * TILE) < 24) out.splice(this.story.tale.step === 3 ? 0 : out.length, 0, { id: "lantern" });
@@ -2089,7 +2154,7 @@ export class Engine {
     }
     this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
-    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.grow(); }
+    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.grow(); }
     if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.herd.sync([...this.world.props.values()]); }
     if (this.frame - this.keepAt > 48) this.keepSky();
   }

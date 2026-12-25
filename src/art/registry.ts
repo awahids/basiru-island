@@ -1,6 +1,6 @@
 import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
 import { buffaloSolids } from "./critters";
-import { jarSolids, LAPAK, lapakSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
+import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
@@ -86,10 +86,10 @@ export const REGISTRY = {
   farmhouse: built("Farmhouse", "Houses", slab(FARMHOUSE.frontage, FARMHOUSE.depth, 1), 62, farmhouseSolids, { variants: 2, lights: [{ a: 9, b: 22, z: 12, r: 44 }], smoke: { a: -14, b: -6, z: 50 } }),
   kura: built("Storehouse", "Houses", slab(KURA.frontage, KURA.depth, 5), 60, kuraSolids, { variants: 2, lights: [{ a: 0, b: 20, z: 24, r: 22 }] }),
   watermill: built("Watermill", "Houses", { a0: -MILL.frontage / 2, a1: MILL.frontage / 2 + 2, b0: -MILL.depth / 2, b1: MILL.depth / 2 }, 66, (_v, lit, frame) => millSolids(frame, lit), { frames: MILL_FRAMES, loop: true, lights: [{ a: -4, b: 20, z: 12, r: 34 }] }),
-  shrine: built("Musala", "Houses", { a0: -F, a1: F, b0: -D, b1: D + 9 }, 88, (_v, lit) => shrineSolids(SHRINE, lit), {
+  shrine: built("Shrine", "Houses", { a0: -F, a1: F, b0: -D, b1: D + 9 }, 88, (_v, lit) => shrineSolids(SHRINE, lit), {
     lights: [{ a: -F + 12, b: D - 3, z: 22, r: 34 }, { a: F - 12, b: D - 3, z: 22, r: 34 }, { a: 0, b: D + 6, z: 6, r: 58 }, { a: F, b: 0, z: 20, r: 30 }],
   }),
-  torii: built("Red gate", "Houses", slab(TORII * 2, 8), 60, toriiSolids, { solid: [{ a0: -TORII, a1: -TORII + 8, b0: -4, b1: 4 }, { a0: TORII - 8, a1: TORII, b0: -4, b1: 4 }] }),
+  torii: built("Torii", "Houses", slab(TORII * 2, 8), 60, toriiSolids, { solid: [{ a0: -TORII, a1: -TORII + 8, b0: -4, b1: 4 }, { a0: TORII - 8, a1: TORII, b0: -4, b1: 4 }] }),
   bridge: built("Red bridge", "Decor", slab(BRIDGE.long, BRIDGE.wide), 40, () => bridgeSolids("whole"), {
     on: "span", layers: { floor: bridge("floor"), near: bridge("near") },
     solid: [{ a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: -BRIDGE.wide / 2, b1: -BRIDGE.wide / 2 + 3 }, { a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: BRIDGE.wide / 2 - 3, b1: BRIDGE.wide / 2 }],
@@ -101,6 +101,7 @@ export const REGISTRY = {
   school: work("School", slab(FARMHOUSE.frontage + 12, FARMHOUSE.depth, 14), 62, (lit) => [...farmhouseSolids(0, lit), ...flagSolids(-31, 28)], [{ a: 9, b: 22, z: 12, r: 44 }]),
   lighthouse: work("Lighthouse", round(LIGHTHOUSE.r), LIGHTHOUSE.tall, lighthouseSolids, [{ a: 0, b: 0, z: 74, r: 110 }]),
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
+  musala: built("Musala", "Houses", slab(MUSALA.F * 2, MUSALA.D * 2, 6), MUSALA.tall, (_v, lit) => musalaSolids(lit), { lights: [{ a: 0, b: 21, z: 18, r: 74 }, { a: -12, b: 21, z: 18, r: 50 }] }),
   warung: built("Eating house", "Houses", slab(WARUNG.F * 2, WARUNG.D * 2), 44, (_v, lit) => warungSolids(lit), { lights: [{ a: 0, b: 0, z: 16, r: 60 }], smoke: { a: -10, b: -12, z: 38 }, solid: [{ a0: -21, a1: 21, b0: -WARUNG.D, b1: 1 }, { a0: -25, a1: -3, b0: 1, b1: 9 }, { a0: 3, a1: 25, b0: 1, b1: 9 }] }),
   lapak: built("Market table", "Houses", slab(LAPAK.F * 2, LAPAK.D * 2), 44, lapakSolids, { variants: 2 }),
   playground: built("Playground", "Houses", slab(PLAYGROUND.F * 2, PLAYGROUND.D * 2), 34, (_v, _l, frame) => playgroundSolids(frame), { frames: SWING_FRAMES, solid: [{ a0: 9, a1: 19, b0: -13, b1: 12 }] }),
@@ -120,7 +121,7 @@ export const REGISTRY = {
   fence: built("Fence", "Decor", slab(32, 3), 16, fenceSolids),
   banner: built("Banner", "Decor", slab(6, 6), 50, bannerSolids),
   well: built("Well", "Decor", round(10), 48, wellSolids, { price: 30 }),
-  fox: built("Water jar", "Decor", round(7), 34, jarSolids, { price: 60 }),
+  fox: built("Water jar", "Decor", round(7), 34, jarSolids),
   koinobori: built("Carp streamers", "Decor", round(4), 74, (_v, _l, frame) => koinoboriSolids(frame), { price: 90, frames: SWAY_FRAMES }),
   stoneLantern: built("Stone lantern", "Lights", round(6.5), 40, (_v, lit) => lanternSolids(lit), { facings: 1, lights: [{ a: 0, b: 0, z: 20, r: 40 }] }),
   /** Stands by the shrine; never offered in Build. Design 1 burns. */

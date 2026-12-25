@@ -184,6 +184,17 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 
 ## A Muslim-friendly island
 
-- The old shrine is the musala, its bell a drum (bedug), its fox a jar of water for washing. The building keeps its look, as asked. Item ids (`shrine`, `torii`, `fox`) stay, or old saves would not load.
+- The fox statue is a jar of water for washing; its item id stays `fox`, or old saves would not load. The shrine lost its bell; the drum (bedug) belongs to the musala.
 - Nothing is wagered: Jiro gives a present to whoever wins at congklak and takes nothing from whoever loses.
 - No luck charms, no alcohol, no pork, no call to prayer played as a sound effect. Game is slaughtered the halal way.
+
+## Shrine and musala, and four seasons (fourth part)
+
+- Both stand on the first island: the old shrine with Yuki, and the musala with Pak Hamid (`MUSALA_AT`), a building of its own (`musalaSolids`). The drum hangs there. The shrine has no bell.
+- `src/engine/four.ts` holds the script in both languages and its rules: `FOUR` the order, `cue()` what moves each step on, `fourTurn()` the only way forward, `fourWhere()` where people gather. Checked end to end for every answer.
+- It begins 40 s after the ash year is over, at home, in the morning. Each story starts in its season: the first teacher (spring), the last deer (summer), a wedding between two islands (autumn), the month of fasting and the feast (winter into spring).
+- The threads: Samsu, who fears the dark, sees the new moon because he waits until it is dark enough. The rice of the ash year is what the deer eats, and the bride's gift. Baramaya's book gets a new line.
+- `fasting()` changes the hours (`duty(..., fast)`): grown-ups rest at noon, everybody eats together at dusk outside the musala, children may eat by day. Nobody has to fast; Kenji does not.
+- What is decided about the woods is a real rule: `crew.hold`, the number of animals below which nobody hunts.
+- Faith is shown by what people do for each other. Verses and sayings are paraphrased and kept short, no prayer is acted out, and no call to prayer is played.
+- Every release that seeds objects starts a new block of a million: player ids count on from the end of the last one.

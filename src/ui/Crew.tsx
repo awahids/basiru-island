@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { def } from "../art/registry";
-import { beds, FEAST, FEAST_STEPS, FEE, headcount, isDone, JOB_IDS, JOBS, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, SPARE, WAGE, WORK_IDS, WORKS, workday, type Note } from "../engine/crew";
+import { beds, FEAST, FEAST_STEPS, FEE, headcount, isDone, JOB_IDS, JOBS, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, WAGE, WORK_IDS, WORKS, workday, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
@@ -44,7 +44,7 @@ export function CrewPanel({ close }: { close: () => void }) {
       <ul className="meters">
         {GOODS.map((g) => <li key={g}><Icon name={STORE[g][0]} /><span>{t(STORE[g][1])}</span><i><b style={{ width: `${(crew[g] / cap) * 100}%` }} /></i><output>{Math.floor(crew[g])}/{cap}</output></li>)}
         <li data-level={crew.forest < 35 ? "low" : crew.forest < 60 ? "mid" : "high"}><Icon name="tree" /><span>{t("Forest")}</span><i><b style={{ width: `${crew.forest}%` }} /></i><output>{Math.round(crew.forest)}</output></li>
-        <li data-level={crew.game < SPARE ? "low" : crew.game < SHY ? "mid" : "high"}><Icon name="paw" /><span>{t("Wildlife")}</span><i><b style={{ width: `${crew.game}%` }} /></i><output>{Math.round(crew.game)}</output></li>
+        <li data-level={crew.game < crew.hold ? "low" : crew.game < SHY ? "mid" : "high"}><Icon name="paw" /><span>{t("Wildlife")}</span><i><b style={{ width: `${crew.game}%` }} /></i><output>{Math.round(crew.game)}</output></li>
       </ul>
       <div className="chips">
         <button disabled={rice < 1 || crew.food >= cap - 1} onClick={act.stock}>{t("Put in 5 rice")}</button>

@@ -24,7 +24,7 @@ After the first light Yuki hands over the island's seal: you lead for four seaso
 
 The hammer panel hires hands and shows what the place needs to grow: two public works and eight favours make a village, five and twenty-four a harbour town. Old Jiro by the pond plays congklak. People keep the hours of the day: work, a noon break to pray, eat and shop, the park, the musala at dusk, and bed. Buffalo graze by the fields, and deer and rabbits live in the woods.
 
-When the first year of leading is over, the lantern in the west blinks three times: the ash year begins, and all five islands turn out to share one story.
+When the first year of leading is over, the lantern in the west blinks three times: the ash year begins, and all five islands turn out to share one story. After that come four seasons: a first teacher, a last deer, a wedding, and a month of fasting that ends with a feast.
 
 The menu has the language (Indonesian or English), Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 

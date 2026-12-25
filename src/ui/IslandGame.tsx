@@ -30,7 +30,7 @@ export default function IslandGame() {
 
   return (
     <main className={light ? "island light" : "island"}>
-      <div ref={host} className="stage" role="img" aria-label="A small pixel-art island with a musala and a cherry tree" />
+      <div ref={host} className="stage" role="img" aria-label="A small pixel-art island with a shrine and a cherry tree" />
       {error ? <p className="glass notice" role="alert">{t("The island needs WebGPU or WebGL 2, and this browser could not start either.")} ({error})</p> : locked ? <Gate why={locked} /> : <Hud />}
     </main>
   );

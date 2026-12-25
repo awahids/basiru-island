@@ -44,14 +44,14 @@ function hat(ca: number, cb: number, z0: number, r: number, tall: number): Solid
 export const DIRECTIONS = 8;
 export const WALK_FRAMES = 4;
 /** Frame 0 stands; 1..4 are the walk. */
-type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[]; /** A headscarf instead of hair. */ veil?: number[] };
+type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[]; /** A headscarf instead of hair. */ veil?: number[]; /** A flat cap. */ cap?: number[] };
 /** 0 is the player; the others are the people of the village. */
 export const OUTFITS: Outfit[] = [
   { coat: R.roof, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.bark },
   { coat: R.conifer, legs: R.wood, scarf: R.paper, hat: false, hair: R.bark },
   { coat: R.stone, legs: R.roof, scarf: null, hat: true, hair: R.plaster },
   { coat: R.maple, legs: R.bark, scarf: R.plaster, hat: true, hair: R.bark },
-  { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: R.bark, veil: R.lacquer },
+  { coat: R.plaster, legs: R.lacquer, scarf: null, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
   { coat: R.roof, legs: R.bark, scarf: R.plaster, hat: false, hair: R.bark },
   { coat: R.lacquer, legs: R.bark, scarf: R.plaster, hat: false, hair: [R.roof[0], R.roof[0], R.roof[1], R.roof[1]] },
   { coat: R.wood, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.plaster },
@@ -79,8 +79,12 @@ export const OUTFITS: Outfit[] = [
   { coat: R.lacquer, legs: R.plaster, scarf: null, hat: false, hair: R.bark, veil: R.plaster },
   { coat: R.foliage, legs: R.earth, scarf: null, hat: false, hair: R.bark },
   { coat: R.sakura, legs: R.maple, scarf: null, hat: false, hair: R.bark, veil: R.sakura },
+  // 29 the keeper of the musala, 30 the teacher, 31 Samsu.
+  { coat: R.plaster, legs: R.conifer, scarf: null, hat: false, hair: R.plaster, cap: R.roof },
+  { coat: R.water, legs: R.roof, scarf: null, hat: false, hair: R.bark, veil: R.plaster },
+  { coat: R.maple, legs: R.roof, scarf: null, hat: false, hair: R.bark },
 ];
-export const HUNTER = 24, KID = 25, KIDS = 4;
+export const HUNTER = 24, KID = 25, KIDS = 4, SAMSU = 31;
 const globe = egg;
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);
@@ -90,7 +94,7 @@ export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const at = (f: number, s: number) => [fa * f + sa * s, fb * f + sb * s] as const;
   const [l0, l1] = at(swing, 1.5), [r0, r1] = at(-swing, -1.5), [al, bl] = at(-swing * 0.9 + 0.3, 3), [ar, br] = at(swing * 0.9 + 0.3, -3);
   // Children are drawn smaller, with a head that is large for them.
-  const small = who >= KID ? 0.7 : 1, egg: typeof globe = (a, b, z, r, rz, ramp, bias) => { const head = z > 12.5 ? small + (1 - small) * 0.45 : small; return globe(a * small, b * small, z * small + (z > 12.5 ? (1 - small) * 1.4 : 0), r * head, rz * head, ramp, bias); };
+  const small = (who >= KID && who < KID + KIDS) || who === SAMSU ? 0.7 : 1, egg: typeof globe = (a, b, z, r, rz, ramp, bias) => { const head = z > 12.5 ? small + (1 - small) * 0.45 : small; return globe(a * small, b * small, z * small + (z > 12.5 ? (1 - small) * 1.4 : 0), r * head, rz * head, ramp, bias); };
   const solids: Solid[] = [
     egg(l0, l1, 2, 1.5, 2.4, pick(o.legs), -1), egg(r0, r1, 2, 1.5, 2.4, pick(o.legs), -1),
     egg(0, 0, 7.6 + bob, 2.9, 4.4, coat),
@@ -99,7 +103,7 @@ export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
     ...(o.scarf ? [egg(...at(0.2, 0), 10.8 + bob, 2.9, 1.2, pick(o.scarf))] : []),
     egg(...at(0.4, 0), 14 + bob, 3, 3, skin),
     ...(o.veil ? [egg(...at(-0.9, 0), 14.9 + bob, 3.4, 3.3, pick(o.veil)), egg(...at(-0.5, 0), 11.2 + bob, 3.3, 2.2, pick(o.veil))] : [egg(...at(-0.8, 0), 14.6 + bob, 3, 3, hair, -1)]),
-    ...(o.veil ? [] : o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
+    ...(o.veil ? [] : o.cap ? [box(-2.7, 2.7, -2.7, 2.7, 16 + bob, 19.2 + bob, (_a, _b, _z, f) => pick(o.cap!)[f === "top" ? 3 : f === "left" ? 2 : 1])] : o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
   ];
   // Eyes sit low under the brim so they show in this steep view.
   for (const s of [1.25, -1.25]) { const [x, y] = at(3.1, s); solids.push(egg(x, y, 13.3 + bob, 0.62, 0.9, [bark[0], bark[0], bark[0], bark[0], bark[0]])); }
