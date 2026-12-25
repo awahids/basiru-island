@@ -1,5 +1,5 @@
 import { Bitmap, selOut } from "./bitmap";
-import { render, SUN, type Solid, type Sprite } from "./iso";
+import { box, render, SUN, type Solid, type Sprite } from "./iso";
 import { hash } from "./noise";
 import { R } from "./palette";
 
@@ -60,6 +60,9 @@ export const OUTFITS: Outfit[] = [
   { coat: [R.roof[1], R.roof[2], R.sakura[0], R.roof[4]], legs: R.roof, scarf: R.lacquer, hat: false, hair: R.plaster },
   { coat: R.conifer, legs: R.wood, scarf: R.maple, hat: false, hair: R.bark },
   { coat: R.lacquer, legs: R.paper, scarf: null, hat: true, hair: R.bark },
+  { coat: R.paper, legs: R.roof, scarf: null, hat: false, hair: R.plaster },
+  { coat: R.lacquer, legs: R.paper, scarf: R.paper, hat: false, hair: R.bark },
+  { coat: R.sakura, legs: R.maple, scarf: R.maple, hat: false, hair: R.bark },
 ];
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);
@@ -188,4 +191,25 @@ export function boltSprite(variant: number): Sprite {
   };
   const foot = Math.max(6, Math.min(w - 6, Math.round(run(w / 2, 1, h - 2, 0, 1, 1))));
   return { bmp, ax: foot, ay: h - 3 };
+}
+
+/** A water buffalo around (0, cb), walking toward +a, or toward -a with `way` -1. Design 1 is a pale one. */
+function buffaloParts(cb: number, way: number, variant: number, stride: number): Solid[] {
+  const hide = variant % 2 ? [R.plaster[0], R.plaster[1], R.plaster[2], R.plaster[3], R.plaster[3]] : [R.roof[0], R.stone[0], R.stone[1], R.stone[1], R.stone[2]], horn = [R.wood[2], R.wood[3], R.sand[2], R.sand[3], R.sand[3]];
+  const e = (a: number, b: number, z: number, r: number, rz: number, ramp = hide, bias = 0) => egg(a * way, cb + b, z, r, rz, ramp, bias), up = Math.abs(stride) * 1.2;
+  const leg = (a: number, b: number, s: number) => e(a + stride * s * 3.4, b, 3 + (stride * s > 0 ? 1 : 0), 1.7, 3.8, hide, -1);
+  return [
+    leg(-6, -2.8, 1), leg(-6, 2.8, -1), leg(6, -2.8, -1), leg(6, 2.8, 1),
+    e(-5.5, 0, 9.5 + up, 5.4, 5.2), e(0, 0, 9.8 + up, 5.6, 5.4), e(5.5, 0, 10 + up, 5, 5.2),
+    e(11.5, 0, 11.5 + up, 3.3, 3.2), e(14.2, 0, 9.8 + up, 2.2, 2, hide, -1),
+    ...[-1, 1].flatMap((s) => [e(11, s * 3, 14.2 + up, 1.2, 1.2, horn), e(9.4, s * 4.6, 15.2 + up, 1.1, 1.1, horn), e(7.4, s * 5.2, 16.4 + up, 0.9, 1, horn)]),
+    e(-11.2, 0, 8 + up, 0.9, 3.4, hide, -1),
+  ];
+}
+export const buffaloSolids = (variant: number): Solid[] => buffaloParts(0, 1, variant, 0);
+/** Racing pair under one yoke, with the sledge the rider stands on. `way` as above; frame 0 stands, 1..4 run. */
+export function teamSprite(way: number, frame: number): Sprite {
+  const s = [0, 1, 0, -1, 0][frame] || (frame ? 0.3 : 0), bar = (a0: number, a1: number, b0: number, b1: number, z0: number, z1: number, c: number) => box(Math.min(a0 * way, a1 * way), Math.max(a0 * way, a1 * way), b0, b1, z0, z1, (_a, _b, _z, f) => R.wood[f === "top" ? c : c - 2]);
+  const out = render([...buffaloParts(-8, way, 0, s), ...buffaloParts(8, way, 1, -s), bar(6, 8, -12, 12, 15, 17, 4), bar(-20, 6, -1, 1, 8, 9.5, 3), bar(-22, -14, -5, 5, 2, 3.6, 4)], 92, 64, 46, 42);
+  return { ...out, bmp: selOut(out.bmp, 0, -1) };
 }

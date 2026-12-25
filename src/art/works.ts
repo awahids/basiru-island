@@ -1,4 +1,4 @@
-import { box, decal, gableRoof, type Solid } from "./iso";
+import { box, decal, gableRoof, SUN, turned, type Solid } from "./iso";
 import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
 import { render, type Sprite } from "./iso";
@@ -274,4 +274,72 @@ export function jukungSolids(variant: number): Solid[] {
     ...[-8, 7].flatMap((a) => [-3.4, 3.4].map((b) => box(a - 0.6, a + 0.6, b - 0.6, b + 0.6, 3, 14, () => wood[1]))),
     box(-10, 9, -5.4, 5.4, 14, 15.5, (a, _b, _z, f) => (f === "top" ? stripe[mod(Math.floor(a), 5) ? 2 : 1] : stripe[0])),
   ];
+}
+
+// --- Samawa: the old palace, rice barns and race posts ----------------------------------------------
+const thatchTone = (u: number, z: number, base: number) => [R.bark[1], R.wood[1], R.wood[2], R.wood[3], R.wood[4]][Math.max(0, Math.min(4, base + (noise(u / 1.6, z / 9, 192) > 0.6 ? 1 : 0) - (noise(u / 2.2, z / 5, 193) < 0.3 ? 1 : 0)))];
+/** Half width and half depth of the palace. */
+export const LOKA = { F: 38, D: 32, tall: 90 };
+/** Twin halls side by side on 99 posts, gables to the front, after Istana Dalam Loka in Sumbawa Besar. */
+export function lokaSolids(lit: boolean): Solid[] {
+  const { F, D } = LOKA, floor = 16, top = 33, { wood, bark, paper, stone, maple, sand } = R;
+  // Built with its ridges along a and turned, so that the front looks toward +b.
+  const wall: Solid["paint"] = (a, b, z, f) => {
+    const h = z - floor, front = f === "right", u = mod(front ? b + F : a + D, front ? 12.6 : 9);
+    if (h < 2 || h > 15) return R.maple[h < 2 ? 1 : 3];
+    if (front && Math.abs(b) < 4.5) return Math.abs(b) > 3.4 || h > 11.6 ? sand[2] : lit ? paper[1] : bark[0];
+    if (u > 3 && u < 7 && h > 4 && h < 11) return u < 4 || u > 6 || h < 5 || h > 10 ? sand[1] : lit ? paper[2] : Math.floor(h) % 2 ? bark[0] : bark[1];
+    return Math.floor(front ? b : a) % 3 ? wood[front ? 1 : 2] : wood[front ? 0 : 1];
+  };
+  const halls = [-F / 2, F / 2].flatMap((rc): Solid[] => {
+    const cover = gableRoof({
+      halfA: D + 5, halfB: F / 2 + 3, rc, eave: top - 1, rise: 24, flare: 0.12,
+      tiles: (a, d) => { const row = Math.floor(d / 2.6), id = mod(Math.floor((a + (row % 2) * 2) / 4) * 7 + row * 5, 11); return d - row * 2.6 < 0.7 ? bark[1] : id > 8 ? wood[2] : bark[2]; },
+      edge: [bark[0], maple[4]], barge: [maple[1], maple[3]], fringe: () => bark[1],
+    });
+    const gable: Solid = {
+      hit(A, B) { const z = D + 1 - A, b = B + z; return z >= top - 2 && z < cover.top(D + 1, b) - 1 && Math.abs(b - rc) < F / 2 + 1 ? { z, face: "right" } : null; },
+      paint: (_a, b, z) => { const u = Math.abs(b - rc), h = z - top; return Math.hypot(u, h - 6) < 3.4 ? (Math.hypot(u, h - 6) < 1.8 ? maple[1] : maple[4]) : mod(Math.floor(u + h), 6) === 0 ? sand[1] : wood[1]; },
+    };
+    // Crossed boards on each gable.
+    return [gable, cover, box(D + 3, D + 5, rc - 1, rc + 1, top + 23, top + 31, (_a, _b, _z, f) => maple[f === "top" ? 4 : 3])];
+  });
+  const posts = Array.from({ length: 99 }, (_, k) => { const a = -D + 2 + (k % 11) * 6, b = -F + 2 + Math.floor(k / 11) * 9; return box(a - 1, a + 1, b - 1, b + 1, 0, floor, (_a, _b, z, f) => (z < 2 ? stone[2] : wood[f === "left" ? 2 : 1])); });
+  return turned([
+    ...posts, box(-D, D, -F, F, floor - 2, floor, (a, _b, _z, f) => (f === "top" ? wood[4] : wood[mod(Math.floor(a), 6) ? 3 : 2])),
+    box(-D + 1, D, -F + 1, F - 1, floor, top, wall), ...halls,
+    box(D, D + 8, -7, 7, floor - 2, floor, (_a, b, _z, f) => wood[f === "top" ? (mod(Math.floor(b), 4) ? 4 : 3) : 2]),
+    ...[-6, 6].map((b) => box(D + 6, D + 8, b - 1, b + 1, 0, floor + 7, (_a, _b, _z, f) => wood[f === "left" ? 3 : 2])),
+    ...[0, 1, 2, 3, 4].map((k) => box(D + 8 + k * 2, D + 10 + k * 2, -5, 5, 0, floor - 2.8 - k * 2.8, (_a, b, _z, f) => (Math.abs(b) > 4 ? maple[3] : wood[f === "top" ? 4 : 2]))),
+  ]);
+}
+
+/** Uma Lengge of the Mbojo of Bima: a tall thatched roof on four posts, with the rice under its ridge. */
+export const LENGGE = { half: 12, tall: 52 };
+export function lenggeSolids(lit: boolean): Solid[] {
+  const r = LENGGE.half, z0 = 12, up = 34, { wood, bark, stone, paper } = R;
+  const top = (a: number, b: number) => z0 + up * (1 - Math.max(Math.abs(b) / r, Math.max(0, Math.abs(a) - 4) / (r - 4))) ** 0.86;
+  const inside = (a: number, b: number) => Math.abs(a) < r && Math.abs(b) < r;
+  const cover: Solid = {
+    hit(A, B) { for (let z = z0 + up; z > z0 - 2; z -= 0.5) { const a = A + z, b = B + z; if (inside(a, b) && z <= top(a, b)) return { z, face: "top" }; } return null; },
+    paint(a, b, z) {
+      const front = b / r > Math.max(0, Math.abs(a) - 4) / (r - 4);
+      if (z < z0 + 0.6) return R.bark[1];
+      if (front && Math.abs(a) < 3 && z > z0 + 5 && z < z0 + 13) return Math.abs(a) > 2 || z > z0 + 12 ? wood[1] : lit ? paper[1] : bark[0];
+      return thatchTone(front ? a : b, z, front ? 3 : 1);
+    },
+    shades(a, b, sun = SUN) { for (let z = z0; z < z0 + up; z += 1) { const p = a - sun.a * z, q = b - sun.b * z; if (inside(p, q) && top(p, q) >= z) return true; } return false; },
+  };
+  return [
+    ...[-7, 7].flatMap((a) => [-7, 7].flatMap((b) => [box(a - 1.3, a + 1.3, b - 1.3, b + 1.3, 0, z0, (_a, _b, z, f) => (z < 2 ? stone[2] : wood[f === "left" ? 2 : 1])), box(a - 2.6, a + 2.6, b - 2.6, b + 2.6, 8, 9.2, (_a, _b, _z, f) => wood[f === "top" ? 4 : 3])])),
+    box(-9, 9, -9, 9, z0 - 2.4, z0 - 0.6, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 1]), cover,
+    ...[-4, 4].map((a) => box(a - 0.7, a + 0.7, -0.7, 0.7, z0 + up - 2, z0 + up + 4, () => wood[1])),
+  ];
+}
+
+/** Design 0 is the saka, the post a rider must touch; the others are pennants beside the field. */
+export function sakaSolids(variant: number): Solid[] {
+  const { wood, lacquer, paper, water, maple } = R, cloth = [lacquer[2], lacquer[2], paper[1], water[3]][variant % 4], lite = [lacquer[3], lacquer[3], paper[2], water[4]][variant % 4], tall = variant % 4 ? 34 : 26;
+  const flag: Solid = decal("b", 0, (a, z) => (a > 0 && a < (variant % 4 ? 5 : 11) - Math.max(0, tall - 12 - z) * 0.2 && z > tall - (variant % 4 ? 22 : 9) && z < tall - 1 ? (Math.floor(a + z * 0.3) % 4 ? cloth : lite) : 0));
+  return [box(-1, 1, -1, 1, 0, tall, (_a, _b, z, f) => (variant % 4 === 0 && Math.floor(z / 4) % 2 ? maple[f === "left" ? 4 : 2] : wood[f === "left" ? 3 : 1])), flag];
 }

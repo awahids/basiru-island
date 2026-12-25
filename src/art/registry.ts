@@ -1,10 +1,11 @@
 import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
+import { buffaloSolids } from "./critters";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { foxSolids, koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BRIDGE, bridgeSolids, CREST, crestSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, lilySprite, MILL, MILL_FRAMES, millSolids, PIER, pierSolids } from "./works";
-import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
+import { BRIDGE, bridgeSolids, CREST, crestSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, lilySprite, LOKA, lokaSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids } from "./works";
+import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
 export type Lamp = { a: number; b: number; z: number; r: number };
@@ -71,6 +72,7 @@ export const REGISTRY = {
   rocks: { ...tree, frames: 1, name: "Rocks", footprint: round(7), variants: 3, scatter: 22, draw: (o) => rockSprite(o.variant, o.winter), shades: (v) => rockShades[v % 3] },
   lily: { ...tree, frames: 1, name: "Lily pads", footprint: round(8), variants: 2, scatter: 24, on: "water", solid: [], draw: (o) => lilySprite(o.variant) },
   mangrove: { ...tree, frames: 1, name: "Mangrove", footprint: round(5), variants: 3, scatter: 18, draw: (o) => mangroveSprite(o), shades: () => bushShades },
+  palm: { ...tree, name: "Coconut palm", footprint: round(4), variants: 2, scatter: 24, draw: (o) => palmSprite(o), shades: () => sakuraShades },
   farmhouse: built("Farmhouse", "Houses", slab(FARMHOUSE.frontage, FARMHOUSE.depth, 1), 62, farmhouseSolids, { variants: 2, lights: [{ a: 9, b: 22, z: 12, r: 44 }], smoke: { a: -14, b: -6, z: 50 } }),
   kura: built("Storehouse", "Houses", slab(KURA.frontage, KURA.depth, 5), 60, kuraSolids, { variants: 2, lights: [{ a: 0, b: 20, z: 24, r: 22 }] }),
   watermill: built("Watermill", "Houses", { a0: -MILL.frontage / 2, a1: MILL.frontage / 2 + 2, b0: -MILL.depth / 2, b1: MILL.depth / 2 }, 66, (_v, lit, frame) => millSolids(frame, lit), { frames: MILL_FRAMES, loop: true, lights: [{ a: -4, b: 20, z: 12, r: 34 }] }),
@@ -84,6 +86,11 @@ export const REGISTRY = {
   }),
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
   beachHut: built("Beach hut", "Houses", slab(HUT.frontage, HUT.depth, 5), 34, hutSolids, { variants: 2, price: 100, lights: [{ a: 3, b: 14, z: 10, r: 30 }] }),
+  umaLengge: built("Rice barn", "Houses", round(LENGGE.half), LENGGE.tall, (_v, lit) => lenggeSolids(lit), { price: 120, lights: [{ a: 0, b: 12, z: 20, r: 22 }] }),
+  /** One of a kind; nobody can move it. */
+  dalamLoka: built("The old palace", "Story", { a0: -LOKA.F, a1: LOKA.F, b0: -LOKA.D, b1: LOKA.D + 18 }, LOKA.tall, (_v, lit) => lokaSolids(lit), { facings: 1, solid: [{ a0: -LOKA.F, a1: LOKA.F, b0: -LOKA.D, b1: LOKA.D + 9 }, { a0: -5, a1: 5, b0: LOKA.D, b1: LOKA.D + 18 }], lights: [{ a: 0, b: LOKA.D + 6, z: 20, r: 54 }] }),
+  saka: built("Race post", "Story", round(4), 38, sakaSolids, { variants: 4, facings: 1, solid: [] }),
+  buffalo: built("Buffalo", "Decor", slab(26, 12), 20, buffaloSolids, { variants: 2, price: 90, shades: (_v, facing) => (a, b) => { const [p, q] = facing % 2 ? [b, a] : [a, b]; return Math.hypot((p - 4) / 14, (q + 1) / 6) < 1; } }),
   jukung: built("Outrigger boat", "Decor", slab(54, 32), 20, jukungSolids, { variants: 2, price: 80, on: "water", solid: [] }),
   /** The red pier of Kenawa. People walk on it, and nobody can move it. */
   jetty: { name: "Red pier", category: "Story", footprint: JETTY_BOX, variants: 1, frames: 1, facings: 1, lights: [], solid: [], draw: drawJetty, layers: { floor: drawJetty } },

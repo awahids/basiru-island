@@ -95,7 +95,7 @@ export function render(solids: Solid[], w: number, h: number, ax: number, ay: nu
 
 /** Pre-baked drop shadow, drawn as its own sprite under every object. Nonzero = shaded; the rim is dithered. */
 export function shadowSprite(shades: (a: number, b: number) => boolean): Sprite {
-  const ax = 64, ay = 48, bmp = new Bitmap(224, 124), hit = new Uint8Array(224 * 124);
+  const ax = 84, ay = 48, bmp = new Bitmap(254, 130), hit = new Uint8Array(254 * 130);
   for (let y = 0; y < bmp.h; y++)
     for (let x = 0; x < bmp.w; x++) {
       const X = x - ax + 0.5, Y = y - ay + 0.5;

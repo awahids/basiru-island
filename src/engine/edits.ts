@@ -62,7 +62,7 @@ export function load(w: World): "none" | "loaded" | "damaged" {
   try {
     const d = JSON.parse(text) as Save, n = d.size * d.size;
     const ok = d.version === 1 && (d.size === w.size || d.size === SIZE) && Array.isArray(d.tiles) && Array.isArray(d.props)
-      && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 8) && whole(t[2], 0, PEAK) && whole(t[3], 0, 1))
+      && d.tiles.every((t) => Array.isArray(t) && whole(t[0], 0, n - 1) && whole(t[1], 0, 9) && whole(t[2], 0, PEAK) && whole(t[3], 0, 1))
       && d.props.every((p) => whole(p, 0, 1e9) || goodProp(p, d.size));
     if (!ok) return "damaged";
     for (const [q, mat, level, fresh] of d.tiles) if (d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });

@@ -5,7 +5,7 @@ import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../src/art/grass";
 import { PALETTE_SIZE, R, step } from "../src/art/palette";
 import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
-import { JETTY_WIDE, jettyAway } from "../src/art/works";
+import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
@@ -16,7 +16,7 @@ import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, s
 import { aim, freshTale, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
-import { firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PLACES, onMountain, PEAK, seededWorld, SIZE, START } from "../src/engine/world";
+import { firstWorld, hillAt, isWarm, JETTY, KENAWA, Mat, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -131,6 +131,8 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert(h(top.a, top.b) > 80 && h(KENAWA.a, KENAWA.b) === 0);
   for (let d = 0; d < 9; d += 0.05) for (const [x, y] of [[1, 0], [0, 1], [0.7, 0.7]]) assert(Math.abs(h(top.a + d * x, top.b + d * y) - h(top.a + (d + 1 / 16) * x, top.b + (d + 1 / 16) * y)) < 2);
   for (const p of m.props.values()) assert(p.id < 4e6 === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
+  assert.equal(lokaSolids(false).length, 99 + 2 + 6 + 1 + 2 + 5, "the palace stands on 99 posts");
+  for (let a = RACE.a0; a < RACE.a1; a++) for (const b of [RACE.b - 1, RACE.b, RACE.b + 1]) assert.equal(m.mat[Math.floor(b) * n + Math.floor(a)], Mat.Mud, "the race field is whole");
   assert(jettyAway(JETTY[2][0], JETTY[2][1]) < 1 && jettyAway(0, 100) > JETTY_WIDE);
   for (const q of m.piers) assert(!m.mat[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)] && !m.fresh[Math.floor(q.boat.b) * n + Math.floor(q.boat.a)]);
 }

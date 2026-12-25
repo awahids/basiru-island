@@ -1,7 +1,7 @@
 import type { ItemId } from "../art/registry";
 import { fbm, hash, noise } from "../art/noise";
 
-export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Savanna }
+export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Savanna, Mud }
 /** Top edge of a flight. It leads down toward +b, or toward +a when `turn` is 1. */
 /** Each step is 4 px high and 4 units deep. */
 export type Stairs = { a: number; b: number; width: number; steps: number; turn: 0 | 1 };
@@ -345,20 +345,22 @@ function raiseMountain(w: World, clearing: (a0: number, a1: number, b0: number, 
   return (i, j) => climb(i, j) < 21 || level[at(i, j)] > MAX_LEVEL;
 }
 
-// --- the sea and three more islands --------------------------------------------------------------------
-export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 }, KENAWA = { a: 154, b: 65 };
+// --- the sea and four more islands --------------------------------------------------------------------
+export const HARBOR = { a: 78, b: 160 }, QUIET = { a: 150, b: 128 }, KENAWA = { a: 154, b: 65 }, SAMAWA = { a: 152, b: 22 };
+/** The flooded field on Samawa where buffalo race toward +a, up to the post. */
+export const RACE = { a0: 140, a1: 163, b: 27 };
 /** The islands in the order of their piers, with the middle of each. */
-export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Kenawa Island", ...KENAWA }];
-/** Tiles around Kenawa with shallow water, and where no snow settles: it is a warm island. */
+export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Kenawa Island", ...KENAWA }, { name: "Samawa Island", ...SAMAWA }];
+/** Tiles around Kenawa and Samawa with shallow water, and where no snow settles: they are warm islands. */
 export const WARM = 28;
-export const isWarm = (a: number, b: number): boolean => Math.hypot(a - KENAWA.a, b - KENAWA.b) < WARM;
+export const isWarm = (a: number, b: number): boolean => Math.hypot(a - KENAWA.a, b - KENAWA.b) < WARM || Math.hypot(a - SAMAWA.a, b - SAMAWA.b) < 30;
 /** Tile under a pixel of the photo that Kenawa is traced from. */
 const spot = (px: number, py: number): Point => { const x = (px - 328) * 1.7, y = (py - 285) * 1.7; return [KENAWA.a + (y + x / 2) / 16, KENAWA.b + (y - x / 2) / 16]; };
 /** Footpaths over Kenawa's grass, too thin to be tiles. The first one climbs the hill. */
 const TRAILS = [[[352, 318], [330, 282], [312, 240], [290, 214], [262, 200], [238, 188], [215, 165]], [[312, 240], [360, 262], [420, 270], [462, 262]], [[330, 282], [286, 300], [240, 304]]].map((t) => curve(t.map(([x, y]) => spot(x, y))));
 /** Is this ground point on a footpath? */
 export const onTrail = (a: number, b: number): boolean => TRAILS.some((t, k) => t.some(([x, y]) => Math.abs(a / 16 - x) < 0.3 && Math.hypot(a / 16 - x, b / 16 - y) < (k ? 0.06 : 0.12)));
-/** Lay the first island into a wider sea, and add Harbor Isle, Quiet Isle and Pulau Kenawa. */
+/** Lay the first island into a wider sea, and add Harbor Isle, Quiet Isle, Pulau Kenawa and Pulau Samawa. */
 function archipelago(old: World): World {
   const n = WIDE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n), { props } = old, at = (i: number, j: number) => j * n + i;
   for (let j = 0; j < old.size; j++) for (const [to, from] of [[mat, old.mat], [level, old.level], [fresh, old.fresh]]) to.set(from.subarray(j * old.size, (j + 1) * old.size), j * n);
@@ -451,6 +453,25 @@ function archipelago(old: World): World {
   // The dark line of mangroves on the left shore, then the shade trees around the village.
   for (const [x, y, v] of [[100, 166, 0], [112, 176, 1], [106, 154, 2], [124, 160, 0], [128, 182, 2], [136, 196, 0], [122, 200, 1], [142, 210, 1], [132, 216, 2], [150, 224, 0], [160, 236, 2], [150, 242, 1], [172, 248, 0], [184, 258, 1], [196, 270, 2], [206, 280, 0], [220, 296, 1], [234, 318, 2], [248, 312, 0], [324, 162, 1], [336, 168, 0],
     [340, 308, 2], [352, 330, 0], [300, 336, 1], [334, 350, 2], [286, 326, 0], [390, 345, 1], [380, 364, 0], [402, 362, 2], [416, 304, 1], [430, 310, 0], [456, 312, 2], [492, 282, 0], [500, 300, 1], [484, 262, 2], [512, 268, 1], [402, 188, 0], [414, 192, 2], [346, 366, 1]] as const) put("mangrove", x, y, v);
+
+  // --- Pulau Samawa: buffalo, an old palace on 99 posts and thatched rice barns, after Sumbawa and Bima
+  next = 5 * LATER;
+  for (let j = 4; j < 42; j++) for (let i = 126; i < 180; i++) {
+    const a = i + 0.5, b = j + 0.5, d = Math.hypot((a - SAMAWA.a) / 22, (b - SAMAWA.b) / 14.5) + (fbm(a / 8, b / 8, 741) - 0.5) * 0.3;
+    if (d < 1) mat[at(i, j)] = Math.abs(b - RACE.b) < 2 && a > RACE.a0 - 1 && a < RACE.a1 + 1 ? Mat.Mud : d > 0.88 ? Mat.Sand : Mat.Savanna;
+  }
+  w.hills.push({ a: 162, b: 13.5, r: 5.6, h: 64 }, { a: 167, b: 17, r: 3.8, h: 34 });
+  lay([[135, 22], [142, 21.6], [150, 22], [158, 22.4], [166, 24]], Mat.Path, 1.05);
+  lay([[150, 22], [150, 19.4]], Mat.Path, 1.4);
+  lay([[166, 24], [166, 28], [166, 33]], Mat.Path, 1.05);
+  pier(166, 27, 0);
+  add("dalamLoka", 150, 15.75);
+  for (const [a, b] of [[135.5, 19], [138.5, 19], [141.5, 19], [137, 15.5], [140, 15.5]]) add("umaLengge", a, b);
+  add("saka", RACE.a1, RACE.b); for (const [k, a] of [142, 146, 150, 154, 158].entries()) add("saka", a, 24.5, 1 + (k % 3));
+  add("beachHut", 156.5, 19.5, 1); add("beachHut", 144.5, 11.75, 0, 1); add("beachHut", 161.5, 20, 1, 1); add("beachHut", 156.5, 12.5, 1);
+  add("buffalo", 144.5, 31, 0); add("buffalo", 147.25, 31.5, 1, 1); add("buffalo", 153, 30.75, 0, 1); add("bench", 158.5, 24.25);
+  for (const [a, b, v] of [[134, 24, 0], [133.5, 28, 1], [138, 30.5, 0], [141, 32, 1], [150, 33, 0], [157, 31, 1], [160.5, 31.5, 0], [163, 31, 1], [169.5, 26, 0], [170, 22, 1], [133, 16, 1], [138, 11.5, 0], [145, 10, 1], [151, 9.5, 0], [154.5, 16.5, 1], [145.5, 18.5, 0], [168.5, 30, 1]]) add("palm", a, b, v);
+  for (const [a, b, v] of [[135, 12, 0], [142, 11, 1], [156, 9, 2], [170, 19, 1], [131.5, 21, 2], [172, 25, 0]]) add("mangrove", a, b, v);
   return w;
 }
 /** The other lantern of the story. */

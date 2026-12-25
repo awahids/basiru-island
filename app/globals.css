@@ -42,6 +42,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
   .context small { display: none; }
   .card { flex-basis: 98px; }
   body { font-size: 20px; }
+  .toast { max-width: calc(100vw - 176px); }
   .hud { width: calc(100vw - 16px); }
   .panel { width: 100%; padding: 8px 12px; }
   .row { grid-template-columns: 58px minmax(0, 1fr); }

@@ -10,6 +10,7 @@ import { fbm, hash, noise } from "../art/noise";
 import { PALETTE_SIZE, R, type Season } from "../art/palette";
 import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
 import { STONE, Terrain } from "../art/terrain";
+import { teamSprite } from "../art/critters";
 import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../art/works";
 import { keep, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
@@ -25,7 +26,7 @@ import { calm, change, crisis, decide, freshRule, NODES, relieve, type Meter, ty
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { FALLS, HARBOR, hillAt, Mat, isWarm, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 const HEART = -2, SECOND_HEART = -3;
@@ -139,6 +140,8 @@ export class Engine {
   private readonly body: Body;
   private readonly people: Person[] = [];
   private fishing: Fishing | null = null;
+  /** The buffalo team on Samawa: where it is, which way it goes, and the race, if the player rides. */
+  private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
   private readonly floatView = new PixiSprite({ visible: false });
   /** The "!" over the villager's head. */
   private readonly alarm = new PixiSprite({ visible: false, zIndex: 9e5 });
@@ -146,6 +149,7 @@ export class Engine {
   private leap: { sprite: PixiSprite; from: { x: number; y: number }; t: number } | null = null;
   private toastTimer = 0;
   // The boat: at sea the villager's own walker moves it, over water instead of land.
+  private readonly oxen = new PixiSprite({ visible: false });
   private sailing = false;
   private readonly sea: Ground;
   private readonly hull = new PixiSprite({ visible: false });
@@ -286,7 +290,7 @@ export class Engine {
     this.checkFooting();
     this.cam = { x: this.walker.a - this.walker.b, y: (this.walker.a + this.walker.b) / 2 - this.walker.h - 14 };
     this.marks.addChild(this.floatView);
-    this.objects.addChild(this.alarm, this.hull, this.bolt);
+    this.objects.addChild(this.alarm, this.hull, this.oxen, this.bolt);
     this.marks.addChild(this.flag);
 
     host.appendChild(renderer.canvas);
@@ -399,7 +403,7 @@ export class Engine {
     if (on !== "span") for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) {
       for (let x = f.a0; ; x = Math.min(x + 5, f.a1)) {
         const m = this.terrain.mat(a + x, b + y);
-        if (on === "water" ? m !== Mat.Water : m === Mat.Water || m === STONE || this.terrain.height(a + x, b + y) !== h) return false;
+        if (on === "water" ? m !== Mat.Water : m === Mat.Water || m === Mat.Mud || m === STONE || this.terrain.height(a + x, b + y) !== h) return false;
         if (x >= f.a1) break;
       }
       if (y >= f.b1) break;
@@ -499,10 +503,11 @@ export class Engine {
   private moveWalker(dt: number): void {
     const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && !this.store.getState().scene && (x || y);
     const l = Math.hypot(x + y, y - x) || 1;
-    w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
+    if (this.team.race) this.ride(dt, y || x); else w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
+    this.drawTeam(dt);
     if (Math.floor(w.steps) !== before && (!this.sailing || Math.floor(w.steps) % 5 === 0)) this.sound.play(this.sailing ? "oar" : "step");
     const px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h);
-    if (w.moving && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
+    if ((w.moving || this.team.race) && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
     if (this.follow) {
       // Locked to the villager's whole pixels, so they never jitter against the ground.
       const k = Math.exp(-dt * 3.6);
@@ -787,7 +792,7 @@ export class Engine {
   /** A postcard comes when an aim is reached and nothing else is going on. */
   private checkPost(): void {
     const { scene: now, dialog, tool } = this.store.getState();
-    if (now || dialog || tool.kind !== "look" || this.fishing || this.leap) return;
+    if (now || dialog || tool.kind !== "look" || this.fishing || this.leap || this.team.race) return;
     const { chapter } = this.story.tale, a = aim(this.story, this.additions());
     // The post waits while Sayo herself is the story.
     if ((chapter > 4 && chapter < 8) || (chapter === 8 && this.story.pier)) return;
@@ -795,7 +800,7 @@ export class Engine {
   }
   // --- leading the island ------------------------------------------------------------------------------
 
-  private get idle(): boolean { const { scene: now, dialog, tool, ready } = this.store.getState(); return ready && !now && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing; }
+  private get idle(): boolean { const { scene: now, dialog, tool, ready } = this.store.getState(); return ready && !now && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing && !this.team.race; }
   /** The seal is offered once the first light is earned; after that one matter follows another. */
   private matter(): { who: PersonId | null } | null {
     const { rule, tale } = this.story;
@@ -926,6 +931,56 @@ export class Engine {
     if (any) this.changed();
   }
 
+  // --- the buffalo race -------------------------------------------------------------------------------
+
+  private startRace(): void {
+    const { team, walker } = this;
+    Object.assign(team, { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, race: { v: 34, side: 0, seed: Math.random() * 100, t: 0, wake: 0 } });
+    walker.way = [];
+    this.follow ??= { x: 0, y: -14 };
+    this.showPrompts([{ id: "up" }, { id: "down" }]);
+    this.sound.play("bell");
+    this.toast(t("Keep the pair in the middle and touch the post!"));
+  }
+  private nudge(way: number): void { if (this.team.race) { this.team.race.side += way * 17; this.sound.play("step"); } }
+  /** One step of the ride. `steer` is the vertical arrow key: minus is up the screen. */
+  private ride(dt: number, steer: number): void {
+    const { team, walker: w } = this, r = team.race!, half = 25;
+    r.t += dt;
+    // The pair wavers, leans to one side for the whole race, and pulls harder as it gets faster. Nobody hits the post without steering.
+    const pull = (Math.sin(r.t * 1.7 + r.seed) + Math.sin(r.t * 2.9 + r.seed * 2) * 0.7 + (r.seed > 50 ? 0.6 : -0.6)) * r.v * 0.62;
+    r.side = (r.side + (pull + steer * 90) * dt) * Math.exp(-dt * 1.5);
+    team.b += r.side * dt;
+    const off = team.b - RACE.b * TILE;
+    if (Math.abs(off) > half) { team.b = RACE.b * TILE + Math.sign(off) * half; r.side *= -0.3; r.v = Math.max(34, r.v * 0.72); }
+    r.v = Math.min(74, r.v + dt * 13);
+    team.a += r.v * dt;
+    if ((r.wake -= dt) <= 0) { r.wake = 0.13; for (const s of [-8, 8]) this.life.dust(team.a - team.b - s, (team.a + team.b + s) / 2, 3); this.sound.play("step"); }
+    Object.assign(w, { a: team.a - 17, b: team.b, h: 4, dir: 0, frame: 0, moving: false });
+    if (team.a < RACE.a1 * TILE - 8) return;
+    // The post stands between the two animals if the ride was straight.
+    const miss = Math.abs(team.b - RACE.b * TILE), coins = miss < 6 ? 30 : miss < 13 ? 15 : 0, { story } = this;
+    team.race = null;
+    w.settle();
+    if (coins) { this.tell({ ...story, coins: story.coins + coins, did: { ...story.did, race: story.did.race + 1 } }); this.life.shower(w.a, w.b, 0); }
+    this.sound.play(coins ? "catch" : "blocked");
+    this.toast(t(coins === 30 ? "Right on the post! 30 coins" : coins ? "You touched the post! 15 coins" : "Missed the post. The buffalo are proud anyway"));
+    this.showPrompts([]);
+  }
+  /** After a race the pair walks back by itself. */
+  private drawTeam(dt: number): void {
+    const { team } = this, home = RACE.a0 * TILE;
+    if (!team.race && team.a > home) { team.way = -1; team.a = Math.max(home, team.a - 46 * dt); team.b += (RACE.b * TILE - team.b) * Math.min(1, dt); if (team.a === home) team.way = 1; }
+    const moving = !!team.race || team.a > home, X = team.a - team.b, Y = (team.a + team.b) / 2;
+    team.run = moving ? team.run + dt * (team.race ? 5 + team.race.v / 9 : 5) : 0;
+    this.oxen.visible = Math.abs(X - this.cam.x) < 1400 && Math.abs(Y - this.cam.y) < 1000;
+    if (!this.oxen.visible) return;
+    const frame = moving ? 1 + (Math.floor(team.run) % 4) : 0, e = this.atlas.get(`team:${team.way}:${frame}`, () => teamSprite(team.way, frame));
+    this.oxen.texture = e.texture;
+    this.oxen.position.set(Math.round(X) - e.ax, Math.round(Y) - e.ay);
+    this.oxen.zIndex = team.a + team.b;
+  }
+
   // --- fishing ----------------------------------------------------------------------------------------
 
   private cast(): void {
@@ -1020,7 +1075,7 @@ export class Engine {
   }
   /** What can be done from here, most fitting first. Two at most. */
   private lookAround(): void {
-    if (this.fishing) return;
+    if (this.fishing || this.team.race) return;
     const w = this.walker, out: Prompt[] = [], { dialog, tool, scene: now } = this.store.getState();
     if (dialog || now || tool.kind !== "look") { this.showPrompts([]); return; }
     if (this.sailing) {
@@ -1043,6 +1098,8 @@ export class Engine {
     }
     const heart = this.placed.get(HEART)!.prop;
     if (Math.hypot(w.a - heart.a * TILE, w.b - heart.b * TILE) < 24) out.splice(this.story.tale.step === 3 ? 0 : out.length, 0, { id: "lantern" });
+    if (Math.hypot(w.a - RACE.a0 * TILE, w.b - RACE.b * TILE) < 52 && !this.team.run) out.push({ id: "race" });
+    for (const p of this.seen) if (p.prop.item === "umaLengge" && Math.hypot(w.a - p.prop.a * TILE, w.b - p.prop.b * TILE) < 27) { out.push({ id: "store" }); break; }
     if (this.ripe().length) out.push({ id: "harvest" });
     this.feedSpot = null;
     for (let i = 0; i < 8 && !this.feedSpot; i++) {
@@ -1073,6 +1130,14 @@ export class Engine {
     else if (p.id === "fish") this.cast();
     else if (p.id === "pull" || p.id === "bite") this.reel();
     else if (p.id === "harvest") this.harvest();
+    else if (p.id === "race") this.startRace();
+    else if (p.id === "up" || p.id === "down") this.nudge(p.id === "up" ? -1 : 1);
+    else if (p.id === "store") {
+      if (story.rice < 5) { this.toast(t("A barn takes five bundles of rice at a time")); return; }
+      this.tell({ ...story, rice: story.rice - 5, coins: story.coins + 15, did: { ...story.did, store: story.did.store + 1 } });
+      this.sound.play("place");
+      this.toast(t("Five bundles are under the roof. The village gives you 15 coins"));
+    }
     else if (p.id === "feed" && this.feedSpot) { this.life.feed(this.feedSpot.a, this.feedSpot.b); this.sound.play("splash"); this.tell({ ...story, did: { ...story.did, feed: story.did.feed + 1 } }); }
     else if (p.id === "bell") { this.sound.play("bell"); this.life.shower(w.a, w.b, w.h); this.life.startle(w.a - w.b, (w.a + w.b) / 2, 400); this.tell({ ...story, did: { ...story.did, bell: story.did.bell + 1 } }); }
   }
@@ -1219,7 +1284,7 @@ export class Engine {
     const n = this.world.size, k = j * n + i;
     if (i < 3 || j < 3 || i >= n - 3 || j >= n - 3) return null;
     // The mountain and the river on it are solid.
-    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] === Mat.Rock || this.world.mat[k] === Mat.Snow || hillAt(this.world.hills, (i + 0.5) * TILE, (j + 0.5) * TILE) > 0 || (!this.world.mat[k] && this.world.level[k])) return null;
+    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] === Mat.Rock || this.world.mat[k] === Mat.Snow || this.world.mat[k] === Mat.Mud || hillAt(this.world.hills, (i + 0.5) * TILE, (j + 0.5) * TILE) > 0 || (!this.world.mat[k] && this.world.level[k])) return null;
     const t = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t.mat, rim = shapes ? 7 : 0;
     // Smoothing moves an edge less than half a tile, so only objects closer than that are in the way.
     if (shapes || brush === "paddy") for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) for (const id of this.grid.get(k + q * n + p) ?? []) {
@@ -1399,6 +1464,8 @@ export class Engine {
   }
   private tap(e: PointerEvent): void {
     if (this.fishing) { this.reel(); return; }
+    // While racing, a tap above or below the team steers it.
+    if (this.team.race) { this.nudge(this.worldAt(e).y < (this.team.a + this.team.b) / 2 ? -1 : 1); return; }
     if (this.store.getState().dialog) { this.hangUp(); return; }
     // Tapping a person walks over to them.
     const spot = this.worldAt(e), person = this.sailing ? undefined : this.people.find((p) => isHere(this.story, p.id) && Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);

@@ -20,6 +20,9 @@ export const PEOPLE = {
   /** Comes with the boats from the far reef, if she is let in. */
   aoi: { name: "Aoi", role: "carpenter", who: 11, home: { a: 50.2, b: 105 } },
   salim: { name: "Pak Salim", role: "keeper of Kenawa", who: 12, home: { a: 166.8, b: 72.4 } },
+  rahman: { name: "Pak Rahman", role: "keeper of the old palace", who: 13, home: { a: 152.4, b: 22 } },
+  udin: { name: "Udin", role: "buffalo jockey", who: 14, home: { a: 139, b: 23.8 } },
+  siti: { name: "Ina Siti", role: "keeper of the rice barns", who: 15, home: { a: 140, b: 21.6 } },
 } as const;
 export type PersonId = keyof typeof PEOPLE;
 export const PERSON_IDS = Object.keys(PEOPLE) as PersonId[];
@@ -33,7 +36,7 @@ export type Need =
   | { kind: "rice"; n: number }
   /** Things the player put within ten tiles of their home. */
   | { kind: "near"; item: ItemId; n: number }
-  | { kind: "did"; what: "bell" | "feed"; n: number };
+  | { kind: "did"; what: "bell" | "feed" | "race" | "store"; n: number };
 export type Request = { need: Need; ask: string; thanks: string; coins: number };
 
 const REQUESTS: Record<PersonId, Request[]> = {
@@ -92,9 +95,24 @@ const REQUESTS: Record<PersonId, Request[]> = {
     { need: { kind: "rice", n: 4 }, coins: 24, ask: "Four bundles of rice. I'd like to be the one who cooks for the neighbours, this once.", thanks: "They came. All of them. I ran out of bowls." },
   ],
   salim: [
-    { need: { kind: "fish", fish: "any", n: 2 }, coins: 28, ask: "Welcome to Kenawa! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.", thanks: "Grilled, with lime and chilli. Eat with your hands. The sea will wash them." },
+    { need: { kind: "fish", fish: "any", n: 2 }, coins: 28, ask: "Welcome to Kenawa! No spring, no field, only grass and wind. Bring me two fish and I'll light the coconut husks.", thanks: "Grilled, with lime and chilli. Eat with your hands. The sea will wash them. And if you like noise, sail north: on Samawa they race buffalo." },
     { need: { kind: "near", item: "mangrove", n: 3 }, coins: 34, ask: "The waves take a little of the beach every year. Three mangroves near the huts would hold it.", thanks: "In ten years they'll be taller than me. That isn't hard, but still." },
     { need: { kind: "near", item: "bench", n: 1 }, coins: 30, ask: "Guests climb the hill before dawn and come down with weak knees. Could you put a bench near the village?", thanks: "Go up yourself tomorrow. When the sun comes, the whole grass turns gold." },
+  ],
+  rahman: [
+    { need: { kind: "near", item: "palm", n: 3 }, coins: 34, ask: "Two halls, one roof beam each, ninety-nine posts. I count them every morning. Three palms in front would give the old house some shade.", thanks: "Still ninety-nine. And now they have company." },
+    { need: { kind: "fish", fish: "tai", n: 1 }, coins: 55, ask: "Guests are coming to the palace, and I have only rice. A red sea bream would save my honour. By day, in the sea.", thanks: "The guests ate first, as they should. I had the head. It's the best part, don't tell them." },
+    { need: { kind: "near", item: "bench", n: 1 }, coins: 26, ask: "Old people come here to remember and young people to rest. Both need a bench.", thanks: "They sat down side by side. That's how stories move house." },
+  ],
+  udin: [
+    { need: { kind: "did", what: "race", n: 1 }, coins: 25, ask: "Two buffalo, one board, and you in between! Keep them straight and touch the post at the end. One hit, and I'll call you a jockey.", thanks: "Ha! Look at you. There's mud in your ears." },
+    { need: { kind: "fish", fish: "any", n: 3 }, coins: 30, ask: "My buffalo eat before I do. Three fish of any kind, so that I'm not the thinnest one in the stable?", thanks: "I ate two. The cat chose the third." },
+    { need: { kind: "did", what: "race", n: 3 }, coins: 60, ask: "Planting time is close, and the whole village wants to watch. Touch the post three times. Slowly is fine. No, it isn't.", thanks: "They were shouting your name. Mostly the right one." },
+  ],
+  siti: [
+    { need: { kind: "did", what: "store", n: 1 }, coins: 20, ask: "What we harvest goes up into the lengge before anyone eats. Bring five bundles and put them in a barn yourself.", thanks: "Now you eat with us in the dry months. That's the rule." },
+    { need: { kind: "rice", n: 8 }, coins: 40, ask: "My sister's barn stands empty this year. Eight bundles, and nobody has to know who brought them.", thanks: "She knows. She says thank you by pretending not to." },
+    { need: { kind: "did", what: "store", n: 2 }, coins: 36, ask: "Two more loads for the barns. A full roof makes a quiet village.", thanks: "Listen. Not one worried voice." },
   ],
 };
 /** After the written requests each person keeps asking for small things. */
@@ -122,7 +140,7 @@ export type Story = {
   owned: ItemId[];
   /** The boat, once it is paid for, and the pier it waits at. */
   boat: boolean; pier: number;
-  did: { bell: number; feed: number };
+  did: { bell: number; feed: number; /** Race posts touched. */ race: number; /** Times rice went into a barn. */ store: number };
   /** `mark` is the count of `did` when a request was taken. */
   people: Record<PersonId, { stage: number; taken: boolean; mark: number }>;
   tale: Tale;
@@ -131,7 +149,7 @@ export type Story = {
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -141,7 +159,7 @@ export function progress(s: Story, id: PersonId, near: (id: PersonId, item: Item
   return { have: Math.max(0, Math.min(need.n, have)), need: need.n };
 }
 export const needText = (n: Need): string =>
-  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t(n.what === "bell" ? "ring the bell" : "feed the koi");
+  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t({ bell: "ring the bell", feed: "feed the koi", race: "touch the race post", store: "rice stored" }[n.what]);
 
 export const accept = (s: Story, id: PersonId): Story => {
   const { need } = requestOf(id, s.people[id].stage);
@@ -208,11 +226,12 @@ export function loadStory(): Story {
       s.tale = { ...fresh.tale, ...s.tale };
       s.people = { ...fresh.people, ...s.people };
       s.rule = { ...fresh.rule, ...s.rule };
+      s.did = { ...fresh.did, ...s.did };
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && count(s.did.bell) && count(s.did.feed) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
+      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule);
     return ok ? s : freshStory();
   } catch { return freshStory(); }
 }
