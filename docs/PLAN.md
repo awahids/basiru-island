@@ -198,3 +198,14 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - What is decided about the woods is a real rule: `crew.hold`, the number of animals below which nobody hunts.
 - Faith is shown by what people do for each other. Verses and sayings are paraphrased and kept short, no prayer is acted out, and no call to prayer is played.
 - Every release that seeds objects starts a new block of a million: player ids count on from the end of the last one.
+
+## The stage: every scene is seen as well as read
+
+- `src/engine/stage.ts` holds one picture for every page of every scene: where the camera looks, who stands or walks there, boats, things, small lights, hour, sky, ash, and how far the river has come. It is data only. `npm run check` walks all scenes with many different answers and fails if a page has no picture or somebody stands in the sea.
+- `src/engine/theatre.ts` plays a picture: its people are extras, the real ones step aside meanwhile. Nothing on the stage is saved. Things on it have ids below -99.
+- `src/engine/flood.ts` is the flood: the way water has to run from the river to every tile of the low fields, with the dam and without it, and one picture of brown water drawn from that. The same picture draws the mud afterwards.
+- `traces()` is what a story leaves behind between scenes: mud, the broken dam and driftwood until the matter of the missing rice is settled; ribbons on the trees while the council thinks about the inn.
+- What happened long ago or elsewhere is paler (`memory`). Loss is still only spoken of: nobody is hurt or carried off in any picture.
+- Trees in front of people disappear for as long as the picture lasts; houses only become see-through.
+- `src/engine/reel.ts` lists the moments that can be watched again from the journal. A button there opens all of them, to look them over. Watching again changes nothing.
+- A new scene needs: its pages, a picture for each page in `stage.ts`, and a line in `reel.ts` if it is worth seeing twice.

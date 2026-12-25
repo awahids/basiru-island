@@ -13,7 +13,7 @@ import { STONE, Terrain } from "../art/terrain";
 import { teamSprite } from "../art/critters";
 import { beastShades, beastSprite, GRAZE } from "../art/daily";
 import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../art/works";
-import { keep, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
+import { keep, MIN_ZOOM, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
 import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
@@ -24,7 +24,10 @@ import { Herd } from "./herd";
 import { goals, mayGrow, RANKS } from "./village";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
 import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./grade";
+import { Flood } from "./flood";
 import { Life } from "./life";
+import { stage, traces, type Shot } from "./stage";
+import { Theatre } from "./theatre";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
 import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
@@ -39,12 +42,16 @@ import { FALLS, HARBOR, hillAt, Mat, MUSALA_AT, SECOND, MAX_LEVEL, PEAK, PLACES,
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 /** Those who live on the first island and share its hours. */
 const LOCALS: readonly PersonId[] = ["yuki", "jiro", "haru", "mika", "kenji", "aoi", "laila", "daeng", "sayo", "hamid", "naya"];
+/** Below this: things on the stage, see theatre.ts. */
+const FIRST_PROP = -99;
 const HEART = -2, SECOND_HEART = -3, SIXTH_BARN = -4;
 const TICK = 1 / 12; // animation clock: every sprite and water frame changes on this beat
 const MAX_LAMPS = 48;
 /** Real seconds for one island day while time passes. */
 /** Real seconds one season lasts when they change by themselves. */
 const SEASON_SECONDS = 480;
+/** How things look that happened long ago. */
+const faded = (g: Grade): Grade => ({ ...g, saturation: g.saturation * 0.42, light: g.light.map((v, i) => v * [1.06, 0.99, 0.86][i]), shadow: g.shadow.map((v, i) => v * [1.12, 1, 0.9][i]), lift: g.lift.map((v, i) => v + [0.05, 0.035, 0.01][i]) });
 const NEXT: Record<Season, Season> = { spring: "summer", summer: "autumn", autumn: "winter", winter: "spring" };
 /** Whole-pixel hop of a freshly placed object, one step per beat. */
 const HOP = [6, 3, 0, 1, 0];
@@ -55,7 +62,7 @@ const BUDGET = { load: 60, edit: 18, idle: 7 };
 const SHAPING = new Set<Brush>(["raise", "lower", "flatten", "water"]);
 
 /** `near`: the part in front of a walker, for objects drawn in two layers. `thin`: see-through because the villager is behind it. */
-type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean; /** The design it was drawn with. */ design: number };
+type Placed = { prop: Prop; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean; /** Out of the picture while a scene is played behind it. */ away?: boolean; /** The design it was drawn with. */ design: number };
 type Spot = { a: number; b: number };
 /** Somebody without a name: a hired hand or a child. */
 type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; rest: number; tired: number };
@@ -144,6 +151,13 @@ export class Engine {
 
   private readonly atlas = new Atlas();
   private readonly life: Life;
+  private readonly flood: Flood;
+  private readonly theatre: Theatre;
+  /** The picture that comes next, and the seconds until the view is dark enough to change to it. */
+  private cut: { shot: Shot; in: number } | null = null;
+  /** What the view was like before the scene: null while nobody tells anything. */
+  private before: { follow: { x: number; y: number } | null; x: number; y: number } | null = null;
+  private trace = "";
   private readonly climate = new Climate();
   private readonly drift = { x: 0, y: 0 };
   private readonly viewRect = { x: 0, y: 0, w: 0, h: 0 };
@@ -295,13 +309,24 @@ export class Engine {
         return out;
       },
     });
-    this.view.addChild(this.life.under, this.chunks.ground, this.chunks.tufts, this.shadows, this.marks, this.objects, this.life.bits);
+    this.flood = new Flood(this.terrain);
+    this.view.addChild(this.life.under, this.chunks.ground, this.chunks.tufts, this.flood.sprite, this.shadows, this.marks, this.objects, this.life.bits);
     this.scene.addChild(this.waterMesh, this.view);
     this.shoreScene.addChild(this.chunks.shore);
     this.screen.addChild(this.blit);
     for (const p of this.world.props.values()) this.addProp(p);
     this.ground = this.makeGround();
     this.sea = this.makeSea();
+    const wanderer = new Walker(this.ground, WAKE.a * TILE, WAKE.b * TILE);
+    this.theatre = new Theatre({
+      world: this.world, atlas: this.atlas, objects: this.objects, life: this.life,
+      height: (a, b) => this.ground.at(a, b), depth: (a, b) => this.flood.depth(a, b),
+      free: (a, b) => { Object.assign(wanderer, { a, b }); wanderer.settle(); return { a: wanderer.a, b: wanderer.b }; },
+      body: () => this.makeBody(), person: (w, body, who, sunk) => this.drawPerson(w, body, who, sunk), crop: (e, name, rows) => this.cropped(e, name, rows),
+      // The barn of the story steps aside for the one in the picture.
+      add: (p) => { if (p.item === "sixthBarn" && p.a === SIXTH.a) this.removeProp(SIXTH_BARN); this.addProp(p); },
+      remove: (id) => { const p = this.placed.get(id)?.prop; this.removeProp(id); if (p?.item === "sixthBarn" && p.a === SIXTH.a) this.standBarn(); },
+    });
     const { spot, age } = recall(), limit = this.world.size * TILE - 16;
     this.seasonAge = age;
     this.walker = new Walker(this.ground, WAKE.a * TILE, WAKE.b * TILE);
@@ -338,7 +363,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), replay: (id, as) => { this.walker.way = []; this.endFishing(); this.store.setState({ scene: { id, page: 0, again: true, as }, dialog: null, prompts: [], selected: null }); this.sound.play("talk"); }, placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -396,6 +421,7 @@ export class Engine {
     for (const s of [...p.sprites, ...p.near]) s.destroy();
     p.shadow?.destroy();
     this.placed.delete(id);
+    this.seen = this.seen.filter((q) => q !== p);
     this.eachTile(p.prop, (k) => this.grid.get(k)?.delete(id));
     this.viewKey = "";
   }
@@ -412,7 +438,7 @@ export class Engine {
       this.dress(p.sprites, part("floor"), p.prop, p.x, y, true);
       if (layers.near) this.dress(p.near, part("near"), p.prop, p.x, y);
     } else this.dress(p.sprites, p.entry, p.prop, p.x, y);
-    for (const s of p.sprites) s.visible = p.shown && !this.roams(p.prop);
+    for (const s of p.sprites) s.visible = p.shown && !p.away && !this.roams(p.prop);
     for (const s of p.near) s.visible = p.shown;
   }
 
@@ -538,6 +564,7 @@ export class Engine {
   }
 
   private moveWalker(dt: number): void {
+    if (this.aside) { this.aside = false; this.body.sprite.visible = true; }
     const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && !this.store.getState().scene && (x || y);
     const l = Math.hypot(x + y, y - x) || 1;
     if (this.team.race) this.ride(dt, y || x); else w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
@@ -615,17 +642,17 @@ export class Engine {
     shade.pivot.set(e.ax, e.ay);
     return { shade, sprite: this.objects.addChild(new PixiSprite()) };
   }
-  private drawPerson(w: Walker, body: Body, who: number): void {
+  private drawPerson(w: Pick<Walker, "a" | "b" | "h" | "dir" | "frame">, body: Body, who: number, sunk = 0): void {
     const x = Math.round(w.a - w.b), y = Math.round((w.a + w.b) / 2 - w.h);
     // Ground that rises just in front hides the legs.
     let hidden = 0;
     if (this.ground.at(w.a, w.b) === this.terrain.height(w.a, w.b)) for (let d = 2; d < 30; d += 2) hidden = Math.max(hidden, this.terrain.height(w.a + d, w.b + d) - w.h - d);
     const e = this.atlas.get(`villager:${who}:${w.dir}:${w.frame}`, () => villagerSprite(w.dir, w.frame, who));
-    body.sprite.texture = this.cropped(e, `${who}:${w.dir}:${w.frame}`, Math.round(hidden));
+    body.sprite.texture = this.cropped(e, `${who}:${w.dir}:${w.frame}`, Math.round(Math.max(hidden, sunk)));
     body.sprite.position.set(x - e.ax, y - e.ay);
     body.sprite.zIndex = w.a + w.b;
     body.shade.position.set(x, y);
-    body.shade.visible = hidden <= 0;
+    body.shade.visible = hidden <= 0 && sunk <= 0;
   }
 
   // --- the village ------------------------------------------------------------------------------------
@@ -784,7 +811,7 @@ export class Engine {
   private next(choice?: string): void {
     const { scene: now } = this.store.getState();
     if (!now) return;
-    const pages = scene(now.id, this.story), page = pages[now.page];
+    const pages = scene(now.id, now.as ?? this.story), page = pages[now.page];
     if (page.choices && !choice) return;
     if (now.page < pages.length - 1) { this.store.setState({ scene: { ...now, page: now.page + 1 } }); this.sound.play("pick"); } else this.endScene(choice);
   }
@@ -794,7 +821,7 @@ export class Engine {
     if (!now) return;
     set({ scene: null });
     const { id } = now;
-    if (now.again) return;
+    if (now.again) { this.again(id, now.as ?? this.story, choice); return; }
     if (id.startsWith("rule:")) { this.ruled(id.slice(5) as NodeId, choice); return; }
     if (id.startsWith("four:")) { this.foured(id as FourScene, choice); return; }
     if (id.startsWith("ash:") || id.startsWith("hello:")) { this.ashen(id as AshScene, choice); return; }
@@ -861,6 +888,87 @@ export class Engine {
     if ((chapter > 4 && chapter < 8) || (chapter === 8 && this.story.pier)) return;
     if (a && a.have >= a.need) this.show("postcard");
   }
+  // --- the picture that goes with the words ---------------------------------------------------------------
+
+  /** Another page, or no scene any more: change the picture. */
+  private direct(): void {
+    const { scene: now } = this.store.getState();
+    // Another scene may follow at once: look again with the next frame before going back.
+    if (!now) return;
+    const s = now.as ?? this.story, shot = stage(now.id, now.page, s, scene(now.id, s), this.places.pray ?? MUSALA_AT);
+    if (!shot) return;
+    if (!this.before) this.before = { follow: this.follow ?? { x: 0, y: -14 }, x: this.cam.x, y: this.cam.y };
+    this.follow = null;
+    const old = (this.cut?.shot ?? this.theatre.shot)?.at, far = !old || !this.theatre.shot || Math.hypot(old[0] - shot.at[0], old[1] - shot.at[1]) > 16 || !!this.theatre.shot.memory !== !!shot.memory;
+    if (far) { this.dim(0); this.cut = { shot, in: 0.26 }; } else this.setStage(shot);
+  }
+  /** Back to where the story goes on: to the villager, unless the player was looking elsewhere. */
+  private comeBack(): void {
+    const { follow, x, y } = this.before!, w = this.walker, px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h), to = follow ? { x: px, y: py - 14 } : { x, y }, near = Math.hypot(this.cam.x - to.x, this.cam.y - to.y) < 420;
+    this.before = null; this.cut = null; this.trace = "?"; this.lift = near ? 0 : 1.5; this.drawn = 0;
+    this.theatre.play(null);
+    this.flood.set(0, { still: true });
+    this.leave();
+    this.zoomTo(this.store.getState().zoom);
+    if (!near) { Object.assign(this.cam, to); this.dim(0); } else this.dim(1);
+    // The camera glides the rest of the way by itself.
+    this.follow = follow ? { x: this.cam.x - px, y: this.cam.y - py } : null;
+  }
+  private dim(v: 0 | 1): void { const { style } = this.renderer.canvas as HTMLCanvasElement; style.transition = "opacity .22s linear"; style.opacity = `${v}`; }
+  private setStage(shot: Shot, jump = false): void {
+    if (this.theatre.shot === shot) return;
+    const { flood, theatre } = this, z = this.closeUp(shot), was = theatre.shot;
+    theatre.play(shot);
+    // Water that was there in the picture before goes on from where it stood.
+    const from = was?.flood && !jump ? flood.now : shot.flood ? shot.flood * 0.35 : 0;
+    if (shot.mud) flood.set(shot.mud, { mud: true, still: true }); else { flood.set(from, { dam: !!shot.dam, still: true }); flood.set(shot.flood ?? 0, { dam: !!shot.dam }); }
+    if (z !== this.zoom) this.zoomTo(z);
+    this.quake = shot.shake && !this.still.matches ? 1.5 : 0;
+    if (jump) Object.assign(this.cam, this.aimOf(shot));
+    if (shot.petals) this.life.shower(shot.at[0] * TILE, shot.at[1] * TILE, 40);
+    if (shot.sound === "thunder") this.sound.thunder(0.2); else if (shot.sound === "trough") this.sound.trough(0.8, 0); else if (shot.sound) this.sound.play(shot.sound);
+  }
+  private quake = 0;
+  /** Near enough to see faces, far enough to see what happens. */
+  private closeUp(shot: Shot): number {
+    const w = this.host.clientWidth, h = this.host.clientHeight, [x, y] = shot.wide ? [480, 300] : (shot.flood && w > h) || shot.boats || (shot.cast?.length ?? 0) > 9 ? [300, 210] : [190, 200];
+    return [5, 4, 3, 2, 1].find((z) => w / z >= x && h / z >= y) ?? (shot.wide && MIN_ZOOM < 1 ? MIN_ZOOM : 1);
+  }
+  /** The camera that puts the middle of the picture in the part of the screen the words leave free. */
+  private aimOf(shot: Shot): { x: number; y: number } {
+    const [a, b] = [shot.at[0] * TILE, shot.at[1] * TILE], h = this.host.clientHeight, card = document.querySelector(".scene")?.getBoundingClientRect(), free = card ? Math.max(0.3, Math.min(1, card.top / h)) : 0.66;
+    return { x: a - b, y: (a + b) / 2 - (this.ground.at(a, b) ?? 0) - 9 + ((1 - free) / 2) * (this.device.h / this.scale) };
+  }
+  /** Every frame while a scene is told. */
+  private film(dt: number): void {
+    if (this.before && !this.store.getState().scene) this.comeBack();
+    if (this.cut && (this.cut.in -= dt) <= 0) { const { shot } = this.cut; this.cut = null; this.setStage(shot, true); this.lift = 1.5; this.drawn = 0; }
+    // Light again once the ground there is drawn, or soon anyway on a slow phone.
+    if (this.lift > 0 && ((this.lift -= dt) <= 0 || this.drawn === 1)) { this.lift = 0; this.dim(1); }
+    const { shot } = this.theatre;
+    if (!shot || !this.before || this.panning) return;
+    const to = this.aimOf(shot), k = this.still.matches ? 1 : 1 - Math.exp(-dt * 2.6);
+    this.cam.x += (to.x - this.cam.x) * k; this.cam.y += (to.y - this.cam.y) * k;
+    if (this.quake > 0) { this.quake -= dt; this.cam.x += (Math.random() - 0.5) * 4 * this.quake; this.cam.y += (Math.random() - 0.5) * 3 * this.quake; }
+  }
+  private lift = 0;
+  private drawn = 0;
+  /** What the story has left on the island, while nothing is told. */
+  private leave(): void {
+    if (this.before) return;
+    const t = traces(this.story), key = t ? `${this.story.rule.picks.storm}:${t.ribbons}` : "";
+    if (key === this.trace) return;
+    this.trace = key;
+    this.theatre.play(t as Shot | null);
+    this.flood.set(t?.mud ?? 0, { mud: true, still: true });
+  }
+  /** A scene that is only shown once more: nothing changes, but what follows at once follows here too. */
+  private again(id: SceneId, s: Story, choice?: string): void {
+    if (!id.startsWith("rule:") || !choice) return;
+    const node = id.slice(5) as NodeId, rule = decide(s.rule, node, choice);
+    if (rule.node && NODES[rule.node].chain) this.store.setState({ scene: { id: `rule:${rule.node}`, page: 0, again: true, as: { ...s, rule } } });
+  }
+
   // --- leading the island ------------------------------------------------------------------------------
 
   private get idle(): boolean { const { scene: now, dialog, tool, ready, dakon } = this.store.getState(); return ready && !now && !dakon && !dialog && tool.kind === "look" && !this.fishing && !this.leap && !this.sailing && !this.team.race; }
@@ -1504,14 +1612,27 @@ export class Engine {
     if (!t) { const f = e.texture.frame; this.cuts.set(key, (t = new Texture({ source: e.texture.source, frame: new Rectangle(f.x, f.y, f.width, keep) }))); }
     return t;
   }
+  /** While others play a scene the people of the island are not in the picture. */
+  private stepAside(): void {
+    const mine = this.theatre.shot!.cast?.some(([w]) => w === "me") || this.theatre.shot!.boats?.some((b) => b.crew?.includes("me"));
+    for (const p of this.people) p.body.sprite.visible = p.body.shade.visible = p.mark.visible = false;
+    for (const f of [...this.hands, ...this.kids]) f.body.sprite.visible = f.body.shade.visible = f.mark.visible = false;
+    for (const b of this.herd.beasts) b.sprite.visible = b.shade.visible = false;
+    if (mine || Math.hypot(this.walker.a / TILE - this.theatre.shot!.at[0], this.walker.b / TILE - this.theatre.shot!.at[1]) < 12) { this.body.sprite.visible = this.body.shade.visible = false; this.aside = true; }
+    if (this.theatre.shot!.boats?.length) this.hull.visible = false;
+  }
+  private aside = false;
   /** Let the player see the villager behind trees and houses. */
   private thinOut(): void {
-    const w = this.walker, x = Math.round(w.a - w.b), y = Math.round((w.a + w.b) / 2 - w.h) - 9;
+    const acting = this.before && this.theatre.full, all = (acting ? this.theatre.spots() : [this.walker]).map((w) => { const h = acting ? 0 : this.walker.h; return { s: w.a + w.b + (acting ? 0 : 0), x: Math.round(w.a - w.b), y: Math.round((w.a + w.b) / 2 - h) - 9 }; });
     for (const p of this.seen) {
       let thin = false;
-      if (!def(p.prop.item).layers && (p.prop.a + p.prop.b) * TILE + 4 > w.a + w.b && Math.abs(p.x - x) < 80 && p.y > y && p.y - y < 130)
+      if (!def(p.prop.item).layers && p.prop.id > FIRST_PROP) for (const { s, x, y } of all) if (!thin && (p.prop.a + p.prop.b) * TILE + 4 > s && Math.abs(p.x - x) < 80 && p.y > y && p.y - y < 130)
         for (const [dx, dy] of [[0, 0], [0, -7], [-3, 3], [3, 3]]) if (p.entry.bmp.get(x + dx - p.x + p.entry.ax, y + dy - p.y + p.entry.ay)) thin = true;
-      if (thin !== p.thin) { p.thin = thin; this.redress(p); }
+      // Trees make room for a scene; houses only become see-through.
+      const away = thin && !!acting && def(p.prop.item).category === "Nature";
+      if (away) thin = false;
+      if (thin !== p.thin || away !== !!p.away) { p.thin = thin; p.away = away; this.redress(p); if (p.shadow) p.shadow.visible = p.shown && !away && !this.roams(p.prop); }
     }
   }
   private showPrompts(prompts: Prompt[]): void {
@@ -2081,6 +2202,7 @@ export class Engine {
     const watch = new ResizeObserver(this.resize);
     watch.observe(this.host);
     this.cleanups.push(() => watch.disconnect(), store.subscribe((s, prev) => {
+      if (s.scene !== prev.scene) this.direct();
       if (s.zoom !== prev.zoom) this.zoomTo(s.zoom, ...(anchor ?? []));
       if (s.season !== prev.season) this.seasonAge = 0;
       if (s.season !== prev.season && prev.season === "autumn") this.regrow();
@@ -2123,6 +2245,7 @@ export class Engine {
       const drag = this.still.matches ? 0 : Math.exp(-dt * 6);
       this.velocity.x *= drag; this.velocity.y *= drag;
     }
+    this.film(dt);
     const half = this.world.size * TILE;
     this.cam.x = Math.max(-half * 0.88, Math.min(half * 0.88, this.cam.x));
     this.cam.y = Math.max(half * 0.08, Math.min(half * 0.96, this.cam.y));
@@ -2152,10 +2275,13 @@ export class Engine {
       }
       if (fresh) this.redress(p);
     }
+    this.theatre.step(TICK, this.still.matches);
+    this.flood.step(this.frame, TICK, this.viewRect);
+    if (this.theatre.lamps().length) this.viewKey = "";
     this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
     if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.grow(); }
-    if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.herd.sync([...this.world.props.values()]); }
+    if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.leave(); this.herd.sync([...this.world.props.values()]); }
     if (this.frame - this.keepAt > 48) this.keepSky();
   }
 
@@ -2187,7 +2313,7 @@ export class Engine {
       if (drum && [12, 18].some((h) => hour < h && next >= h) && !this.store.getState().scene && gloom(this.story.ash) < 1) this.sound.bedug(this.sailing || this.story.pier ? 0 : Math.max(0.12, 1 - Math.hypot(this.walker.a / TILE - drum.a, this.walker.b / TILE - drum.b) / 60) * 0.8);
       set({ hour: next % 24 });
     }
-    const goal = this.climate.tint(gradeAt(gloom(this.story.ash) === 1 ? 13 : this.store.getState().hour)), far = Math.max(...goal.light.map((v, i) => Math.abs(v - this.grade.light[i])), Math.abs(goal.glow - this.grade.glow));
+    const shot = this.before ? this.theatre.shot : null, sky = this.climate.tint(gradeAt(shot?.hour ?? (gloom(this.story.ash) === 1 ? 13 : this.store.getState().hour))), goal = shot?.memory ? faded(sky) : sky, far = Math.max(...goal.light.map((v, i) => Math.abs(v - this.grade.light[i])), Math.abs(goal.glow - this.grade.glow));
     if (this.hourWritten === this.store.getState().hour && far < 1e-3) return;
     // Ease toward the target so presets and the slider never snap.
     this.grade = far < 0.004 ? goal : mixGrade(this.grade, goal, 1 - Math.exp(-dt * 3.5));
@@ -2202,10 +2328,10 @@ export class Engine {
     this.last = now;
     if (this.store.getState().locked) return;
     const { weather, season, ready } = this.store.getState();
-    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveHerd(dt); this.stepFishing(dt); }
+    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveHerd(dt); this.stepFishing(dt); if (this.before && this.theatre.full) this.stepAside(); }
     this.moveCamera(dt);
-    const thick = gloom(this.story.ash);
-    this.climate.update(dt, thick === 1 ? "clear" : thick ? "snow" : weather, season, thick, this.sailing && blind(this.story.ash));
+    const shot = this.before ? this.theatre.shot : null, thick = shot?.ash ?? gloom(this.story.ash);
+    this.climate.update(dt, shot?.sky ?? (thick === 1 ? "clear" : thick ? "snow" : weather), season, thick, this.sailing && blind(this.story.ash));
     this.sound.setRain(this.climate.rain);
     this.sound.ambient(this.hear.surf, this.hear.stream, this.store.getState().hour, season, thick > 0.3);
     if (ready) this.thunder(dt);
@@ -2330,6 +2456,7 @@ export class Engine {
       if (p.shadow) p.shadow.visible = near && !this.roams(p.prop);
     }
     this.seen = seen;
+    for (const l of this.theatre.lamps()) lamps.push([-1, l]);
     const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
     // The first lamp is the villager's own.
     lights.fill(0, 4);
@@ -2340,6 +2467,7 @@ export class Engine {
     const s = this.scale, { w: width, h: height } = this.device;
     const left = this.cam.x - width / s / 2, top = this.cam.y - height / s / 2, ix = Math.floor(left), iy = Math.floor(top), w = this.target.width, h = this.target.height;
     const { ready, clouds } = this.store.getState(), drawn = this.chunks.update(ix, iy, w, h, ready ? (this.editing > 0 ? BUDGET.edit : BUDGET.idle) : BUDGET.load, !ready);
+    this.drawn = drawn;
     if (this.editing > 0) this.editing--;
     Object.assign(this.viewRect, { x: ix, y: iy, w, h });
     if (ready || drawn === 1) this.cull(ix, iy, w, h);
@@ -2380,6 +2508,7 @@ export class Engine {
     this.renderer.canvas.remove();
     this.chunks.destroy();
     this.scene.destroy({ children: true });
+    this.flood.destroy();
     this.shoreScene.destroy({ children: true });
     this.gradeMesh.destroy();
     this.screen.destroy({ children: true });

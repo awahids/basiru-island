@@ -136,6 +136,17 @@ p.aim { margin: 0; display: flex; align-items: center; color: #f7c878; }
 .bag p { margin: 0 0 8px; line-height: 1.1; color: #d9d6c0; }
 .dialog h2 small, .scene h2 small { font-size: 1em; margin: 0; opacity: .75; color: #b9bfa9; }
 .bag .chips { flex-wrap: wrap; }
+.reel { margin: 4px 0 10px; }
+.reel summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: #f7c878; }
+.reel summary::before { content: ">"; width: 18px; }
+.reel[open] summary::before { content: "v"; }
+.reel h3 { font: inherit; opacity: .75; margin: 6px 0 4px; }
+.reel .chips { gap: 6px; }
+.reel .chips button { text-transform: none; background: rgb(10 22 20 / .34); }
+#bag .reel .all { background: none; color: #f7c878; padding-left: 0; }
+/* While a scene is told only its words and the island are on the screen. */
+.bar, .corner, .hud { transition: opacity .2s; }
+.veil ~ .bar, .veil ~ .corner, .veil ~ .hud, .veil ~ button { opacity: 0; }
 .bag small { font-size: 1em; color: #b9bfa9; }
 .bag ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .bag li { display: flex; gap: 8px; align-items: center; min-height: 32px; }

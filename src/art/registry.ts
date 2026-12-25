@@ -2,6 +2,7 @@ import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lant
 import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
+import { bookSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, sacksSolids, TABLE, tableSolids, troughSolids, umbrellaSolids, wreckSolids } from "./props";
 import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
@@ -127,6 +128,18 @@ export const REGISTRY = {
   /** Stands by the shrine; never offered in Build. Design 1 burns. */
   sixthBarn: built("The sixth barn", "Story", round(LENGGE.half), LENGGE.tall + 2, (v, lit) => sixthSolids(v, lit), { variants: 6, facings: 1, lights: [{ a: 9, b: 14, z: 18, r: 62 }] }),
   heartLantern: built("The old lantern", "Story", round(9), 58, (v) => heartSolids(v === 1), { variants: 2, facings: 1, lights: [{ a: 0, b: 0, z: 30, r: 76 }] }),
+  // Only the scenes of the story put these on the island, and take them away again.
+  dam: built("The dam", "Story", slab(DAM.long * 2, 14, 4), 44, (v) => damSolids(v), { variants: 2 }),
+  sacks: built("Rice sacks", "Story", round(9), 30, (v) => sacksSolids(v), { variants: 3, facings: 1, solid: [], shades: (v) => (a, b) => Math.hypot((a - 3) / (5 + v * 5), (b - 2 - v * 2) / (4 + v * 3)) < 1 }),
+  campfire: built("Fire", "Story", round(9), 30, (_v, _l, frame) => fireSolids(frame), { frames: 3, loop: true, facings: 1, solid: [], lights: [{ a: 0, b: 0, z: 10, r: 74 }] }),
+  longTable: built("A long table", "Story", slab(TABLE.long * 2, 14), 34, () => tableSolids(), { solid: [] }),
+  bigPot: built("The big pot", "Story", round(9), 30, (_v, _l, frame) => potSolids(frame), { frames: 3, loop: true, facings: 1, solid: [], lights: [{ a: 0, b: 6, z: 4, r: 56 }], smoke: { a: 0, b: 0, z: 20 } }),
+  cart: built("Seed cart", "Story", slab(48, 18), 44, () => cartSolids(), { solid: [] }),
+  trough: built("Rice trough", "Story", slab(42, 10), 40, () => troughSolids(), { solid: [] }),
+  wreck: built("Driftwood", "Story", round(9), 22, (v) => wreckSolids(v), { variants: 2, solid: [] }),
+  ribbon: built("Ribbon", "Story", round(5), 24, () => ribbonSolids(), { facings: 1, solid: [] }),
+  book: built("The old book", "Story", round(7), 22, () => bookSolids(), { solid: [] }),
+  umbrella: built("Umbrella", "Story", round(8), 30, () => umbrellaSolids(), { facings: 1, solid: [], shades: undefined }),
   /** The top of the mountain. Not offered in Build, and nobody can move it. */
   crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),
   paperLantern: built("Paper lantern", "Lights", round(4), 38, (_v, lit) => paperLanternSolids(lit), { lights: [{ a: 7, b: 0, z: 20, r: 44 }] }),

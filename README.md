@@ -26,6 +26,8 @@ The hammer panel hires hands and shows what the place needs to grow: two public 
 
 When the first year of leading is over, the lantern in the west blinks three times: the ash year begins, and all five islands turn out to share one story. After that come four seasons: a first teacher, a last deer, a wedding, and a month of fasting that ends with a feast.
 
+Every scene is played on the island while it is told. The journal in the bag plays the ones already seen once more, or all of them if asked.
+
 The menu has the language (Indonesian or English), Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 
 Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser, and in the account of whoever is logged in.

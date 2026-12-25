@@ -6,6 +6,7 @@ import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
 import { answers, ashOn } from "../engine/ash";
+import { REEL, retold } from "../engine/reel";
 import { fourAim, fourAnswers, past } from "../engine/four";
 import { aim, goal, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
 import { t } from "../lang";
@@ -74,10 +75,10 @@ export function SceneCard({ touch }: { touch: boolean }) {
   const now = useStore((s) => s.scene), act = useStore((s) => s.act), story = useStore((s) => s.story), { tale } = story, box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, [now]);
   if (!now || !act) return null;
-  const pages = scene(now.id, story), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "pen";
+  const pages = scene(now.id, now.as ?? story), page = pages[now.page], last = now.page === pages.length - 1, letter = page.from === "pen";
   const who = page.from === "pen" ? t(now.id === "postcard" ? (tale.chapter === 8 ? "A postcard that took the slow boat" : "A postcard from Grandmother") : "A letter from Grandmother Sayo") : page.from ? t(PEOPLE[page.from].name) : null, role = page.from && page.from !== "pen" ? t(PEOPLE[page.from].role) : null;
   return (
-    <div className={letter ? "veil" : "veil low"}>
+    <div className="veil low">
       <section ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={who ?? t("Journal")} className={letter ? "scene letter" : "glass scene"}>
         {page.from && page.from !== "pen" && <Face id={page.from} />}
         <div>
@@ -122,6 +123,19 @@ function Journal() {
   );
 }
 
+/** Moments of the story, to watch once more. */
+function Reel() {
+  const story = useStore((s) => s.story), act = useStore((s) => s.act), [open, setOpen] = useState(false);
+  return (
+    <details className="reel">
+      <summary>{t("Watch a scene again")}</summary>
+      {REEL.map(({ part, moments }) => ({ part, moments: moments.filter((m) => open || m.seen(story)) })).filter((r) => r.moments.length).map((r) => (
+        <div key={r.part}><h3>{t(r.part)}</h3><div className="chips">{r.moments.map((m) => <button key={m.id} onClick={() => act?.replay(m.id, retold(story))}>{t(m.name)}</button>)}</div></div>
+      ))}
+      {!open && <div className="chips"><button className="all" onClick={() => setOpen(true)}>{t("Show them all, also what is still to come")}</button></div>}
+    </details>
+  );
+}
 /** Coins, open requests, and what is in the bag. */
 export function Bag() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), rate = act?.rate() ?? 1, spare = sale(story, rate);
@@ -129,6 +143,7 @@ export function Bag() {
   return (
     <section className="glass panel bag" id="bag" aria-label={t("Bag")}>
       <Journal />
+      <Reel />
       <h2>{t("Requests")}</h2>
       {open.length ? <ul>{open.map((id) => { const r = requestOf(id, story.people[id].stage), p = act!.progress(id); return <li key={id}><b>{t(PEOPLE[id].name)}</b> {needText(r.need)} {p.have}/{p.need}<span><Coin /> {r.coins}</span></li>; })}</ul>
         : <p>{t("Nobody is waiting for you. Look for people with a speech mark.")}</p>}

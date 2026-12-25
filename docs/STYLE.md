@@ -59,3 +59,10 @@ Same meadow, tufts, flowers and seasons as the first island. What sets them apar
 - Ash is a palette swap, not an overlay: `ASH_MAP` moves leaves, grass and sand of Baramaya to the greys. Wood, thatch, cloth and lamps keep their colour, so that people and houses carry the scene.
 - Under ash the light is noon light, dimmed; lamps burn all day. No birds, no music. Flakes fall slowly and a little sideways, one or two pixels.
 - Colour comes back at once, at the last beam.
+
+## Scenes
+
+- Two people who talk stand side by side on the screen, half turned to the viewer. A crowd is a half circle that is open toward the viewer.
+- The middle of the picture sits in the part of the screen that the words leave free. Whole art pixels only, also up close.
+- Flood water is `paddy`, `water[0]` and streaks of `earth`, with a thin pale edge; mud is `earth` with puddles. It lies flat under everything that stands.
+- Things that only scenes use are in `src/art/props.ts`.

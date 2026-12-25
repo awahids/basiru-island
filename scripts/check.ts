@@ -20,6 +20,9 @@ import { ID } from "../src/id";
 import { missing, setLang, t as tr } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
+import { REEL } from "../src/engine/reel";
+import { stage } from "../src/engine/stage";
+import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { beds, build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
@@ -337,6 +340,36 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const answers: Record<string, string> = { budget: "granary", tax: "nature", share: "limit", inn: "terms", storm: "house", loan: "doors", boats: "limit", list: "self", theft: "watch", night: "change", rival: "beach", whom: "back" };
   while (mine.node) mine = decide(mine, mine.node, answers[mine.node]);
   assert.equal(verdict(mine), "again"); assert(support(mine) > 50 && change(mine, { joy: -200 }).joy === 0);
+}
+// Every page of every scene has a picture, whatever was answered; people in it stand where people can stand.
+{
+  const world = seededWorld(), base = freshStory(), dry = (a: number, b: number) => world.mat[Math.floor(b) * world.size + Math.floor(a)] !== 0 || world.piers.some((p) => Math.abs(a - p.a) < (p.turn ? 3.1 : 1) && Math.abs(b - p.b) < (p.turn ? 1 : 3.1));
+  const tales = ["letter", "welcome", "light:haru", "light:jiro", "light:yuki", "light:mika", "cold", "dim", "question", "lit", "postcard", "sit", "rank:1", "rank:2", "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"];
+  const ashes = ["signal", "salim", "smoke", "book", "stones", "noon", "board", "isamu", "shore", "count", "udin", "kin", "exodus", "winter", "song", "thaw", "said", "seed", "goro", "rope", "bamboo", "gather", "raised", "night", "after", "stay", "home"];
+  const fours = ["cloud", "naya", "ask", "night", "after", "rows", "deer", "law", "edge", "rice", "groom", "aunt", "yes", "dish", "wed", "moon", "hilal", "fast", "iftar", "takbir", "eid"];
+  const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`)] as SceneId[];
+  const known = new Set(ids), pictures = new Set<string>(); let pages = 0;
+  for (const { moments } of REEL) for (const m of moments) assert(known.has(m.id), `reel: ${m.id}`);
+  const some = (list: string[], i: number) => list[i % list.length];
+  for (let i = 0; i < 60; i++) {
+    const s: Story = { ...base, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },
+      rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
+      ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
+      four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
+    for (const id of ids) { const list = scene(id, s); list.forEach((_p, k) => {
+      const shot = stage(id, k, s, list); pages++;
+      assert(shot, `no picture: ${id} page ${k}`);
+      pictures.add(`${id}:${JSON.stringify(shot)}`);
+      for (const [who, a, b, act] of shot.cast ?? []) assert(act?.z || (act?.sit ?? 0) >= 5 || [0, 0.7, -0.7, 1.4, -1.4].some((d) => [0, 0.7, -0.7, 1.4, -1.4].some((e) => dry(a + d, b + e))), `${id} page ${k}: ${who} stands in the sea at ${a}, ${b}`);
+      for (const [item] of shot.props ?? []) assert(ITEMS.includes(item));
+    }); }
+  }
+  // Consequences told before a scene show themselves, not the scene.
+  for (const [node, n] of Object.entries(NODES)) for (const c of n.choices?.({ ...freshRule(), picks: {} }) ?? []) if (c.later) {
+    const s = { ...base, rule: { ...freshRule(), later: [c.later] } }, id = `rule:${c.later.at}` as SceneId, list = scene(id, s);
+    assert.notDeepEqual(stage(id, 0, s, list), stage(id, 1, s, list), `echo of ${node}:${c.id}`);
+  }
+  console.log(`stage: ${ids.length} scenes, ${pictures.size} pictures, ${pages} pages looked at`);
 }
 // Both languages are complete: whatever the game can say, and every text the interface asks for.
 {

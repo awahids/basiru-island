@@ -404,6 +404,9 @@ export const ID: Record<string, string> = {
   "Eating house": "Warung makan",
   "Market table": "Lapak pasar",
   "Playground": "Taman bermain",
+  // --- scenes
+  "Watch a scene again": "Putar ulang adegan", "Show them all, also what is still to come": "Tampilkan semua, juga yang belum terjadi",
+  "The dam": "Bendungan", "Rice sacks": "Karung beras", "Fire": "Api unggun", "A long table": "Meja panjang", "The big pot": "Panci besar", "Seed cart": "Gerobak benih", "Rice trough": "Lesung", "Driftwood": "Puing kayu", "Ribbon": "Pita", "The old book": "Buku tua", "Umbrella": "Payung",
   // --- the musala, and four seasons; that script stands in engine/four.ts in both languages
   "Musala": "Musala",
   "keeper of the musala": "penjaga musala",

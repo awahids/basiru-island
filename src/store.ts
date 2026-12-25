@@ -22,7 +22,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** Dialog buttons. */
   agree(): void; hangUp(): void;
   /** Next page of a scene, or its end. `choice` is an id from the page. */
-  next(choice?: string): void; skip(): void; read(id: SceneId): void;
+  next(choice?: string): void; skip(): void; read(id: SceneId): void; /** Show a scene once more, as this story had it. Nothing changes. */ replay(id: SceneId, as?: Story): void;
   /** Things the player added, for the long-term aim. */
   placed(): number;
   /** What fish fetches here, compared with home. */
@@ -83,7 +83,7 @@ type State = {
   dialog: Dialog | null;
   toast: Toast | null;
   /** A letter or a moment of the main story, shown over everything. */
-  scene: { id: SceneId; page: number; again?: boolean } | null;
+  scene: { id: SceneId; page: number; again?: boolean; /** Told as this story had it, for scenes that are only shown again. */ as?: Story } | null;
   story: Story;
   /** The congklak board is on the table. */
   dakon: boolean;

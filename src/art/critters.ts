@@ -83,6 +83,11 @@ export const OUTFITS: Outfit[] = [
   { coat: R.plaster, legs: R.conifer, scarf: null, hat: false, hair: R.plaster, cap: R.roof },
   { coat: R.water, legs: R.roof, scarf: null, hat: false, hair: R.bark, veil: R.plaster },
   { coat: R.maple, legs: R.roof, scarf: null, hat: false, hair: R.bark },
+  // 32 on: only in scenes. Haru's grandmother, Riku, and two who have no name.
+  { coat: [R.roof[1], R.sakura[0], R.sakura[1], R.sakura[2]], legs: R.stone, scarf: R.plaster, hat: false, hair: R.plaster },
+  { coat: R.wood, legs: R.conifer, scarf: R.maple, hat: false, hair: R.bark },
+  { coat: R.sand, legs: R.earth, scarf: null, hat: false, hair: R.bark, veil: R.conifer },
+  { coat: R.stone, legs: R.bark, scarf: R.sand, hat: false, hair: R.bark },
 ];
 export const HUNTER = 24, KID = 25, KIDS = 4, SAMSU = 31;
 const globe = egg;
