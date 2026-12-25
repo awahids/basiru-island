@@ -11,7 +11,7 @@ import { PALETTE_SIZE, R, type Season } from "../art/palette";
 import { def, drawShadow, footprintOf, lampsOf, solidsOf, type Footprint, type ItemId } from "../art/registry";
 import { STONE, Terrain } from "../art/terrain";
 import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../art/works";
-import { keep, recall, rememberSound, type Brush, type Prompt, type Store } from "../store";
+import { keep, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
@@ -299,7 +299,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         progress: (id) => progress(this.story, id, this.nearHome),
-        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (place) => this.look(place), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
+        next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), lead: () => this.leadOn(), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
     });
@@ -1700,11 +1700,20 @@ export class Engine {
     if (p.bad > 1) { this.store.setState({ light: true }); this.toast(t("Light mode is on for a smoother island")); }
   }
   /** Show another island. The view comes back as soon as the villager walks. */
-  private look(place: number): void {
-    const { a, b } = PLACES[place];
+  private look({ a, b }: { a: number; b: number }): void {
     this.follow = null;
     this.velocity = { x: 0, y: 0 };
     this.cam.x = (a - b) * TILE; this.cam.y = ((a + b) / 2) * TILE;
+  }
+  private sail(place: number): void {
+    const { boat } = this.world.piers[place];
+    if (!this.sailing) return;
+    this.walker.goTo(boat.a * TILE, boat.b * TILE);
+    this.find();
+  }
+  private where(): Whereabouts {
+    const w = this.walker, you = { a: w.a / TILE, b: w.b / TILE }, k = devicePixelRatio / this.scale, vw = this.host.clientWidth * k, vh = this.host.clientHeight * k;
+    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

@@ -12,7 +12,8 @@
 - [x] Small goals: fishing (8 kinds by place, hour and rain), rice harvest, four people with requests, coins, four reward items
 - [x] Mountain with a peak, lake, waterfalls and stairs to the top; the river starts there
 - [x] Boat, Harbor Isle, Quiet Isle, six more people, second part of the story, thunder, waves, stream, birds, automatic seasons
-- [x] Pulau Kenawa from an aerial photo: savanna, walkable smooth hill, bent red pier, huts, mangroves, outrigger boats, Pak Salim; "Look at an island" in the menu
+- [x] Pulau Kenawa from an aerial photo: savanna, walkable smooth hill, bent red pier, huts, mangroves, outrigger boats, Pak Salim
+- [x] Minimap, and a big map that shows an island or sails to it
 - [x] Leading the island for a year, council panel, Indonesian and English
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)

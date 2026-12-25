@@ -158,6 +158,24 @@ p.aim { margin: 0; display: flex; align-items: center; color: #f7c878; }
 .menu { width: min(420px, calc(100vw - 16px)); line-height: 1.15; }
 .menu p { margin: 4px 0; }
 
+/* Map */
+.chart { position: relative; display: block; overflow: hidden; border-radius: 9px; }
+.chart canvas { display: block; width: 100%; }
+.chart > i, .chart > span { position: absolute; pointer-events: none; }
+.chart .view { border: 1px solid rgb(255 245 224 / .75); border-radius: 2px; }
+.chart .you { width: 11px; height: 11px; margin: -6px; background: #f7c878; border: 2px solid #331f32; border-radius: 50%; box-shadow: 0 0 0 2px #fff5e0; }
+.map .you { width: 15px; height: 15px; margin: -8px; }
+.chart .ship { color: #fff5e0; transform: translate(-50%, -50%); }
+.chart .ship svg { display: block; width: 15px; height: 15px; }
+.mini { position: absolute; right: 14px; top: calc(182px + env(safe-area-inset-top)); width: 134px; padding: 4px; border: 0; cursor: pointer; }
+.mini[aria-expanded="true"] { background: #c43a30; }
+.hud .map { width: min(640px, calc(100vw - 16px), calc((100dvh - 190px) * 1.7)); }
+.map .chart { cursor: pointer; }
+.map canvas { image-rendering: pixelated; }
+.map .chart button { position: absolute; transform: translate(-50%, -50%); min-height: 44px; padding: 0 8px; text-transform: none; color: #fff5e0; text-shadow: 0 0 3px #172639, 1px 1px 0 #172639, -1px -1px 0 #172639, 1px -1px 0 #172639, -1px 1px 0 #172639; }
+.map p { margin: 8px 2px 2px; line-height: 1.12; }
+@media (max-height: 560px) { .mini { top: calc(14px + env(safe-area-inset-top)); right: 78px; } }
+
 .lab { min-height: 100%; background: #22252c; }
 .lab header { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px; background: #182a24; }
 .lab h1 { font-size: 30px; font-weight: 400; margin: 0 10px 0 0; }

@@ -1,3 +1,4 @@
+import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
 import type { ItemId } from "./art/registry";
@@ -29,13 +30,19 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** The matter before the council: who brings it, null if it comes by itself, or none. */
   matter(): { who: PersonId | null } | null;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
-  look(place: number): void;
+  /** Move the view to a spot, in tiles. */
+  look(at: { a: number; b: number }): void;
+  /** Set course for the pier of an island. Only at sea. */
+  sail(place: number): void;
+  where(): Whereabouts;
   measure(): Promise<{ fps: number; slow: number; via: string; size: string }>;
   progress(id: PersonId): { have: number; need: number };
   sell(): void;
   /** Pay for an item once. False if there are not enough coins. */
   buy(item: ItemId): boolean;
 };
+/** For the map. Places in tiles, the view in art pixels. */
+export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
 export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };

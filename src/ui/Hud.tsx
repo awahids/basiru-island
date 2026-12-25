@@ -1,5 +1,4 @@
 "use client";
-import { PLACES } from "../engine/world";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Season } from "../art/palette";
 import { def, ITEMS, type Category, type ItemId } from "../art/registry";
@@ -8,6 +7,7 @@ import type { Weather } from "../engine/weather";
 import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { Icon, type IconName } from "./icons";
+import { BigMap, MiniMap } from "./Map";
 import { drawThumb } from "./thumbs";
 import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, SceneCard, ToastLine, Welfare } from "./Village";
 
@@ -145,8 +145,6 @@ function Menu({ close }: { close: () => void }) {
         <button aria-pressed={!!light} onClick={() => set({ light: !light })}>{t("Light mode")}</button>
         <button disabled={busy} onClick={test}>{t("Speed test")}</button>
       </div>
-      <p>{t("Look at an island")}</p>
-      <div className="chips" role="group" aria-label={t("Look at an island")}>{PLACES.map((p, i) => <button key={p.name} onClick={() => { act?.look(i); close(); }}>{t(p.name)}</button>)}</div>
       {speed && <p role="status" className="speed">{speed}</p>}
       <p>{t("Your island, story and settings save themselves in this browser.")}</p>
       {sure
@@ -158,7 +156,7 @@ function Menu({ close }: { close: () => void }) {
   );
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | "council" | null;
+type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
   const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene);
@@ -186,15 +184,17 @@ export function Hud() {
         <Tool icon="minus" label={t("Zoom out")} disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
+      {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
       <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /></div>{panel !== "bag" && panel !== "council" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && <ContextBar />}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
         {panel === "bag" && <Bag />}
         {panel === "council" && <Council />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}
+        {panel === "map" && <BigMap close={() => setPanel(null)} />}
         {panel === "menu" && <Menu close={() => setPanel(null)} />}
         <div className="glass bar" role="toolbar" aria-label={t("Island tools")}>
           <Tool icon="torii" label={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
