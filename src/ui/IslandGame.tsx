@@ -3,11 +3,14 @@ import { useEffect, useRef } from "react";
 import { Engine } from "../engine/engine";
 import { t } from "../lang";
 import { useStore } from "../store";
+import { useAccount } from "./Account";
+import { Gate } from "./Gate";
 import { Hud } from "./Hud";
 
 export default function IslandGame() {
   const host = useRef<HTMLDivElement>(null);
-  const error = useStore((s) => s.error), light = useStore((s) => s.light);
+  const error = useStore((s) => s.error), light = useStore((s) => s.light), locked = useStore((s) => s.locked);
+  useAccount();
 
   useEffect(() => {
     let gone = false, engine: Engine | null = null, stopPanel: (() => void) | undefined;
@@ -28,7 +31,7 @@ export default function IslandGame() {
   return (
     <main className={light ? "island light" : "island"}>
       <div ref={host} className="stage" role="img" aria-label="A small pixel-art island with a shrine and a cherry tree" />
-      {error ? <p className="glass notice" role="alert">{t("The island needs WebGPU or WebGL 2, and this browser could not start either.")} ({error})</p> : <Hud />}
+      {error ? <p className="glass notice" role="alert">{t("The island needs WebGPU or WebGL 2, and this browser could not start either.")} ({error})</p> : locked ? <Gate why={locked} /> : <Hud />}
     </main>
   );
 }

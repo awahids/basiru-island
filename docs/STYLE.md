@@ -1,6 +1,6 @@
 # Style guide
 
-Source of truth for the look. If code and this file disagree, fix one of them. Targets are the seven images in `docs/references/`; layouts and sprites here are our own.
+Source of truth for the look. If code and this file disagree, fix one of them. Targets are seven reference images, kept out of the repository; layouts and sprites here are our own.
 
 ## What the references taught us
 | Reference | What we took from it |

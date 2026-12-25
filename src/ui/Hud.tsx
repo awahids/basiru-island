@@ -6,6 +6,8 @@ import { PRESET_HOURS, type TimeOfDay } from "../engine/grade";
 import type { Weather } from "../engine/weather";
 import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
+import { AccountMenu, GuestPill } from "./Account";
+import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { CrewPanel, CrewPill } from "./Crew";
 import { BigMap, MiniMap } from "./Map";
@@ -147,7 +149,7 @@ function Menu({ close }: { close: () => void }) {
         <button disabled={busy} onClick={test}>{t("Speed test")}</button>
       </div>
       {speed && <p role="status" className="speed">{speed}</p>}
-      <p>{t("Your island, story and settings save themselves in this browser.")}</p>
+      <AccountMenu />
       {sure
         ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{t(sure === "island" ? "Yes, clear the island" : "Yes, new story")}</button><button onClick={() => setSure(null)}>{t("Never mind")}</button></div>
         : <div className="chips"><button onClick={() => setSure("island")}>{t("Clear my island")}</button><button onClick={() => setSure("story")}>{t("Begin the story again")}</button></div>}
@@ -186,8 +188,8 @@ export function Hud() {
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
       {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && <Aim onClick={() => open("bag")} />}<ToastLine /></div>
-      {notice && <p className="glass notice top" role="status">{notice} <button onClick={() => set({ notice: null })}>OK</button></p>}
+      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
+      {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
         {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
@@ -213,4 +215,3 @@ export function Hud() {
   );
 }
 
-export const Loading = () => <p className="glass notice" role="status">Planting the island<b>...</b></p>;

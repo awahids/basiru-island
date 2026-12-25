@@ -3,7 +3,7 @@ import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
 import type { ItemId } from "./art/registry";
-import { setLang, type Lang } from "./lang";
+import { homeLang, setLang, type Lang } from "./lang";
 import { freshStory, type PersonId, type Story } from "./engine/story";
 import type { SceneId } from "./engine/tale";
 import type { Weather } from "./engine/weather";
@@ -88,6 +88,10 @@ type State = {
   lang: Lang;
   /** Less decoration for slow devices. Null until measured or chosen. */
   light: boolean | null;
+  /** Why the game stands still: the guest time is over, the login ended, or another device saved a newer island. */
+  locked: "time" | "back" | "clash" | null;
+  /** Minutes a guest has left, and whether the account has the newest save. Both null where there are no accounts. */
+  guest: number | null; synced: boolean | null;
   /** Set by the engine once it runs. */
   act: Actions | null;
   /** Dev tuning. */
@@ -104,7 +108,7 @@ export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
 type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en", spot: null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: homeLang(), spot: null };
 export function recall(): Kept {
   try {
     const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true };
@@ -121,7 +125,7 @@ const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), act: null, wind: 1, clouds: 0.3,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));

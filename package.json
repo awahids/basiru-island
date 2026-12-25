@@ -1,5 +1,5 @@
 {
-  "name": "pixel-island",
+  "name": "basiru-island",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -7,11 +7,13 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "check": "tsx scripts/check.ts",
+    "check:account": "tsx scripts/account.mts",
     "standalone": "node scripts/standalone.mjs",
     "shots": "tsx scripts/shots.mts"
   },
   "dependencies": {
     "@fontsource/jersey-10": "^5.3.1",
+    "@supabase/supabase-js": "^2.121.0",
     "next": "^16.5.3",
     "pixi.js": "^8.24.0",
     "react": "^19.3.1",
@@ -19,6 +21,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@tweakpane/core": "^2.0.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

@@ -1,5 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
-import { Loading } from "./Hud";
+import { online } from "../cloud";
+import { Boot, Loading } from "./Gate";
 
-export const Island = dynamic(() => import("./IslandGame"), { ssr: false, loading: Loading });
+const Game = dynamic(() => import("./IslandGame"), { ssr: false, loading: Loading });
+export const Island = () => (online ? <Boot><Game /></Boot> : <Game />);

@@ -1,9 +1,12 @@
-# Pixel Island
+# Basiru Island
+
+Mind an island, light the old lantern, and build together. *Basiru* is the Sumbawan word for it: today we build yours, tomorrow someone else's.
 
 ```sh
 npm install
 npm run dev        # http://localhost:3000
 npm run check      # art and terrain self-check
+npm run check:account # accounts and access rules, in an in-process Postgres
 npm run typecheck
 npm run shots      # review screenshots of the running dev server
 npm run standalone # dist/index.html, one self-contained file
@@ -21,6 +24,21 @@ After the first light Yuki hands over the island's seal: you lead for four seaso
 
 The menu has the language (Indonesian or English), Music, Light mode (fewer pixels to draw; turns itself on when the game stays under 40 frames per second) and a Speed test.
 
-Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser.
+Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undoes. With a tool in hand the keys move the view; space + drag or two fingers pan. The island saves itself in the browser, and in the account of whoever is logged in.
 
 Read `docs/STYLE.md` and `docs/PLAN.md` first.
+
+## Accounts
+
+Without settings the game has no accounts and no limit. With Supabase, guests play for 30 minutes (only time on the island counts) and then log in with Google. What they did moves into the account.
+
+1. Create a project on supabase.com. In the SQL editor, run `supabase/migrations/20261225000000_saves.sql`.
+2. In Google Cloud, create an OAuth client of type *Web application*. Authorized redirect URI: `https://YOUR-PROJECT.supabase.co/auth/v1/callback`.
+3. In Supabase, under Authentication, turn on the Google provider with that client's id and secret, and add the game's addresses (`http://localhost:3000`, and the real one) to the redirect URLs.
+4. Copy `.env.example` to `.env.local` and fill in the project URL and the publishable key. Set the same two variables where you host it.
+
+The publishable key may be public; the access rules in the SQL file protect the saves. The Google secret and Supabase's secret key never belong in this repository.
+
+To try the login without a project: `npx tsx scripts/account.mts --serve`, and in another terminal `NEXT_PUBLIC_SUPABASE_URL=http://localhost:54321 NEXT_PUBLIC_SUPABASE_KEY=test npm run dev`.
+
+The guest limit is counted in the browser. Clearing the browser's data starts it again, and loses that guest's island.

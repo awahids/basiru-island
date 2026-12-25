@@ -3,6 +3,8 @@ import { ID } from "./id";
 /** English is written in the code and doubles as the key; Indonesian comes from `ID`, or beside the English where a text is made with `L`. */
 export type Lang = "en" | "id";
 let lang: Lang = "en";
+/** The language to begin with. Indonesian, Malay, Javanese and Sundanese browsers get Indonesian. */
+export const homeLang = (): Lang => (typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en");
 export const setLang = (l: Lang): void => { lang = l; };
 /** Texts that had no translation when they were asked for. Read by the check. */
 export const missing = new Set<string>();

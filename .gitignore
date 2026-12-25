@@ -6,3 +6,7 @@ next-env.d.ts
 preview
 shots
 dist
+.env*
+!.env.example
+# Not ours to publish.
+docs/references

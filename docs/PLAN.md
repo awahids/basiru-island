@@ -17,6 +17,7 @@
 - [x] Hired hands (six jobs), a shared store, a forest that tires, six public works in three stages, basiru, days that count while away
 - [x] Sumbawa with its real coastline, Tambora and its crater, a road from Poto Tano to Sape: palace on 99 posts, Uma Lengge barns, buffalo race, storing rice, Pak Rahman, Udin and Ina Siti
 - [x] Leading the island for a year, council panel, Indonesian and English
+- [x] Accounts: 30 minutes as a guest, Google login through Supabase, one save per account across devices
 - [ ] More items: torch, garden light, lantern string, gravel, stepping stones
 - [ ] Stairs as something players can place (only seeded flights exist)
 - [ ] Resize handles for buildings (generators already take sizes)
@@ -43,6 +44,13 @@ Ground is baked in 256x256 px pieces of the screen plane (`Terrain.bake`), by up
 - The river runs from a spring near the top through a lake on the ledge, over three falls, to the old stream. `npm run check` follows it downhill to the sea.
 - Stairs of any length: every step is 4 px high and 4 units deep.
 - Saves from before the mountain: ground edits inside its outline are dropped, and things that stood there move to the nearest open grass.
+
+## Accounts
+- `src/cloud.ts` runs before the store loads, because the store reads the save as it loads. `Gate.tsx` shows what stands in the way; it must not import the store either.
+- One row per player with a counter `rev`. A save is only accepted on top of the `rev` it was made from, so a second device cannot be overwritten unseen; the player chooses between the two.
+- Every change still goes to localStorage first and to the account every 20 seconds and when the page is hidden. Offline play goes on and is sent later.
+- The storage keys keep their old name `pixel-island*`, so older saves still load.
+- `dist/index.html` is built without accounts.
 
 ## Sorting
 Small objects sort by the ground depth of their center. Anything with a footprint over 9 units is cut into 8 px strips, and each strip sorts by the wall it shows, so a lantern beside a house is right on every side.

@@ -139,6 +139,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "letter": return said("pen",
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",
+      "There is a word you should know: basiru. Today we build yours, tomorrow someone else's. Every roof on this island went up that way, mine too. When something is too heavy for you, say it out loud, and somebody will come.",
       "Someone must mind the island while I'm away. The old lantern by the shrine has gone dark, and matches won't help. It doesn't burn oil. It burns an answer.",
       "The question is a small one: why do you get up in the morning? I asked you once, and you said, \"Because the alarm rings.\" Stay until you have a better one.");
     case "welcome": return said("yuki",

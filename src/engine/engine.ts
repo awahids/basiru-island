@@ -1746,6 +1746,7 @@ export class Engine {
       wheel = 0;
     }, { signal, passive: false });
     addEventListener("keydown", (e) => {
+      if (store.getState().locked) return;
       const key = e.key.toLowerCase(), act = store.getState().act, onControl = e.target instanceof HTMLElement && e.target.matches("input, select, button");
       if ((e.metaKey || e.ctrlKey) && key === "z") { e.preventDefault(); if (e.shiftKey) act?.redo(); else act?.undo(); return; }
       if ((e.metaKey || e.ctrlKey) && key === "y") { e.preventDefault(); act?.redo(); return; }
@@ -1882,6 +1883,7 @@ export class Engine {
     this.raf = requestAnimationFrame(this.loop);
     const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0);
     this.last = now;
+    if (this.store.getState().locked) return;
     const { weather, season, ready } = this.store.getState();
     if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.stepFishing(dt); }
     this.moveCamera(dt);
