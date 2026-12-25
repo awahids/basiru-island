@@ -13,13 +13,15 @@ export class Climate {
   sky: Sky = "clear";
   /** 0..1 how strong rain, snow and wind are right now. */
   rain = 0; snow = 0; gale = 0;
+  /** 0..1 volcanic ash in the air, and whether nothing at all can be seen. */
+  ash = 0; blind = 0;
   private left = 50;
   /** Seconds to the next lightning while it pours. */
   private charge = 4;
   /** Set for one frame when lightning strikes: how far away, 0..1. */
   strike: number | null = null;
 
-  update(dt: number, chosen: Weather, season: Season): void {
+  update(dt: number, chosen: Weather, season: Season, ash = 0, blind = false): void {
     if (chosen !== "auto") { this.sky = chosen; this.left = 40; } else if ((this.left -= dt) <= 0) {
       let r = Math.random();
       this.sky = ODDS[season].find(([, p]) => (r -= p) <= 0)?.[0] ?? "clear";
@@ -31,9 +33,17 @@ export class Climate {
     this.rain = ease(this.rain, this.sky === "rain");
     this.snow = ease(this.snow, this.sky === "snow");
     this.gale = ease(this.gale, this.sky === "windy");
+    const near = (v: number, to: number) => (Math.abs(to - v) < 0.004 ? to : v + (to - v) * (1 - Math.exp(-dt * 0.7)));
+    this.ash = near(this.ash, ash); this.blind = near(this.blind, blind ? 1 : 0);
   }
   /** Overcast light: grey-blue and flat. */
   tint(g: Grade): Grade {
+    const f = this.ash;
+    if (f) {
+      // Brown-grey dusk at any hour. On blind water only the glow of the boat's own lamp is left.
+      const dark = (v: number[], by: number[]) => v.map((x, i) => x * (1 + (by[i] - 1) * f) * (1 - this.blind * 0.62));
+      g = { ...g, light: dark(g.light, [0.6, 0.52, 0.5]), shadow: dark(g.shadow, [0.62, 0.55, 0.6]), saturation: g.saturation * (1 - 0.5 * f), glow: Math.max(g.glow, f * 0.85) };
+    }
     const k = Math.max(this.rain, this.snow * 0.55);
     if (!k) return g;
     const m = (v: number[], by: number[]) => v.map((x, i) => x * (1 + (by[i] - 1) * k));

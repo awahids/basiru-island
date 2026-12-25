@@ -60,7 +60,7 @@ export class Life {
   constructor(private readonly s: Scene) {
     const { atlas } = s, set = (name: string, n: number, draw: (i: number) => ReturnType<typeof petalSprite>, tint = 0) =>
       Array.from({ length: n }, (_, i) => atlas.get(`${name}:${i}`, () => draw(i), { tight: false, tint }).texture);
-    this.tex = { petal: set("petal", 4, petalSprite), puff: set("puff", 4, puffSprite), smoke: set("smoke", 4, smokeSprite), drop: set("drop", 5, dropSprite), ripple: set("ripple", RIPPLE_FRAMES, rippleSprite), fly: set("firefly", 3, fireflySprite, 4), dot: set("dot", 2, dotSprite) };
+    this.tex = { petal: set("petal", 4, petalSprite), puff: set("puff", 4, puffSprite), smoke: set("smoke", 4, smokeSprite), drop: set("drop", 7, dropSprite), ripple: set("ripple", RIPPLE_FRAMES, rippleSprite), fly: set("firefly", 3, fireflySprite, 4), dot: set("dot", 2, dotSprite) };
     this.wings = [0, 1, 2, 3].map((k) => set(`wings${k}`, 3, (f) => butterflySprite(f, k)));
     this.bits = new ParticleContainer({ dynamicProperties: { position: true, vertex: true, uvs: true, rotation: false, color: false }, texture: this.tex.petal[0] });
     const bit = () => { const p = new Particle({ texture: this.tex.petal[0], x: OFF, y: 0 }); this.bits.addParticle(p); return p; };
@@ -189,13 +189,13 @@ export class Life {
   }
 
   /** Rain and snow share one pool. Each drop lives in the world, so panning passes through the weather. */
-  private stepWeather({ rain, snow, gale }: Climate, calm: boolean): void {
-    const v = this.s.view, wet = rain > snow, share = Math.min(1, (v.w * v.h) / 260000), want = Math.floor(DROPS * Math.max(rain, snow * 0.8) * share * (calm ? 0.25 : 1));
+  private stepWeather({ rain, snow, gale, ash }: Climate, calm: boolean): void {
+    const v = this.s.view, wet = rain > snow, share = Math.min(1, (v.w * v.h) / 260000), want = Math.floor(DROPS * Math.max(rain, snow * 0.8, ash * 0.85) * share * (calm ? 0.25 : 1));
     this.drops.forEach((d, i) => {
       if (d.end < d.y || !this.inView(d.x, d.y, 50)) {
         if (d.end >= 0 && d.end < d.y && d.kind < 2 && this.inView(d.x, d.end) && i % 2 === 0) this.ring(d.x, d.end, 0);
         if (i >= want) { d.end = -1; d.y = 0; d.p.x = OFF; return; }
-        d.kind = wet ? i % 3 ? 0 : 1 : i % 3 ? 3 : 2;
+        d.kind = wet ? i % 3 ? 0 : 1 : ash > snow ? i % 3 ? 6 : 5 : i % 3 ? 3 : 2;
         d.x = v.x + Math.random() * (v.w + 60);
         d.end = v.y + Math.random() * (v.h + 20);
         d.y = d.end - (wet ? 20 + Math.random() * 160 : 10 + Math.random() * 130);
@@ -262,8 +262,8 @@ export class Life {
   }
 
   /** Butterflies by day, fireflies by night. */
-  private stepBugs(season: Season, night: number, { rain, snow }: Climate): void {
-    const dark = night > 0.7, wet = rain > 0.3 || snow > 0.3, out = !wet && season !== "winter" && (dark ? season !== "autumn" : season !== "autumn" && night < 0.3);
+  private stepBugs(season: Season, night: number, { rain, snow, ash }: Climate): void {
+    const dark = night > 0.7, wet = ash > 0.3 || rain > 0.3 || snow > 0.3, out = !wet && season !== "winter" && (dark ? season !== "autumn" : season !== "autumn" && night < 0.3);
     const v = this.s.view, flowers = out && !dark ? this.s.seen().filter((p) => p.item === "flowers" && this.inView(p.x, p.y)) : [];
     const count = !out ? 0 : dark ? BUGS : Math.min(7, flowers.length * 2);
     this.bugs.forEach((b, i) => {
@@ -321,8 +321,8 @@ export class Life {
     f.state = "leaving"; f.clock = 7; f.heading = Math.random() * 6.28;
     for (const b of f.birds) { b.perch = null; b.vz = 26 + Math.random() * 14; b.sitting = 0; }
   }
-  private stepBirds(dt: number, night: number, { rain, snow }: Climate): void {
-    const v = this.s.view, home = night > 0.6 || rain > 0.4 || snow > 0.5;
+  private stepBirds(dt: number, night: number, { rain, snow, ash }: Climate): void {
+    const v = this.s.view, home = ash > 0.3 || night > 0.6 || rain > 0.4 || snow > 0.5;
     for (const s of this.s.scares()) this.startle(s.x, s.y, s.r);
     for (const f of this.flocks) {
       f.clock -= dt;

@@ -5,7 +5,8 @@ import { trim } from "../art/bitmap";
 import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
-import { aim, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
+import { answers, ashOn } from "../engine/ash";
+import { aim, goal, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
 import { t } from "../lang";
 import { chosen, METER_NAMES, METERS, NODE_IDS, PEOPLE_COUNT, support, VOICES, type Meter } from "../engine/rule";
 import { useStore, type Prompt } from "../store";
@@ -29,7 +30,7 @@ export const Face = ({ id }: { id: PersonId }) => <span className="face"><Pixels
 const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true"><path fill="#ea954a" d="M2 0h5v1h1v1h1v5h-1v1h-1v1h-5v-1h-1v-1h-1v-5h1v-1h1z" /><path fill="#f7c878" d="M2 1h5v1h1v5h-1v1h-5v-1h-1v-5h1z" /><path fill="#a3342e" d="M3 3h3v3h-3z" /></svg>;
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
-  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"],
+  bell: ["hand", "Ring the shrine bell"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"], load: ["bag", "Load the boat"], heave: ["hammer", "Lift together"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {
@@ -101,8 +102,8 @@ export function Aim({ onClick }: { onClick: () => void }) {
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act || !story.tale.step) return null;
   const who = act.matter()?.who;
-  const a = story.tale.chapter && story.tale.chapter < 8 ? null : aim(story, act.placed());
-  return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${objective(story.tale)}`}>{objective(story.tale)}{a && <b> {a.have}/{a.need}</b>}</button></>;
+  const a = ashOn(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
+  return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${goal(story)}`}>{goal(story)}{a && <b> {a.have}/{a.need}</b>}</button></>;
 }
 function Journal() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), { tale } = story, a = act && aim(story, act.placed());
@@ -111,8 +112,10 @@ function Journal() {
       <h2>{t("Journal")}</h2>
       <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the shrine, and waits for evening.")}</>}</p>
       {tale.reason && tale.chapter < 8 && <p>{objective(tale)}. {tale.chapter === 2 && !story.boat && t("It costs {n} coins.", { n: BOAT_PRICE })}</p>}
+      {ashOn(story) && <p className="matter">{goal(story)}.</p>}
+      {story.ash.at !== "calm" && !!answers(story).length && <><h2>{t("The ash year")}</h2><ul className="voices">{answers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
       <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{t(tale.lights.includes(id) ? SIDES[id]! : PEOPLE[id].name)}</li>)}</ul>
-      <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}</div>
+      <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}{story.ash.at === "done" && <button onClick={() => act?.read("ash:after")}>{t("Her last letter")}</button>}</div>
     </>
   );
 }

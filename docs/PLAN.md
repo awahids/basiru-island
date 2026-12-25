@@ -158,3 +158,15 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The forest is a number, not the drawn trees: hands walk to real trees and rocks but never remove them.
 - Basiru is the custom of mutual help in Sumbawa (University of Mataram papers). Calling the neighbours costs food, not coins.
 - With four hands, 5 extra coins a day and a daily basiru all six works stand after about 98 days.
+
+## The ash year (third part of the story)
+
+- The whole script, both languages, is in `src/engine/ash.ts`, next to its rules: `STEPS` is the order, `turn()` the only way forward, `whereIs()` who stands where. `npm run check` walks every path to the end and prints how many there are.
+- It begins at home after grandmother is back (chapter 8) and the first year of leading is over, whatever its ending. Saves from before it load at `calm`.
+- What ties the islands: Baramaya sent fourteen families away in an older ash year, with the sixth rice barn taken apart in the hold. Home is built from it. Salim and Isamu kept the light, Rahman the book, Siti the rice trough.
+- Scenes that nobody brings come from `Engine.stepAsh`, read from the saved story twice a second, so a reload resumes them. The council, the elections, new ranks and the turning of the seasons wait while `ashOn`.
+- Seven answers are remembered and spoken of later (`Ash.picks`). None can fail the story.
+- The crossing is steered by ear: `pound()` sounds the trough by distance and side, Isamu says the direction in words, so it also works without sound. `lead()` follows open water, so that nobody is steered onto an island. The keel lands by itself 13 tiles out.
+- Rice is cut only in autumn; for Nami's pot fish can stand in for it, or a player without rice would be stuck in winter.
+- The sixth barn is a prop of the story (id -4, `sixthBarn`, six stages); it is not an edit of the player's and cannot be built.
+- The distant model is the eruption of Tambora in 1815, which the game does not name. Loss is spoken of, never shown.

@@ -53,3 +53,9 @@ Dark green glass (`rgb(24 42 36 / .78)`), Jersey 10 pixel font, 15×15 pixel ico
 ## Southern islands
 
 Same meadow, tufts, flowers and seasons as the first island. What sets them apart is form, not light: smooth hills with streaks, drifts of golden grass (about a third on Arunika, a fifth on Baramaya), palms and mangroves along the shore, stilt houses. Roofs are slate blue or bleached sheet metal with ribs from ridge to eave. The red pier keeps the lacquer of the bridge, with darker planks and light kerbs.
+
+## Ash
+
+- Ash is a palette swap, not an overlay: `ASH_MAP` moves leaves, grass and sand of Baramaya to the greys. Wood, thatch, cloth and lamps keep their colour, so that people and houses carry the scene.
+- Under ash the light is noon light, dimmed; lamps burn all day. No birds, no music. Flakes fall slowly and a little sideways, one or two pixels.
+- Colour comes back at once, at the last beam.

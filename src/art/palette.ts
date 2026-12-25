@@ -80,3 +80,5 @@ export const SEASON_MAPS: Record<Season, RampMap> = {
   autumn: swap([R.grass, R.dry], [R.sakura, R.maple], [R.paddy, [R.wood[3], R.dry[4], R.wood[2], R.maple[4]]]),
   winter: swap([R.grass, R.snow], [R.paddy, [R.snow[1], R.snow[2], R.bark[2], R.snow[3]]]),
 };
+/** Under fresh ash everything that grows, and the sand, is grey. */
+export const ASH_MAP: RampMap = swap([R.conifer, R.roof], [R.foliage, R.stone], [R.grass, R.stone], [R.dry, R.stone], [R.sakura, R.stone], [R.paddy, [R.stone[1], R.stone[2], R.stone[0], R.stone[2]]], [R.sand, R.stone.slice(1)], [R.maple, R.stone]);

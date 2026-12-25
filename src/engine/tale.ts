@@ -1,5 +1,6 @@
 import { t as tr } from "../lang";
 import { rulePages, type RuleScene } from "./rule";
+import { ashAim, ashOn, ashPages, ashScene, type AshScene } from "./ash";
 import { BOAT_PRICE, type PersonId, type Story } from "./story";
 
 /** The main story. Four people each hold one side of a question; the player's answer becomes a long-term aim. */
@@ -31,7 +32,8 @@ export type Tale = {
 };
 /** What someone has to say before anything else, if the story has reached them. */
 export function talkScene(s: Story, id: PersonId): SceneId | null {
-  const { tale: t } = s, stage = s.people[id].stage;
+  const { tale: t } = s, stage = s.people[id].stage, ash = ashScene(s, id);
+  if (ash) return ash;
   if (id === "yuki" && t.step === 1) return "welcome";
   if (lightReady(s, id)) return `light:${id}`;
   if (id === "kenji" && !s.boat) return "boat";
@@ -43,7 +45,7 @@ export function talkScene(s: Story, id: PersonId): SceneId | null {
 }
 /** Sayo is away until the second lantern burns, waits on Quiet Isle, and then comes home. */
 /** Laila and Pak Daeng come as the place grows. */
-export const isHere = (s: Story, id: PersonId): boolean => (id === "laila" ? s.crew.rank > 0 : id === "daeng" ? s.crew.rank > 1 : id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
+export const isHere = (s: Story, id: PersonId): boolean => ((id === "sayo" || id === "isamu") && s.ash.at === "cross" ? false : id === "sayo" && s.ash.at === "isamu" ? false : id === "laila" ? s.crew.rank > 0 : id === "daeng" ? s.crew.rank > 1 : id === "sayo" ? s.tale.chapter >= 7 : id !== "aoi" || s.rule.picks.boats === "all" || s.rule.picks.boats === "limit");
 export const freshTale = (): Tale => ({ step: 0, lights: [], reason: null, base: 0, tier: 0, caught: 0, reaped: 0, chapter: 0, keeps: [], word: null, told: 0 });
 
 /** What each light stands for. */
@@ -64,8 +66,11 @@ export const objective = (t: Tale): string =>
   t.step < 2 ? tr("Find Yuki at the shrine") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
     : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
+/** What the whole story asks for now, whichever part it is in. */
+export const goal = (s: Story): string => { if (!ashOn(s)) return objective(s.tale); const a = ashAim(s.ash); return tr(a.text, a.vars); };
+
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene;
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -130,9 +135,9 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
-type TaleScene = Exclude<SceneId, RuleScene>;
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+type TaleScene = Exclude<SceneId, RuleScene | AshScene>;
 function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }

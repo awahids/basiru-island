@@ -129,7 +129,7 @@ export class Sound {
     if (this.rainGain && this.ctx) this.rainGain.gain.setTargetAtTime(v * 0.34, this.ctx.currentTime, 0.3);
   }
   /** How close the sea and running water are (0..1), and what else can be heard: birds by day, an owl at night, gulls by the sea. */
-  ambient(surf: number, stream: number, hour: number, season: string): void {
+  ambient(surf: number, stream: number, hour: number, season: string, still = false): void {
     const { ctx, near } = this;
     if (!ctx || !near || !this.on) return;
     near.surf.gain.setTargetAtTime(surf ** 1.5 * 0.8, ctx.currentTime, 0.6);
@@ -142,8 +142,8 @@ export class Sound {
     if (ctx.currentTime < this.nextBird) return;
     const day = hour > 5 && hour < 18.6, dawn = hour > 5 && hour < 8.5;
     this.nextBird = ctx.currentTime + (day ? (dawn ? 1.2 : 2.6) + Math.random() * (season === "winter" ? 14 : 6) : 9 + Math.random() * 16);
-    // Birds sit out the rain.
-    if (this.wet > 0.25) return;
+    // Birds sit out the rain, and under ash there are none.
+    if (this.wet > 0.25 || still) return;
     if (!day) this.call([[0, 390, 385, 0.28], [0.42, 390, 380, 0.5]], 0.05);
     else if (surf > 0.45 && Math.random() < 0.6) this.call([0, 0.34, 0.62].map((t) => [t, 1500, 1020, 0.26]), 0.035, "triangle");
     else if (season === "spring" && Math.random() < 0.4) this.call([[0, 1750, 1760, 0.75], [0.82, 2500, 3300, 0.1], [0.95, 3400, 1900, 0.16], [1.13, 2300, 2900, 0.12]], 0.05); // bush warbler
@@ -216,6 +216,22 @@ export class Sound {
     else if (cue === "bell") for (const [f, g, t] of [[392, 0.26, 2.6], [786, 0.13, 1.9], [1174, 0.08, 1.2], [2110, 0.03, 0.6]]) this.tone(f, f * 0.996, t, g, "sine");
     else if (cue === "undo") this.tone(500, 380, 0.09, 0.16, "sine");
     else this.tone(700 * v, 900, 0.06, 0.12, "sine");
+  }
+  /** The empty rice trough of Baramaya: three beats of wood on wood. `near` 0..1, `side` -1 left to 1 right. */
+  trough(near: number, side: number): void {
+    const { ctx } = this;
+    if (!ctx || !this.on || near <= 0) return;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-0.9, Math.min(0.9, side));
+    pan.connect(this.out!);
+    for (const [i, wait] of [0, 0.3, 0.6].entries()) for (const [from, to, long, gain] of [[i === 2 ? 150 : 196, 92, 0.2, 0.9], [i === 2 ? 340 : 430, 240, 0.07, 0.4]]) {
+      const t = ctx.currentTime + 0.02 + wait, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain * near, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + long);
+      o.connect(g).connect(pan); o.start(t); o.stop(t + long + 0.02);
+    }
+    setTimeout(() => pan.disconnect(), 2000);
   }
   destroy(): void { void this.ctx?.close(); }
 }

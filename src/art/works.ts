@@ -317,6 +317,23 @@ export function lokaSolids(lit: boolean): Solid[] {
 
 /** Uma Lengge of the Mbojo of Bima: a tall thatched roof on four posts, with the rice under its ridge. */
 export const LENGGE = { half: 12, tall: 52 };
+/** The barn that was away for eighty-two years. Stage 0 is four swept stones, 5 the finished barn with a lantern on its hook. */
+export function sixthSolids(stage: number, lit: boolean): Solid[] {
+  const r = LENGGE.half, z0 = 12, up = 34, { wood, stone, bark, paper, lacquer } = R, ends = [-7, 7].flatMap((a) => [-7, 7].map((b) => [a, b]));
+  const stones = ends.map(([a, b]) => box(a - 3, a + 3, b - 3, b + 3, 0, 1.6, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 3 : 2]));
+  if (!stage) return stones;
+  const posts = ends.flatMap(([a, b]) => [box(a - 1.3, a + 1.3, b - 1.3, b + 1.3, 1.6, z0, (_a, _b, _z, f) => wood[f === "left" ? 2 : 1]), box(a - 2.6, a + 2.6, b - 2.6, b + 2.6, 8, 9.2, (_a, _b, _z, f) => wood[f === "top" ? 4 : 3])]);
+  if (stage === 1) return [...stones, ...posts];
+  const floor = box(-9, 9, -9, 9, z0 - 2.4, z0 - 0.6, (a, _b, _z, f) => wood[f === "top" ? (mod(Math.floor(a), 4) ? 4 : 3) : f === "left" ? 3 : 1]);
+  if (stage === 2) return [...stones, ...posts, floor];
+  if (stage < 5) {
+    const slope = (b: number) => z0 + up * (1 - Math.abs(b) / r) ** 0.86;
+    const frames = [-4, 0, 4].map((a) => decal("a", a, (b, z) => (Math.abs(b) < r && z > z0 - 1 && (Math.abs(z - slope(b)) < 1.7 || Math.abs(z - z0 - 14) < 0.8 && z < slope(b)) ? wood[a ? 4 : 3] : 0)));
+    const half = stage === 4 ? lenggeSolids(false).filter((s) => s.shades).slice(-3, -2).map((s): Solid => ({ ...s, hit: (A, B) => { const h = s.hit(A, B); return h && h.z < z0 + 18 ? h : null; } })) : [];
+    return [...stones, ...posts, floor, ...frames, box(-6, 6, -0.7, 0.7, z0 + up - 1.4, z0 + up, () => wood[4]), ...half];
+  }
+  return [...stones, ...lenggeSolids(lit), box(9, 10, 9, 14, 23, 24, () => bark[1]), box(8, 11, 12, 15, 15, 22, (_a, _b, z, f) => (z > 21 || z < 16 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2]))];
+}
 export function lenggeSolids(lit: boolean): Solid[] {
   const r = LENGGE.half, z0 = 12, up = 34, { wood, bark, stone, paper } = R;
   const top = (a: number, b: number) => z0 + up * (1 - Math.max(Math.abs(b) / r, Math.max(0, Math.abs(a) - 4) / (r - 4))) ** 0.86;

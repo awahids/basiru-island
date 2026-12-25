@@ -7,6 +7,7 @@ import { def, drawShadow, ITEMS } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
+import { answers, ashOn, ashScene, goodAsh, LOADS, mayBegin, SIXTH, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
 import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
@@ -15,10 +16,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
 import { missing, setLang, t as tr } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
-import { aim, freshTale, isHere, lightReady, REASON_IDS, REASONS, scene } from "../src/engine/tale";
+import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { beds, build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
-import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale } from "../src/engine/story";
+import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
 const DIGEST = 2091088742;
@@ -187,6 +188,53 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert(now.coins === 41 && now.crew.hands.fisher === 3 && now.crew.rank === 0 && now.crew.skill.fisher === 0 && now.did.dakon === 0 && !isHere(now, "laila") && isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "laila") && !isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "daeng"));
 }
 
+// The ash year: every path from the first signal to the last letter, for every kind of ending of the year before; texts fit the card and exist in both languages.
+{
+  const land = seededWorld(), base = freshStory(), used = new Set<string>(), said = new Set<string>();
+  let paths = 0, words = 0;
+  const show = (s: Story, id: AshScene) => {
+    used.add(id);
+    let out: Page[] = [];
+    for (const lang of ["en", "id"] as const) { setLang(lang); out = scene(id, s); for (const q of out) { assert(q.text.length > 2 && q.text.length < 300, `${lang} ${id} ${q.text.length}: ${q.text}`); assert(!/[{}]|undefined/.test(q.text), q.text); q.choices?.forEach((c) => assert(c.text.length < 95, c.text)); if (lang === "id" && !said.has(q.text)) { said.add(q.text); words += q.text.split(" ").length; } } }
+    assert(out.slice(0, -1).every((q) => !q.choices));
+    return out;
+  };
+  /** Whoever carries the story on in this step, or the scene that comes by itself. */
+  const next = (s: Story): AshScene => {
+    const { ash } = s, own: Partial<Record<Ash["at"], AshScene>> = { calm: "ash:signal", hill: "ash:smoke", return: "ash:noon", load: "ash:board", cross: "ash:shore", letter: "ash:after" };
+    if (ash.at === "feed") return !ash.picks.winter ? "ash:winter" : ashScene({ ...s, ash: { ...ash, picks: { ...ash.picks, pot: "full" } } }, "nami")!;
+    if (ash.at === "spring") return ash.picks.thaw ? "ash:said" : "ash:thaw";
+    if (ash.at === "raise" && ash.picks.gather) return ash.picks.raised ? "ash:night" : "ash:raised";
+    return own[ash.at] ?? PERSON_IDS.map((p) => ashScene(s, p)).find((q): q is AshScene => !!q && q.startsWith("ash:"))!;
+  };
+  const walk = (s: Story, depth = 0): void => {
+    assert(depth < 40 && goodAsh(s.ash));
+    if (s.ash.at === "done" && !next(s)) { paths++; assert(s.ash.back && s.ash.asked.length === 4); return; }
+    assert(ashOn(s) === (s.ash.at !== "calm" && s.ash.at !== "done") && (!ashOn(s) || goal(s).length > 5));
+    for (const p of PERSON_IDS) { const at = whereIs(s, p); if (at) assert(at.a > 0 && at.b > 0 && at.a < land.size && at.b < land.size, `${p} at ${s.ash.at}`); }
+    const id = next(s), pages = show(s, id), picks = pages.at(-1)!.choices;
+    // Later scenes only look back at single answers, so one branch each is walked to the end, and the first one of every other.
+    for (const c of picks ?? [undefined]) {
+      if (c && picks!.indexOf(c) !== paths % picks!.length && depth > 22) continue;
+      const ash = turn(s.ash, id, c?.id); if (c) assert.equal(turn(s.ash, id), s.ash, `${id} waits for an answer`);
+      walk({ ...s, ash }, depth + 1);
+      if (depth > 12) break;
+    }
+  };
+  for (const [end, boats] of [["again", "all"], ["lost", "limit"], ["council", "refuse"], ["rich", undefined]] as const) walk({ ...base, boat: true, tale: { ...base.tale, step: 4, reason: "care", chapter: 8 }, rule: { ...base.rule, on: true, node: null, end, picks: boats ? { boats } : {} } });
+  // Every answer at every question, and what is said about it afterwards.
+  for (const book of ["all", "old", "ask"]) for (const noon of ["half", "all", "spare"]) for (const udin of ["cart", "carry", "loose"]) for (const kin of ["with", "trough", "last"]) { const s = { ...base, ash: { ...base.ash, at: "done" as const, picks: { book, noon, udin, kin, winter: ({ cart: "same", carry: "small", loose: "work" } as Record<string, string>)[udin], thaw: ({ half: "i", all: "they", spare: "who" } as Record<string, string>)[noon], raised: ({ all: "nothing", old: "tomorrow", ask: "room" } as Record<string, string>)[book] } } }; for (const b of ["noon", "board", "count", "kin", "exodus", "song", "said", "seed", "gather", "raised", "night"] as const) show(s, `ash:${b}`); setLang("id"); assert.equal(answers(s).length, 7); }
+  for (const h of ["salim", "rahman", "siti", "udin"] as const) { show(base, `hello:${h}`); assert.equal(ashScene(base, h), `hello:${h}`); assert.equal(ashScene({ ...base, ash: turn(base.ash, `hello:${h}`) }, h), null); }
+  assert(!mayBegin(base) && mayBegin({ ...base, boat: true, tale: { ...base.tale, chapter: 8 }, rule: { ...base.rule, end: "again" } }));
+  assert(Math.max(...Object.values(LOADS)) <= 40, "the store must be able to hold what is asked");
+  const { ash: _a, ...old } = { ...base, coins: 77 }; store.set("pixel-island-story", JSON.stringify(old)); assert(loadStory().coins === 77 && loadStory().ash.at === "calm");
+  store.set("pixel-island-story", JSON.stringify({ ...base, ash: { ...base.ash, at: "raise", up: 3, asked: ["mika"] } })); assert.equal(loadStory().ash.up, 3);
+  assert([...seededWorld().props.values()].every((q) => Math.hypot(q.a - SIXTH.a, q.b - SIXTH.b) > 1.4), "the sixth place is empty");
+  assert.deepEqual([...missing], []);
+  console.log(`ash year: ${paths} paths, ${used.size} scenes, ${words} Indonesian words`);
+  setLang("en");
+}
+
 // Congklak: no shell is ever lost, every game ends, runs follow the rules, and Jiro gets better.
 {
   let seed = 5;
@@ -247,7 +295,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   setLang("id");
   for (const id of PERSON_IDS) for (let stage = 0; stage < 60; stage++) requestOf(id, stage);
   for (const id of ITEMS) tr(def(id).name);
-  for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
+  for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of f === "ash.ts" ? [] : readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
   assert.deepEqual([...missing], [], "texts without Indonesian");
   setLang("en");
 }

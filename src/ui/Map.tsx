@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PALETTE, R, SEASON_MAPS } from "../art/palette";
 import { def } from "../art/registry";
 import { hillAt, isWarm, Mat, PLACES, type World } from "../engine/world";
+import { blind } from "../engine/ash";
 import { t } from "../lang";
 import { useStore, type Whereabouts } from "../store";
 import { Icon } from "./icons";
@@ -38,6 +39,9 @@ function Picture() {
     const timer = setInterval(tick, 250);
     return () => clearInterval(timer);
   }, [act, season]);
+  // Where nobody can see, the chart shows nothing either.
+  const lost = useStore((s) => blind(s.story.ash)) && !!now?.sailing;
+  if (lost) return <span className="lost">{t("Only ash")}</span>;
   return <>
     <canvas ref={canvas} width={W} height={H} />
     {now && <><i className="view" style={{ left: `${((now.view.x / 16 - X0) / W) * 100}%`, top: `${((now.view.y / 16 - Y0) / H) * 100}%`, width: `${(now.view.w / 16 / W) * 100}%`, height: `${(now.view.h / 16 / H) * 100}%` }} />
