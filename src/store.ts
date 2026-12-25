@@ -93,7 +93,7 @@ export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
 type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** Monitors open wide, phones closer. */ zoom: typeof innerWidth !== "undefined" && innerWidth >= 900 ? 1 : 2, music: true, light: null, lang: typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en", spot: null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 15.5, passing: false, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: typeof navigator !== "undefined" && /^(id|ms|jv|su)/.test(navigator.language) ? "id" : "en", spot: null };
 export function recall(): Kept {
   try {
     const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true };
