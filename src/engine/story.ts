@@ -45,13 +45,13 @@ export const KEEPERS: PersonId[] = ["yuki", "jiro", "haru", "mika"];
 /** Not cheap: about a month of favours. */
 export const BOAT_PRICE = 500;
 
-export type Need =
+type Need =
   | { kind: "fish"; fish: FishId | "any"; n: number }
   | { kind: "rice"; n: number }
   /** Things the player put within ten tiles of their home. */
   | { kind: "near"; item: ItemId; n: number }
   | { kind: "did"; what: "bell" | "feed" | "race" | "store"; n: number };
-export type Request = { need: Need; ask: string; thanks: string; coins: number };
+type Request = { need: Need; ask: string; thanks: string; coins: number };
 
 const REQUESTS: Record<PersonId, Request[]> = {
   yuki: [

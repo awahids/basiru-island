@@ -10,7 +10,7 @@ export const LEVEL = 20;
 export const SUN = { a: 0.72, b: -0.2 };
 
 export type Face = "top" | "left" | "right";
-export type Hit = { z: number; face: Face };
+type Hit = { z: number; face: Face };
 export type Solid = {
   hit(A: number, B: number): Hit | null;
   /** Palette index, or 0 to let the ray pass through. */

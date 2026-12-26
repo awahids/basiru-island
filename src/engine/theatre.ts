@@ -16,7 +16,7 @@ type Body = { sprite: PixiSprite; shade: PixiSprite };
 /** Somebody on the stage. Ground units. */
 type Player = { who: Who; key: string; a: number; b: number; h: number; dir: number; frame: number; gone: number; goal: Spot | null; pace: number; act: Act; body: Body; thing: PixiSprite | null; boat: Vessel | null; /** On still water or in a boat there is no ground to stand on. */ afloat: boolean };
 type Vessel = { spec: Boat; a: number; b: number; dir: number; goal: Spot | null; sprite: PixiSprite; wake: number; low: number };
-export type Host = {
+type Host = {
   world: World; atlas: Atlas; objects: Container; life: Life;
   height(a: number, b: number): number | null;
   /** The nearest spot where somebody can stand, on ground of this height if there is any. */

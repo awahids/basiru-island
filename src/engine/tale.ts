@@ -141,8 +141,8 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "years">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
 type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene>;
 function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
@@ -155,7 +155,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "rank:2": return said("kenji",
       "Two ships this morning, and neither of them was lost. They asked for the harbour. I said, you're standing in it.",
       "A man called Daeng came off the second one with a ledger under his arm. He says a port without a harbour master is only a beach with opinions.",
-      "So we're a harbour town. Four more hands can live here. And build us a gate, so that people know where the sea stops and we begin.");
+      "So we're a harbour town. There's work for more hands again, if you build them houses. And build us a gate, so that people know where the sea stops and we begin.");
     case "letter": return said("pen",
       "Little one, if this letter found you, the city has kept you busy again. You used to count fireflies here until you fell asleep standing up. When did you last count anything but hours?",
       "I am eighty-one, and I've looked at the same sea all my life without once seeing its other side. So I have taken the morning boat. Don't worry about me. Be a little envious.",

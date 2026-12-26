@@ -121,7 +121,7 @@ export function jarSolids(): Solid[] {
 }
 
 // --- wild and tame animals ----------------------------------------------------------------------------
-export type Beast = "deer" | "rabbit";
+type Beast = "deer" | "rabbit";
 export const GRAZE = 5;
 /** Deer and rabbits. Frame 0 stands and listens, 1..4 run, 5 grazes. Deer of design 1 carry antlers. */
 export function beastSprite(kind: Beast, dir: number, frame: number, variant = 0): Sprite {

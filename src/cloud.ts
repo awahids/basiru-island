@@ -20,7 +20,7 @@ const remember = (a: Account): void => put(ACCOUNT, JSON.stringify(a));
 const here = (): Save => Object.fromEntries(PARTS.flatMap((k) => { const v = get(k); return v === null ? [] : [[k, v]]; }));
 const lay = (s: Save): void => PARTS.forEach((k) => put(k, s[k]));
 /** A short mark for a save. The clock and the weather change all the time and do not count. */
-export function sumOf(s: Save): string {
+function sumOf(s: Save): string {
   const text = `${s["pixel-island"] ?? ""}|${s["pixel-island-story"] ?? ""}`;
   let h = 7, g = 11;
   for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); h = Math.imul(h ^ c, 2654435761); g = Math.imul(g ^ c, 1597334677); }
@@ -29,7 +29,7 @@ export function sumOf(s: Save): string {
 
 /** What a player would recognise a save by. */
 export type Brief = { coins: number; lights: number; changes: number; at: string | null };
-export function brief(s: Save, at: string | null): Brief {
+function brief(s: Save, at: string | null): Brief {
   const read = (k: keyof Save): Record<string, never> => { try { return (JSON.parse(s[k] ?? "{}") ?? {}) as Record<string, never>; } catch { return {}; } };
   const island = read("pixel-island") as { tiles?: unknown[]; props?: unknown[] }, story = read("pixel-island-story") as { coins?: number; tale?: { lights?: unknown[] } };
   return { coins: Number(story.coins) || 0, lights: story.tale?.lights?.length ?? 0, changes: (island.tiles?.length ?? 0) + (island.props?.length ?? 0), at };

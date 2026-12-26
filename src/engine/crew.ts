@@ -42,7 +42,7 @@ export type KitId = keyof typeof KIT;
 export const IRON = 60, BLOWS = [0, 6, 3], YIELD = 3;
 
 /** What it takes to build a thing, in wood and stone from the shared store. What is not listed is free: seedlings, flowers and paths. */
-export const COSTS: Partial<Record<ItemId, readonly [wood: number, stone: number]>> = {
+const COSTS: Partial<Record<ItemId, readonly [wood: number, stone: number]>> = {
   farmhouse: [12, 4], kura: [10, 6], watermill: [14, 8], shrine: [20, 10], torii: [6, 0], musala: [18, 12], warung: [10, 2], lapak: [4, 0], playground: [6, 2], stall: [8, 1], beachHut: [8, 0], umaLengge: [12, 2], berugak: [8, 2], gapura: [6, 14],
   bridge: [8, 2], jukung: [8, 0], bench: [2, 0], fence: [1, 0], banner: [1, 0], well: [2, 6], fox: [0, 2], koinobori: [2, 0], stoneLantern: [0, 2], paperLantern: [1, 0], rocks: [0, YIELD],
 };

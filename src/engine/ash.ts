@@ -1,5 +1,6 @@
 import { L, t, words } from "../lang";
 import { PEOPLE_COUNT } from "./rule";
+import { ask, one, p } from "./script";
 import { REASONS, type Page } from "./tale";
 import type { PersonId, Story } from "./story";
 import { BARNS, PALACE } from "./world";
@@ -18,7 +19,7 @@ export type Ash = {
   told: number; back: boolean;
 };
 export const freshAsh = (): Ash => ({ at: "calm", picks: {}, load: 0, asked: [], up: 0, met: [], told: 0, back: false });
-export const HELLOS = ["salim", "rahman", "siti", "udin"] as const;
+const HELLOS = ["salim", "rahman", "siti", "udin"] as const;
 export type Beat = "signal" | "salim" | "smoke" | "book" | "stones" | "noon" | "board" | "isamu" | "shore" | "count" | "udin" | "kin" | "exodus" | "winter" | "song" | "thaw" | "said"
   | "seed" | "goro" | "rope" | "bamboo" | "wax" | "riku" | "gather" | "raised" | "night" | "after" | "stay" | "home";
 export type AshScene = `ash:${Beat}` | `hello:${(typeof HELLOS)[number]}`;
@@ -34,11 +35,11 @@ export const blind = (a: Ash): boolean => a.at === "cross";
 /** Baramaya lies grey until the barn stands. */
 export const grey = (a: Ash): boolean => between(a, "load", "raise") && a.up < HEAVES;
 /** It begins when Sayo is home and the first year of leading is over. */
-export const mayBegin = (s: Story): boolean => s.ash.at === "calm" && s.tale.chapter === 8 && s.boat && (s.rule.end !== null || s.rule.term > 1);
+export const mayBegin = (s: Story): boolean => s.ash.at === "calm" && s.tale.chapter === 8 && s.boat && s.rule.end !== null;
 
 export const LOADS: Record<string, number> = { spare: 12, half: 24, all: 36 };
 export const POT = { fish: 4, rice: 6 };
-export const HELPERS = ["mika", "goro", "salim", "isamu"] as const;
+const HELPERS = ["mika", "goro", "salim", "isamu"] as const;
 export const HEAVES = 5;
 /** The empty place in the row of barns, in tiles. */
 export const SIXTH = { a: BARNS.a - 1.5, b: BARNS.b - 3.5 };
@@ -66,15 +67,13 @@ export function whereIs(s: Pick<Story, "ash">, id: PersonId): { a: number; b: nu
   if (id === "sayo" && (ash.at === "letter" || (ash.at === "done" && !ash.back))) return { a: SIXTH.a + 1.6, b: SIXTH.b + 2.6 };
   return null;
 }
-const RING: PersonId[] = ["siti", "sayo", "isamu", "kenji", "salim", "mika", "jiro", "haru", "goro", "nami", "ren", "udin", "rahman", "aoi", "laila", "daeng"];
+const RING: PersonId[] = ["siti", "sayo", "isamu", "kenji", "salim", "mika", "jiro", "haru", "goro", "nami", "ren", "udin", "rahman", "aoi", "laila", "daeng", "hamid"];
 /** Where they stand round the sixth place, clear of the shore and the other barns. */
-const ROUND = [[240.6, 47.4], [238.6, 47.7], [239.7, 47.9], [240.5, 46.4], [240.6, 45.2], [240.4, 44.1], [241.6, 44.2], [241.9, 43], [240.7, 42.7], [239.4, 43.4], [243.2, 43.6], [243.6, 42.4], [242.6, 41.7], [244.8, 43.2], [238.2, 43.6], [245.2, 41.9]];
+const ROUND = [[240.6, 47.4], [238.6, 47.7], [239.7, 47.9], [240.5, 46.4], [240.6, 45.2], [240.4, 44.1], [241.6, 44.2], [241.9, 43], [240.7, 42.7], [239.4, 43.4], [243.2, 43.6], [243.6, 42.4], [242.6, 41.7], [244.8, 43.2], [238.2, 43.6], [241.5, 41.5], [239.1, 48.9]];
 /** Isamu listens in the bow, and Udin is found on the mountain road. */
 export const ROAD = { a: 0, b: 0 };
 { const x = 155 + (118.2 - 117.97) * 45, y = 150 - (-8.38 + 8.57) * 45; ROAD.a = y + x / 2; ROAD.b = y - x / 2; }
 
-const p = (from: Page["from"], en: string, id: string): Page => ({ from, text: L(en, id) });
-const ask = (from: Page["from"], en: string, /** Null: `en` is finished text. */ id: string | null, ...choices: [string, string, string][]): Page => ({ from, text: id === null ? en : L(en, id), choices: choices.map(([key, e, i]) => ({ id: key, text: L(e, i) })) });
 
 type Now = Pick<Story, "ash" | "rule" | "tale" | "crew">;
 /** How many live on the first island: those of old, who was let in from the reef, and who came as the place grew. */
@@ -83,8 +82,11 @@ export const souls = ({ rule, crew }: Pick<Story, "rule" | "crew">): number => P
 export const both = (s: Pick<Story, "rule" | "crew">): number => souls(s) + 63;
 /** A page with the number of people in it, in words. */
 const counted = (from: Page["from"], en: string, id: string, n: number, all = 0): Page => { const w = words(n), a = words(all || 1); return { from, text: t(L(en, id), { n: w, N: w[0].toUpperCase() + w.slice(1), all: a, All: a[0].toUpperCase() + a.slice(1) }) }; };
-/** One of several lines, by what was chosen. */
-const by = <T,>(pick: string | undefined, lines: Record<string, T>): T => lines[pick ?? ""] ?? Object.values(lines)[0];
+
+/** Where the trough stayed behind, she finds something else to knock on. */
+const spoons = () => p(null, "Ina Siti sits by the pot, knocking on an upturned boat with two spoons. Three beats and a rest. Without noticing it, she hums along.", "Ina Siti duduk di dekat panci, mengetuk perahu terbalik dengan dua sendok. Tiga ketukan, lalu jeda. Tanpa sadar dia ikut bersenandung.");
+/** Only the cart brought the seed home. */
+export const seedLost = (a: Pick<Ash, "picks">): boolean => a.picks.udin === "carry" || a.picks.udin === "loose";
 
 const BEATS: Record<Beat, (s: Now) => Page[]> = {
   signal: () => [
@@ -132,7 +134,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
     rule.end === "lost" ? p("ren", "I have the seal, and no idea. You've been over there. You talk. I'll stand next to you and nod.", "Stempelnya ada padaku, tapi aku tidak punya bayangan sama sekali. Kamu sudah ke sana. Kamu saja yang bicara. Aku berdiri di sebelahmu dan mengangguk.")
       : rule.end === "council" ? p("kenji", "All seven pieces of the seal are on the table. That took four minutes. Last week we needed two hours for a fence.", "Ketujuh potong stempel sudah di atas meja. Cuma empat menit. Minggu lalu kita butuh dua jam untuk urusan pagar.")
       : p(null, "They look at you. Nobody asks if you've slept.", "Mereka menatapmu. Tidak ada yang bertanya apakah kamu sudah tidur."),
-    by(ash.picks.book, {
+    one(ash.picks.book, {
       all: p("mika", "You told them to come. All of them. I'd have said the same, and then I'd have gone behind the shed and been sick.", "Kamu menyuruh mereka datang. Semuanya. Aku pasti bilang hal yang sama, lalu pergi ke belakang gudang dan muntah."),
       old: p("mika", "The children and the old, you said. And then who tells the others that the boat is full? I couldn't. Could you?", "Anak-anak dan orang tua, katamu. Lalu siapa yang bilang ke yang lain bahwa perahunya penuh? Aku tidak sanggup. Kamu sanggup?"),
       ask: p("mika", "You said you'd ask us. Nobody has ever come home from the sea and asked us. So: yes. There. That was quick.", "Kamu bilang mau bertanya dulu kepada kami. Belum pernah ada yang pulang dari laut dan bertanya kepada kami. Jadi: ya. Nah. Cepat, kan."),
@@ -143,7 +145,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["spare", "What we can spare. I have our own people to think of", "Yang bisa disisihkan. Aku harus memikirkan orang-orang kita sendiri"]),
   ],
   board: ({ ash, crew }) => [
-    by(ash.picks.noon, {
+    one(ash.picks.noon, {
       half: p("mika", "Half, to the grain. I weighed it twice, because the first time I was crying and it got wet.", "Separuh, tepat sampai butir terakhir. Kutimbang dua kali, karena yang pertama aku menangis dan padinya basah."),
       all: p("mika", "That's the floor of the store. I'd forgotten what colour it was.", "Itu lantai gudang. Aku sudah lupa warnanya."),
       spare: p("mika", "It isn't nothing. It isn't much. We'll both be awake tonight thinking of the number.", "Bukan tidak ada. Tapi juga tidak banyak. Malam ini kita berdua akan sulit tidur memikirkan jumlahnya."),
@@ -172,12 +174,12 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
     p("isamu", "The palace is that way. I can hear a great many people trying not to cough.", "Istananya ke arah sana. Aku mendengar banyak sekali orang yang berusaha tidak batuk."),
   ],
   count: ({ ash }) => [
-    by(ash.picks.book, {
+    one(ash.picks.book, {
       all: p("rahman", "I told them an island had said yes. One word from you. I've never opened a gate with so little in my hand, and never one that went so easily.", "Kubilang kepada mereka, ada pulau yang bilang ya. Satu kata darimu. Belum pernah aku membuka gerbang dengan bekal sesedikit itu, dan belum pernah semudah itu."),
       old: p("rahman", "The children and the old were at the pier, as you'd said. Then all the others came and sat down beside them. So it's everyone after all. I think you knew that.", "Anak-anak dan orang tua sudah di dermaga, seperti katamu. Lalu yang lain datang dan duduk di sebelah mereka. Jadi tetap semuanya. Kurasa kamu sudah tahu."),
       ask: p("rahman", "I had no answer for them. So I said, someone has gone to ask. You'd be surprised how far people will walk for that.", "Aku tidak punya jawaban untuk mereka. Jadi kubilang, ada yang sedang pergi menanyakan. Kamu akan heran, sejauh apa orang mau berjalan demi itu."),
     }),
-    by(ash.picks.noon, {
+    one(ash.picks.noon, {
       half: p(null, "When the sacks come in, nobody cheers. An old woman weighs one in her arms and says, \"That's half of somebody's.\" She has carried enough of them to know.", "Saat karung-karung dibawa masuk, tidak ada yang bersorak. Seorang nenek menimbang satu karung di lengannya. \"Ini separuh milik seseorang,\" katanya. Dia sudah cukup sering memanggul karung untuk tahu."),
       all: p(null, "The sacks go in, and go on going in. Somebody finds a wooden spoon at the bottom of the last one. That is how they learn that you have swept the floor.", "Karung-karung dibawa masuk, tidak habis-habis. Di dasar karung terakhir ada yang menemukan sendok kayu. Dari situ mereka tahu gudangmu sudah kamu sapu habis."),
       spare: p(null, "Pak Rahman counts the sacks once, and thanks you, and doesn't count them again. That is politeness, and you both know it.", "Pak Rahman menghitung karungnya sekali, berterima kasih, lalu tidak menghitungnya lagi. Itu sopan santun, dan kalian berdua tahu."),
@@ -195,7 +197,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["loose", "Cut them loose, and hold on to a tail. They know the way", "Lepaskan talinya, lalu pegang ekornya. Mereka tahu jalan"]),
   ],
   kin: ({ ash }) => [
-    by(ash.picks.udin, {
+    one(ash.picks.udin, {
       cart: p(null, "It takes three hours to the palace, one step at a time. Nobody has left without you. On the cart lie eleven sacks of seed, and Udin, asleep, with his mouth full of ash.", "Tiga jam sampai istana, selangkah demi selangkah. Tidak ada yang berangkat tanpa kalian. Di atas gerobak ada sebelas karung benih, dan Udin, tertidur, mulutnya penuh abu."),
       carry: p(null, "He is heavier than he looks, and he talks to the buffalo over your shoulder until he can't hear them any more. After that he doesn't talk.", "Dia lebih berat dari kelihatannya. Lewat bahumu dia terus bicara kepada kerbaunya, sampai dengusnya tak terdengar lagi. Setelah itu dia diam."),
       loose: p(null, "They walk as if there were no hurry and no ash, and they turn off the road twice where you wouldn't have. Behind you, at both places, the bridge is gone.", "Mereka berjalan seolah tidak ada yang mendesak dan tidak ada abu, dan dua kali berbelok di tempat yang tidak akan kamu pilih. Di kedua tempat itu, jembatannya ternyata sudah runtuh."),
@@ -218,7 +220,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["last", "\"Then I'll knock. You go.\"", "\"Kalau begitu biar aku yang memukul. Ibu pergilah.\""]),
   ],
   exodus: ({ ash }) => [
-    by(ash.picks.kin, {
+    one(ash.picks.kin, {
       with: p("siti", "Nobody to knock. ...Then we'll all have to remember the way ourselves. Fine. Take the other end of this bag.", "Tidak ada yang memukul. ...Berarti kita semua harus ingat jalannya sendiri. Baiklah. Pegang ujung tas ini."),
       trough: p(null, "It takes six people to carry the trough to the pier. Not one of them suggests leaving it.", "Butuh enam orang untuk menggotong lesung itu ke dermaga. Tak seorang pun mengusulkan untuk meninggalkannya."),
       last: p("siti", "And you'd do it, too. You're already rolling up your sleeves. No. Whoever offers that isn't to be left behind. Give me your arm.", "Dan kamu sungguh mau. Lengan bajumu sudah kamu gulung. Tidak. Orang yang menawarkan itu tidak boleh ditinggal. Sini, lenganmu."),
@@ -242,14 +244,15 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["work", "Whoever chops wood and hauls water gets a full one", "Yang membelah kayu dan mengangkut air dapat mangkuk penuh"]),
   ],
   song: ({ ash, rule, crew }) => [
-    by(ash.picks.winter, {
+    one(ash.picks.winter, {
       same: p("nami", "The same ladle for all of them. One boy measured his with a stick. Then he measured yours. By evening everybody knew.", "Sendok yang sama untuk semua. Ada anak yang mengukur mangkuknya dengan lidi. Lalu dia mengukur mangkukmu. Sorenya semua orang sudah tahu."),
       small: p("nami", "The little ones eat first, and then they fall asleep, and the big ones talk quietly for once. As rules go, it's not a bad one.", "Yang kecil makan dulu, lalu tertidur, dan untuk sekali ini yang besar bicara pelan-pelan. Untuk ukuran aturan, lumayan."),
       work: p("nami", "The full bowls went to the strong ones, as you said. Last night three of them got up without a word and poured theirs back.", "Mangkuk penuh diberikan kepada yang kuat, seperti katamu. Semalam tiga orang di antaranya berdiri tanpa bicara, lalu menuangkannya kembali ke panci."),
     }),
-    by(ash.picks.kin, {
-      trough: p(null, "Ina Siti sits by the pot with her trough across her knees. Three beats and a rest. Without noticing it, she hums along.", "Ina Siti duduk di dekat panci bersama lesungnya. Tiga ketukan, lalu jeda. Tanpa sadar dia ikut bersenandung."),
-      with: p(null, "Ina Siti sits by the pot, knocking on an upturned boat with two spoons. Three beats and a rest. Without noticing it, she hums along.", "Ina Siti duduk di dekat panci, mengetuk perahu terbalik dengan dua sendok. Tiga ketukan, lalu jeda. Tanpa sadar dia ikut bersenandung."),
+    one(ash.picks.kin, {
+      trough: p(null, "Ina Siti sits by the pot with one hand on her trough. Three beats and a rest. Without noticing it, she hums along.", "Ina Siti duduk di dekat panci bersama lesungnya. Tiga ketukan, lalu jeda. Tanpa sadar dia ikut bersenandung."),
+      with: spoons(),
+      last: spoons(),
     }),
     p("ren", "Stop. Go back. That's mine. I mean, it isn't, I had it from a sailor. I've carried it about for twenty years. It never ends. It goes up the stairs and then just stands there.", "Berhenti. Ulangi. Itu punyaku. Maksudku bukan, aku dapat dari seorang pelaut. Sudah dua puluh tahun kubawa ke mana-mana. Tidak pernah ada akhirnya. Naik tangga, lalu berdiri saja di atas."),
     p("siti", "That's because you've only got the half that went away.", "Itu karena yang kamu punya cuma separuh yang pergi."),
@@ -269,7 +272,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["who", "Say it out loud. \"Who's coming with us?\"", "Mengucapkannya. \"Siapa yang mau ikut?\""]),
   ],
   said: ({ ash }) => [
-    by(ash.picks.thaw, {
+    one(ash.picks.thaw, {
       i: p(null, "It is harder than lifting the pestle. It isn't loud, either. But now it has been said, and everybody has heard who said it.", "Rasanya lebih berat daripada mengangkat alu. Suaramu juga tidak keras. Tapi sekarang sudah terucap, dan semua orang mendengar siapa yang mengucapkannya."),
       they: p(null, "Ina Siti opens her mouth to say that it isn't so. Then she looks at her hands and shuts it again.", "Ina Siti membuka mulut hendak membantah. Lalu dia memandang tangannya, dan menutup mulutnya lagi."),
       who: p(null, "For a moment nobody moves. You have time to think that you've asked too much.", "Sesaat tidak ada yang bergerak. Kamu sempat berpikir permintaanmu terlalu besar."),
@@ -280,16 +283,17 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
   seed: ({ ash }) => [
     p("mika", "Come and look at this. The red rice, with the short stalk. I've always said it grows nowhere but here. My mother had it from hers.", "Coba lihat ini. Padi merah, yang batangnya pendek. Dari dulu aku selalu bilang padi ini cuma tumbuh di sini. Ibuku mendapatnya dari ibunya."),
     p("mika", "Siti picked up a single grain this morning and had to sit down. It's from the slope under the mountain. They lost the last of it in the old ash year. They thought it was gone from the world.", "Tadi pagi Siti memungut satu butir, lalu terpaksa duduk. Itu padi dari lereng di bawah gunung. Mereka kehilangan yang terakhir di tahun abu dulu. Mereka kira padi itu sudah tidak ada lagi di dunia."),
-    by(ash.picks.udin, {
+    one(ash.picks.udin, {
       cart: p("mika", "So we were only minding it. For eighty-two years, and never knew whose it was. Nine sacks. They can go next to the eleven that Udin saved.", "Jadi selama ini kita cuma menjaganya. Delapan puluh dua tahun, tanpa tahu milik siapa. Sembilan karung. Taruh di sebelah sebelas karung yang diselamatkan Udin."),
       carry: p("mika", "So we were only minding it. For eighty-two years, and never knew whose it was. Nine sacks. You left the seed on the road to carry a boy. Good. Here's the seed.", "Jadi selama ini kita cuma menjaganya. Delapan puluh dua tahun, tanpa tahu milik siapa. Sembilan karung. Kamu meninggalkan benih di jalan demi menggendong Udin. Bagus. Ini benihnya."),
+      loose: p("mika", "So we were only minding it. For eighty-two years, and never knew whose it was. Nine sacks. The cart stayed on the road, and Udin came home on a buffalo's tail. Good. Here's the seed.", "Jadi selama ini kita cuma menjaganya. Delapan puluh dua tahun, tanpa tahu milik siapa. Sembilan karung. Gerobaknya tertinggal di jalan, dan Udin pulang berpegangan ekor kerbau. Bagus. Ini benihnya."),
     }),
   ],
   /** Why Goro asks nothing for his ships. */
   wax: ({ rule }) => [
     p(null, "Goro doesn't look up. In front of him lie an empty sheet, a pen, and three sticks of sealing wax. They have been warm once today, and have gone hard again.", "Goro tidak mengangkat kepala. Di depannya ada kertas kosong, pena, dan tiga batang lilin segel. Lilinnya sempat dipanaskan hari ini, lalu mengeras lagi."),
     p("goro", "When it went dark at noon, I got these out before I'd even lit a lamp. My hands did it by themselves. A bad year, a loan, a harbour. That's how my father came by this one.", "Waktu siang jadi gelap, ini yang pertama kuambil. Lampu saja belum kunyalakan. Tanganku bergerak sendiri. Tahun buruk, pinjaman, dermaga. Begitulah ayahku mendapat dermaga ini."),
-    by(rule.picks.loan, {
+    one(rule.picks.loan, {
       none: p("goro", "I've lent to half the islands out here. I know what every one of them owes me. The other night I tried to remember what they're called, the people. I got as far as four.", "Separuh pulau di sini pernah meminjam padaku. Aku hafal utang mereka satu per satu. Tempo hari aku mencoba mengingat nama orang-orangnya. Cuma sampai empat."),
       borrow: p("goro", "You signed, and you paid. I sent a man to measure your pier all the same. Do you know what he told me? That people were mending it while he held the tape. At low tide. Unpaid.", "Kamu tanda tangan, dan kamu melunasi. Tapi aku tetap mengirim orang untuk mengukur dermagamu. Tahu apa laporannya? Warga sedang memperbaikinya sementara dia memegang meteran. Waktu air surut. Tanpa upah."),
       refuse: p("goro", "You told me no, up to your knees in mud. Your grandmother told my father no. He talked about it until he died. He called it pride. I called it that too, for a year.", "Kamu menolakku, dengan lumpur sampai lutut. Nenekmu dulu menolak ayahku. Sampai meninggal dia masih membicarakannya. Dia menyebutnya gengsi. Setahun ini aku juga menyebutnya begitu."),
@@ -321,7 +325,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
   /** Those who had to go on that day at the beach come back, with four ships. */
   riku: ({ rule }) => rule.picks.boats === "refuse" ? [
     p(null, "The woman at the second helm wears a carpenter's belt. You know the belt before you know the face.", "Perempuan di kemudi kedua memakai sabuk tukang kayu. Kamu mengenali sabuknya sebelum mengenali wajahnya."),
-    p("aoi", "Yes. It's us. We found a harbour in the end. It took nineteen more days.", "Ya. Ini kami. Akhirnya kami menemukan pelabuhan. Sembilan belas hari lagi baru sampai."),
+    p("aoi", "Yes. It's us. We found a harbour in the end. It took nineteen more days.", "Ya. Ini kami. Akhirnya kami menemukan pelabuhan juga. Butuh sembilan belas hari lagi."),
     p(null, "Behind her ten people climb out with saws and ropes. A child stops in front of you and looks up. It is the one who can draw.", "Di belakangnya sepuluh orang turun membawa gergaji dan tali. Seorang anak berhenti di depanmu dan mendongak. Dialah yang pandai menggambar."),
     p("aoi", "I'd thought about what I would say if I ever saw you again. It was rather long. Then somebody on the pier said that an island had lost its roofs, and we were in the boat before I'd got to the end of it.", "Aku sudah menyiapkan apa yang mau kukatakan kalau bertemu kamu lagi. Lumayan panjang. Lalu ada yang bilang di dermaga, sebuah pulau kehilangan atapnya, dan kami sudah di perahu sebelum aku sampai di akhir kalimat."),
     p("aoi", "I'm not here for you. But somebody has to hold this still.", "Aku datang bukan untukmu. Tapi harus ada yang memegang ini supaya tidak goyang."),
@@ -338,7 +342,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
   ],
   gather: ({ ash }) => [
     p(null, "They are all there. You hadn't known that you knew so many people.", "Mereka semua ada di sana. Kamu tidak menyangka kenal orang sebanyak ini."),
-    by(ash.picks.udin, {
+    one(ash.picks.udin, {
       cart: p("udin", "They pulled next year up that road, and me on top of it. Now they expect a medal. I said, first the barn.", "Mereka menarik tahun depan melewati jalan itu, plus aku di atasnya. Sekarang mereka minta medali. Kubilang, lumbung dulu."),
       carry: p("udin", "Guess who was standing in the race field this morning! Both of them. Thinner, and very offended. They won't look at you.", "Tebak siapa yang tadi pagi berdiri di sawah lomba! Dua-duanya. Lebih kurus, dan tersinggung berat. Mereka tidak mau melihatmu."),
       loose: p("udin", "They found the way in the dark, twice. I've told everyone that I trained them. They've told nobody.", "Mereka menemukan jalan dalam gelap, dua kali. Aku bilang ke semua orang bahwa aku yang melatih. Mereka tidak bilang apa-apa."),
@@ -360,7 +364,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
     p("jiro", "My wife's mother wasn't teaching us a game, was she?", "Ibu mertuaku ternyata bukan sedang mengajari kami main, ya?"),
     p(null, "Pak Rahman has brought the book. Under the line that his grandfather drew eighty-two years ago there is still room. He writes for a long time.", "Pak Rahman membawa bukunya. Di bawah garis yang ditarik kakeknya delapan puluh dua tahun lalu, masih ada tempat. Lama sekali dia menulis."),
     p("rahman", "\"From Arunika: rope, enough to go round the world. From Harbor Isle: four ships, and soup. From Quiet Isle: bamboo, and one who could find the way.\"", "\"Dari Arunika: tali, cukup untuk keliling dunia. Dari Harbor Isle: empat kapal, dan sup. Dari Quiet Isle: bambu, dan seorang yang bisa menemukan jalan.\""),
-    by(ash.picks.noon, {
+    one(ash.picks.noon, {
       half: p("rahman", "\"From the island of the fourteen families: a kitchen. Nine sacks of our own rice. And half of all they had.\"", "\"Dari pulau empat belas keluarga: sebuah dapur. Sembilan karung padi kami sendiri. Dan separuh dari semua yang mereka punya.\""),
       all: p("rahman", "\"From the island of the fourteen families: a kitchen. Nine sacks of our own rice. And all they had, with the spoon.\"", "\"Dari pulau empat belas keluarga: sebuah dapur. Sembilan karung padi kami sendiri. Dan semua yang mereka punya, beserta sendoknya.\""),
       spare: p("rahman", "\"From the island of the fourteen families: a kitchen. Nine sacks of our own rice. And one winter, with everyone around one pot.\"", "\"Dari pulau empat belas keluarga: sebuah dapur. Sembilan karung padi kami sendiri. Dan satu musim dingin, semua orang mengelilingi satu panci.\""),
@@ -371,7 +375,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
       ["room", "\"Leave some room.\"", "\"Sisakan tempat.\""]),
   ],
   night: ({ ash }) => [
-    by(ash.picks.raised, {
+    one(ash.picks.raised, {
       nothing: p(null, "\"Nothing,\" he writes. He looks at it for a while. Then he adds, in smaller letters, \"so far\".", "\"Tidak ada,\" tulisnya. Dia memandanginya sebentar. Lalu dia menambahkan dengan huruf lebih kecil, \"sejauh ini\"."),
       tomorrow: p("siti", "So you do know the second half.", "Jadi kamu tahu separuh yang kedua."),
       room: p(null, "He blots the line, leaves half a page white, and closes the book. \"We're careful people,\" he says. \"We'll dust it.\"", "Dia mengeringkan tintanya, membiarkan setengah halaman putih, lalu menutup buku. \"Kami orang yang teliti,\" katanya. \"Akan kami bersihkan debunya.\""),

@@ -4,7 +4,7 @@ import { cell, hash, noise } from "./noise";
 import { EVERGREEN, R, step } from "./palette";
 
 export const SWAY_FRAMES = 4;
-export type TreeOptions = { variant: number; frame: number; winter: boolean };
+type TreeOptions = { variant: number; frame: number; winter: boolean };
 
 /** One leaf mass, back to front. x, y are its center; up is negative y; the trunk base is (0, 0). */
 type Clump = { x: number; y: number; r: number; ry: number; sway: number };

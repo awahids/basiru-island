@@ -27,7 +27,7 @@ export type Act = {
   /** Has a light. */
   lamp?: true;
 };
-export type Actor = [Who, number, number, Act?];
+type Actor = [Who, number, number, Act?];
 export type Boat = { a: number; b: number; to?: [number, number]; dir?: number; pace?: number; /** Without a sail, with outriggers. */ small?: true; lamp?: true; /** Going under and coming up again. */ dive?: true; crew?: Who[] };
 export type Shot = {
   /** The middle of the picture. */
@@ -333,7 +333,7 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
     { at: STORE, hour: 8, ash: 0.45, cast: [["kenji", 44.8, 84.4, { dir: 4 }], [35, 47.6, 84, { dir: 4 }], [26, 48, 85, { dir: 4 }], ["me", 45.4, 86, { dir: 5 }]] },
     { at: [51.8, 92.4], hour: 11, ash: 0.45, props: [["bigPot", 51.8, 90]], cast: [["aoi", 50.4, 92.6, { dir: 0 }], ["mika", 51.8, 93, { dir: 7 }], ...row([35, 34, 16, 26], 53.4, 90.4, 0.4, 0.9, { dir: 4, sit: 3 })] },
     pot()],
-  song: ({ from }) => from.map((_f, i): Shot | 0 => (i === 0 ? pot() : i === 1 ? pot({ hour: 19, props: [["bigPot", 51.8, 90], ["trough", 52.4, 92.4]], cast: [["siti", 52.4, 91.6, { dir: 1 }], ["ren", 54.2, 91, { dir: 4 }], ["nami", 51, 89.6, { dir: 0 }], ["haru", 50.6, 92, { dir: 0 }], ["me", 53.8, 92.6, { dir: 5 }], ...crowd(REFUGE, POT, 3, { sit: 3 })], sound: "trough" }) : i === from.length - 1 ? { at: STORE, hour: 7.6, ash: 0.45, cast: [["kenji", 45, 85, { dir: 1 }], ["me", 46.4, 85.8, { dir: 5 }]] } : 0)),
+  song: ({ s, from }) => from.map((_f, i): Shot | 0 => (i === 0 ? pot() : i === 1 ? pot({ hour: 19, props: [["bigPot", 51.8, 90], [(s.ash.picks.kin ?? "trough") === "trough" ? "trough" : "wreck", 52.4, 92.4]], cast: [["siti", 52.4, 91.6, { dir: 1 }], ["ren", 54.2, 91, { dir: 4 }], ["nami", 51, 89.6, { dir: 0 }], ["haru", 50.6, 92, { dir: 0 }], ["me", 53.8, 92.6, { dir: 5 }], ...crowd(REFUGE, POT, 3, { sit: 3 })], sound: "trough" }) : i === from.length - 1 ? { at: STORE, hour: 7.6, ash: 0.45, cast: [["kenji", 45, 85, { dir: 1 }], ["me", 46.4, 85.8, { dir: 5 }]] } : 0)),
   thaw: () => [
     { at: HALL, hour: 8, cast: [["me", ...HALL, { dir: 1 }], [26, 63.6, 69, { dir: 3 }], [17, 61, 67.4, { dir: 1 }]], petals: true },
     { at: [213, 86.4], hour: 9, ash: 0.3, memory: true, wide: true, cast: [["rahman", 212.6, 86.2, { dir: 6 }], ["isamu", 214, 87, { dir: 5 }]] },

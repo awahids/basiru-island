@@ -199,7 +199,7 @@ export function Council() {
         : <><p>{t("If they voted today: {n}%", { n: support(rule) })}</p>
           <p className="matter">{!matter ? t("The island is quiet for now.") : matter.who ? t("A matter waits: talk to {name}", { name: t(PEOPLE[matter.who].name) }) : t("Something is in the air. Stay on the home island.")}</p>
           <div className="chips"><button onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
-          <p>{t("Favours raise Joy, trees raise Nature.")}</p></>}
+          <p>{t("The council has bowls and a treasury of its own, apart from your bag and the store.")} {t("Favours raise Joy, trees raise Nature.")}</p></>}
       <h2>{t("What people say")}</h2>
       <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t(v[level(rule[v.by])])}</li>)}</ul>
       <h2>{t("Your decisions")}</h2>

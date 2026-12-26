@@ -167,6 +167,8 @@ function Menu({ close }: { close: () => void }) {
 }
 
 type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | "port" | "level" | null;
+/** On a small screen these cover the button that opened them, so they bring their own way out. */
+const TALL = new Set<Panel>(["bag", "council", "crew", "store", "port", "level"]);
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
   const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon), harbour = useStore((s) => s.harbour);
@@ -202,6 +204,7 @@ export function Hud() {
       <div className="hud">
         {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
+        {panel && TALL.has(panel) && <button className="shut" aria-label={t("Close")} title={t("Close")} onClick={() => setPanel(null)}><Icon name="close" /></button>}
         {panel === "bag" && <Bag />}
         {panel === "council" && <Council />}
         {panel === "crew" && <CrewPanel close={() => setPanel(null)} store={() => setPanel("store")} />}

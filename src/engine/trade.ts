@@ -1,5 +1,5 @@
 import { skillOf } from "./crew";
-import { ashOn } from "./ash";
+import { ashOn, gloom } from "./ash";
 import { JOBS_AT } from "./level";
 import { BUY, SHARED, type Shared } from "./stock";
 import type { Story } from "./story";
@@ -9,7 +9,7 @@ import type { Sky } from "./weather";
 export const ISLES = [1, 2, 3, 4] as const;
 export type Isle = (typeof ISLES)[number];
 /** Length of the way over the sea from the goods harbour, in ground units, as measured in the game (`Engine.lane`). */
-export const WAY: Record<Isle, number> = { 1: 610, 2: 940, 3: 1300, 4: 1690 };
+const WAY: Record<Isle, number> = { 1: 610, 2: 940, 3: 1300, 4: 1690 };
 export const CARGO = [10, 20, 30] as const, LOADING = 10;
 /** An hour of the island's day, in seconds. */
 export const HOUR = 20;
@@ -22,9 +22,9 @@ const USES: Record<Isle, Record<Shared, number>> = {
 /** Below this an island is nearly out of something. */
 export const LOW = 10;
 
-export type Stock = Record<Isle, Record<Shared, number>>;
+type Stock = Record<Isle, Record<Shared, number>>;
 /** `at` in ms, the ways out and back in seconds. Everything else follows from the clock, so boats also sail while the page is closed. */
-export type Trip = { to: Isle; good: Shared; n: number; pay: number; at: number; out: number; back: number; /** Its place at the pier. */ berth: number; /** The goods are ashore. */ there: boolean };
+type Trip = { to: Isle; good: Shared; n: number; pay: number; at: number; out: number; back: number; /** Its place at the pier. */ berth: number; /** The goods are ashore. */ there: boolean };
 export type Trade = { trips: Trip[]; stock: Stock; /** When `stock` was right. */ at: number; sent: number };
 const isles = <T,>(make: (i: Isle) => T) => Object.fromEntries(ISLES.map((i) => [i, make(i)])) as Record<Isle, T>;
 export const freshTrade = (): Trade => ({ trips: [], stock: isles(() => ({ wood: 25, stone: 25, food: 25 })), at: 0, sent: 0 });
@@ -50,7 +50,7 @@ export function whereIs(t: Trip, now: number): { leg: Leg; part: number; left: n
   for (const [leg, long] of [["load", LOADING], ["out", t.out], ["unload", LOADING], ["back", t.back]] as const) { if (s < long) return { leg, part: s / long, left: long - s, home: all }; s -= long; }
   return { leg: "back", part: 1, left: 0, home: 0 };
 }
-export type News = { trip: Trip; what: "there" | "home"; /** The island was nearly out of it. */ low?: boolean };
+type News = { trip: Trip; what: "there" | "home"; /** The island was nearly out of it. */ low?: boolean };
 /** Everything that has happened by now, in the order in which it did. */
 export function advance(from: Trade, now: number): { trade: Trade; coins: number; news: News[] } {
   let trade = from, coins = 0;
@@ -74,6 +74,7 @@ export function refusal(s: Story, to: Isle, good: Shared, n: number, now: number
   if (!s.crew.hands.sailor) return "There is no sailor yet. Hire one under Crew";
   if (!s.crew.tools.sailor) return "The sailor has no boat yet. Make one under Crew";
   if (to === 2 && !s.tale.keeps.includes("chart")) return "Mist lies around this island. Nobody finds the way without a chart";
+  if (gloom(s.ash) === 1) return "It is dark at noon under the ash. No boat would find its way back";
   if (to === 4 && ashOn(s)) return "Ash falls on Baramaya. No boat goes there now";
   if (ashore(s) < 1) return "Every sailor is at sea. Wait until one is back";
   if (s.crew[good] < n) return "There is not enough of it in the store";

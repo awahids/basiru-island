@@ -20,7 +20,7 @@ export type Tool =
   | { kind: "item"; item: ItemId; variant: number; facing: number }
   | { kind: "ground"; brush: Brush; size: number }
   | { kind: "erase" };
-export type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; remove(): void; deselect(): void; reset(): void; interact(which?: number): void; find(): void;
+type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; remove(): void; deselect(): void; reset(): void; interact(which?: number): void; find(): void;
   /** Dialog buttons. */
   agree(): void; hangUp(): void;
   /** Next page of a scene, or its end. `choice` is an id from the page. */
@@ -72,8 +72,8 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
 export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
 export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "ship" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
-export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
-export type Toast = { text: string; key: number };
+type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
+type Toast = { text: string; key: number };
 
 type State = {
   /** 0..24. While time passes the engine writes this; the clock reads it without re-rendering React. */

@@ -2,15 +2,16 @@ import { L } from "../lang";
 import { ashOn } from "./ash";
 import type { Meter } from "./rule";
 import type { PersonId, Story } from "./story";
+import { ask, one, p } from "./script";
 import type { Page } from "./tale";
 
 /** Part five: the years after the four seasons. The calendar only goes forward; nothing that has happened comes again. A year of guests, a year without rain, a year to hand the island on, and then one small thing each spring until there is nothing left to tell.
  *  Every step is one scene, called like the step. */
 export const YEARS = ["guests", "rope", "deed", "sold", "meet", "racks", "net", "dry", "sluice", "jars", "cistern", "cloths", "pray", "cloud", "bench", "haru", "naya", "third", "choose", "letter", "hand", "small", "steps", "rod", "wood", "boat", "quiet", "end"] as const;
-export type YearStep = (typeof YEARS)[number];
+type YearStep = (typeof YEARS)[number];
 export type YearBeat = Exclude<YearStep, "end">;
 export type YearScene = `year:${YearBeat}`;
-export type YearPick = "told" | "beach" | "water" | "jars" | "next" | "line";
+type YearPick = "told" | "beach" | "water" | "jars" | "next" | "line";
 /** `more`: springs since the last scene. */
 export type Years = { at: YearStep; picks: Partial<Record<YearPick, string>>; more: number };
 export const freshYears = (): Years => ({ at: "guests", picks: {}, more: 0 });
@@ -34,7 +35,7 @@ export const third = (s: Pick<Story, "rule">): PersonId => (s.rule.picks.boats =
 
 export type Goods = { wood?: number; stone?: number; food?: number };
 /** `wait`: by itself at home, so many seconds later and between two hours. `spring`: with the next spring. `go`: stand there. `bring`: out of the store, to somebody. */
-export type YearCue = { talk: PersonId } | { wait: number; from: number; to: number } | { spring: true } | { go: "hall" | "field"; from: number; to: number } | { bring: Goods; to: PersonId };
+type YearCue = { talk: PersonId } | { wait: number; from: number; to: number } | { spring: true } | { go: "hall" | "field"; from: number; to: number } | { bring: Goods; to: PersonId };
 export function yearCue(s: Pick<Story, "years" | "rule">): { by: YearCue; scene: YearBeat } | null {
   const { at, picks } = s.years, day = { from: 8, to: 16 };
   const by = ((): YearCue | null => {
@@ -76,9 +77,6 @@ export const SETTING: Partial<Record<YearBeat, { season?: "spring" | "summer" | 
   bench: { season: "autumn", hour: 16.6, sky: "auto" }, letter: { hour: 21 }, hand: { hour: 18.4 }, small: { season: "spring" }, steps: { season: "spring" }, rod: { season: "spring" }, wood: { season: "spring" }, boat: { season: "spring", hour: 8.4 }, quiet: { season: "spring", hour: 10 },
 };
 
-const p = (from: Page["from"], en: string, id: string): Page => ({ from, text: L(en, id) });
-const one = (key: string | undefined, of: Record<string, Page>, first: string): Page => of[key ?? first] ?? of[first];
-const ask = (from: Page["from"], en: string, id: string, choices: [string, string, string][]): Page => ({ from, text: L(en, id), choices: choices.map(([c, e, i]) => ({ id: c, text: L(e, i) })) });
 const inn = (s: Now): boolean => s.rule.picks.inn === "yes" || s.rule.picks.inn === "terms";
 
 const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
@@ -110,36 +108,36 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
     p("sayo", "Twelve sacks. ...So he kept it. I always hoped that the mice had got it.", "Dua belas karung. ...Jadi masih disimpannya. Aku selalu berharap kertas itu sudah dimakan tikus."),
     p("sayo", "It was the winter without fish. Nine days of rice left for the whole island. I rowed over alone, at night, and sold the only thing that nobody would miss before summer.", "Waktu itu musim dingin tanpa ikan. Beras tinggal sembilan hari untuk satu pulau. Malam-malam aku mendayung sendirian ke seberang, dan menjual satu-satunya yang tidak akan dicari orang sebelum musim panas."),
     p("sayo", "Nobody starved. In spring I told them that the rice had been a gift. They made a song about it. I've walked along that beach every morning since then as if it were ours.", "Tidak ada yang kelaparan. Musim seminya kubilang beras itu hadiah. Mereka sampai membuat lagunya. Sejak itu tiap pagi aku berjalan di pantai itu seolah masih milik kita."),
-    ask("sayo", "I put everything into that notebook, little one. Every mistake. Except this one. What do we do with it?", "Semua sudah kutulis di buku catatan itu, Cucuku. Semua kesalahanku. Kecuali yang ini. Kita apakan?", [
+    ask("sayo", "I put everything into that notebook, little one. Every mistake. Except this one. What do we do with it?", "Semua sudah kutulis di buku catatan itu, Cucuku. Semua kesalahanku. Kecuali yang ini. Kita apakan?",
       ["self", "Tell them yourself. I'll be standing next to you", "Ceritakan sendiri. Aku berdiri di sebelah Nenek"],
       ["me", "I'll tell them. You've carried it long enough", "Biar aku yang cerita. Nenek sudah cukup lama menanggungnya"],
-      ["wait", "First we settle the beach. The rice can wait", "Kita selesaikan pantainya dulu. Soal beras bisa menunggu"]]),
+      ["wait", "First we settle the beach. The rice can wait", "Kita selesaikan pantainya dulu. Soal beras bisa menunggu"]),
   ],
   meet: (s) => [
     one(s.years.picks.told, {
       self: p(null, "Sayo stands up. It takes a while, and because of the way she looks, nobody helps. \"I sold the beach,\" she says. \"You ate it.\" It's very quiet. Then Old Jiro says: \"It was good rice.\"", "Sayo berdiri. Agak lama, dan melihat raut wajahnya, tidak ada yang berani membantu. \"Pantai itu kujual,\" katanya. \"Kalian yang memakannya.\" Hening sekali. Lalu Pak Jiro berkata: \"Berasnya enak.\""),
       me: p(null, "You say it in three sentences. Nobody looks at Sayo. Everyone looks into their bowl. Then Old Jiro gets up, fills another one, and puts it down in front of her. \"It was good rice,\" he says.", "Kamu menceritakannya dalam tiga kalimat. Tidak ada yang menatap Sayo. Semua menatap mangkuknya. Lalu Pak Jiro berdiri, mengisi satu mangkuk lagi, dan menaruhnya di depan Sayo. \"Berasnya enak,\" katanya."),
       wait: p(null, "You say that Goro has a paper, and that it's genuine. You don't say whose name is on it. Old Jiro looks at Sayo. Sayo looks at the floor.", "Kamu bilang Goro punya surat, dan surat itu asli. Kamu tidak bilang nama siapa yang tertulis di situ. Pak Jiro menatap Sayo. Sayo menatap lantai."),
-    }, "self"),
+    }),
     p("mika", "So it's his. Fine. Then he can have the storms as well. And the jellyfish.", "Jadi itu punya dia. Baik. Kalau begitu badainya sekalian punya dia. Ubur-uburnya juga."),
     p("haru", "Can you even own sand? It's never in the same place twice.", "Memangnya pasir bisa dimiliki? Tempatnya saja tidak pernah sama."),
     p("kenji", "My nephew eats from that beach. So did my father, only with a net. I don't want either of them to be wrong.", "Keponakanku makan dari pantai itu. Ayahku dulu juga, cuma pakai jala. Aku tidak mau salah satunya dianggap keliru."),
-    ask(null, "They all look at you. Outside, the rope is still up. What happens to the beach?", "Semua menatapmu. Di luar, talinya masih terpasang. Pantainya mau diapakan?", [
+    ask(null, "They all look at you. Outside, the rope is still up. What happens to the beach?", "Semua menatapmu. Di luar, talinya masih terpasang. Pantainya mau diapakan?",
       ["back", "We buy it back, for the same twelve sacks. Everyone brings something", "Kita beli kembali, dengan dua belas karung yang sama. Semua orang ikut menyumbang"],
       ["share", "The rope goes. Nets in the morning, guests in the afternoon", "Talinya dilepas. Pagi untuk jala, siang untuk tamu"],
-      ["keep", "It stays Goro's, with a gate that is never locked, and half the takings for the island", "Tetap milik Goro, dengan gerbang yang tidak pernah dikunci, dan separuh hasilnya untuk pulau"]]),
+      ["keep", "It stays Goro's, with a gate that is never locked, and half the takings for the island", "Tetap milik Goro, dengan gerbang yang tidak pernah dikunci, dan separuh hasilnya untuk pulau"]),
   ],
   racks: (s) => [
     one(s.years.picks.beach, {
       back: p("jiro", "Twelve sacks. He won't take a grain more, he says, and not a grain less. Mika carried the first one down herself. Don't ask me what she said on the way.", "Dua belas karung. Katanya tidak mau lebih sebutir pun, tidak mau kurang sebutir pun. Karung pertama dipanggul Mika sendiri. Jangan tanya dia bilang apa sepanjang jalan."),
       share: p("jiro", "Racks on wheels! Sixty years, and nobody ever thought of wheels. In the morning I push them down. At noon the one with the white gloves pushes them back.", "Rak pakai roda! Enam puluh tahun, tidak ada yang kepikiran roda. Pagi kudorong turun. Siang yang bersarung tangan putih itu mendorongnya balik."),
       keep: p("kenji", "A gate without a lock. Thirty years I've been building, and nobody has ever ordered one. I've hung a bell on it. So that people can at least hear who's coming home.", "Gerbang tanpa kunci. Tiga puluh tahun aku jadi tukang, belum pernah ada yang pesan begini. Kugantungi lonceng. Biar setidaknya kedengaran siapa yang pulang."),
-    }, "share"),
+    }),
     one(s.years.picks.beach, {
       back: p(null, "Goro unfolds the paper for the last time and gives it to Sayo. She folds it once more. Nine times; it doesn't want to get any smaller. Then she lays it in the notebook, between two pages that had been empty.", "Goro membuka lipatan kertas itu untuk terakhir kali dan memberikannya kepada Sayo. Sayo melipatnya sekali lagi. Sembilan kali, sudah tidak bisa lebih kecil. Lalu diselipkannya di buku catatan, di antara dua halaman yang dulu kosong."),
       share: p("jiro", "We've started to race. He's younger, but I know the sand. Yesterday he took off his jacket. I give him until summer, and then he'll take off the gloves.", "Sekarang kami malah balapan. Dia lebih muda, tapi aku lebih kenal pasirnya. Kemarin dia melepas jasnya. Kuberi waktu sampai musim panas, sarung tangannya pasti ikut lepas."),
       keep: p(null, "On the first evening Old Jiro stands in front of the gate for a long time. Then he walks through it with his nets on his shoulder. The bell rings. Nobody asks him if he's a guest.", "Di sore pertama Pak Jiro lama berdiri di depan gerbang. Lalu dia melewatinya dengan jala di pundak. Loncengnya berbunyi. Tidak ada yang bertanya apakah dia tamu."),
-    }, "share"),
+    }),
   ],
   net: (s) => [
     p(null, "Five in the morning. The net is out, and it's heavy, and three of the men are ill. Old Jiro stands in the water up to his belt and calls. There is nobody there but forty guests at forty windows.", "Pukul lima pagi. Jala sudah ditebar, berat pula, dan tiga orang sedang sakit. Pak Jiro berdiri di air setinggi pinggang dan berteriak memanggil. Yang ada cuma empat puluh tamu di empat puluh jendela."),
@@ -162,20 +160,20 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
     p("mika", "Somebody's been at the sluice again last night. I won't say who. But I know the footprints. I've known those feet since they were that small.", "Semalam ada yang membuka pintu air lagi. Tidak akan kubilang siapa. Tapi aku kenal jejaknya. Kaki itu kukenal sejak masih segini."),
     inn(s) ? p("mika", "If the rice gets it, the wells are mud by midsummer. If the wells get it, there's no harvest. And Goro has asked, very politely, about hot baths.", "Kalau untuk padi, pertengahan musim sumur tinggal lumpur. Kalau untuk sumur, tidak ada panen. Dan Goro bertanya, sopan sekali, soal air panas untuk mandi.")
       : p("mika", "If the rice gets it, the wells are mud by midsummer. If the wells get it, there's no harvest. I can't cut a bucket in two. I've tried.", "Kalau untuk padi, pertengahan musim sumur tinggal lumpur. Kalau untuk sumur, tidak ada panen. Satu ember tidak bisa kubelah dua. Sudah kucoba."),
-    ask("mika", "So tell me. Who drinks first?", "Jadi bagaimana. Siapa yang minum duluan?", [
+    ask("mika", "So tell me. Who drinks first?", "Jadi bagaimana. Siapa yang minum duluan?",
       ["rice", "The rice. What grows now is what we'll eat in winter", "Padi. Yang tumbuh sekarang itulah yang kita makan nanti"],
       ["wells", "People and animals. A field can be sown again", "Orang dan hewan. Sawah bisa ditanami lagi"],
-      ["turns", "Everyone in turn, an hour each, by day and by night", "Semua bergiliran, satu jam masing-masing, siang dan malam"]]),
+      ["turns", "Everyone in turn, an hour each, by day and by night", "Semua bergiliran, satu jam masing-masing, siang dan malam"]),
   ],
   jars: () => [
     p(null, "Nineteen boats from Baramaya. You know the number. They ride high in the water, because there's nothing in them but jars, and there's nothing in the jars.", "Sembilan belas perahu dari Baramaya. Jumlah itu kamu kenal. Lambungnya tinggi di atas air, karena isinya cuma gentong, dan gentongnya kosong."),
     p("siti", "The ash went into our wells, back then. We've cleaned them. But the springs have found another way down, and with no rain they don't come back. I'm not asking for anything. I'm only showing you that they're empty.", "Dulu abu masuk ke sumur-sumur kami. Sudah kami bersihkan. Tapi mata airnya mencari jalan lain, dan tanpa hujan tidak kembali. Aku tidak minta apa-apa. Aku cuma memperlihatkan bahwa ini kosong."),
     p(null, "Behind her stand people whose names you know. They once lifted a barn with you. Nobody mentions it. That's the worst part.", "Di belakangnya berdiri orang-orang yang kamu kenal namanya. Mereka pernah mengangkat lumbung bersamamu. Tidak ada yang menyinggungnya. Justru itu yang paling berat."),
     p("mika", "We have water for one field. One! We can't possibly... Oh, don't all look at me like that. Give me that jar. No, the big one.", "Air kita cuma cukup untuk satu petak. Satu! Mana mungkin kita... Aduh, jangan menatapku begitu semua. Sini gentongnya. Bukan, yang besar."),
-    ask(null, "What do you say to Siti?", "Apa yang kamu katakan kepada Siti?", [
+    ask(null, "What do you say to Siti?", "Apa yang kamu katakan kepada Siti?",
       ["half", "Half of what we have. Then we'll all be a little thirsty", "Separuh dari yang kami punya. Biar sama-sama haus sedikit"],
       ["them", "We fill yours first. We know where our cup is", "Punya kalian kami isi duluan. Kami tahu di mana cangkir kami"],
-      ["stay", "Stay here until it rains. People are easier to move than water", "Tinggallah di sini sampai hujan. Memindahkan orang lebih gampang daripada memindahkan air"]]),
+      ["stay", "Stay here until it rains. People are easier to move than water", "Tinggallah di sini sampai hujan. Memindahkan orang lebih gampang daripada memindahkan air"]),
   ],
   cistern: () => [
     p("kenji", "Every time it rains, it all runs into the sea. For three hundred years we've stood at the window and watched it go. So I'm building a box for rain. People laugh. They say there isn't any rain.", "Tiap kali hujan, semuanya lari ke laut. Tiga ratus tahun kita berdiri di jendela dan melihatnya pergi. Jadi aku membuat kotak untuk hujan. Orang-orang tertawa. Katanya, hujannya saja tidak ada."),
@@ -202,12 +200,12 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
       rice: p("mika", "There'll be rice. Not much, but there'll be rice. And whoever had to walk to the far well because of it gets the first bowl. I've made a list. It's long.", "Bakal ada beras. Tidak banyak, tapi ada. Dan siapa pun yang gara-gara itu harus jalan ke sumur jauh, dapat mangkuk pertama. Sudah kubuat daftarnya. Panjang."),
       wells: p("mika", "No harvest this year. But I've counted, and everybody's here. The buffalo too. That's something you can't sow again.", "Tahun ini tidak ada panen. Tapi sudah kuhitung, semuanya masih di sini. Kerbaunya juga. Yang begitu tidak bisa ditanam lagi."),
       turns: p("mika", "An hour each. Hamid beat the drum for it, forty nights long. He says that he now knows who snores. And whose feet those were at the sluice. They came to say it themselves.", "Satu jam masing-masing. Hamid memukul bedug untuk itu, empat puluh malam. Katanya sekarang dia tahu siapa yang mendengkur. Dan kaki siapa yang di pintu air itu. Orangnya mengaku sendiri."),
-    }, "turns"),
+    }),
     one(s.years.picks.jars, {
       half: p("siti", "Half, you said. We kept count, on both sides, and we both cheated. Every time I measured, there was more in my jar than I had taken.", "Separuh, katamu. Kami sama-sama menghitung, dan sama-sama curang. Tiap kali kuukur, isi gentongku lebih banyak dari yang kuambil."),
       them: p("siti", "You filled ours first. So here's one back, full. From now on one of our jars stands at your pier. It isn't payment. It's so that you'll know where to find it.", "Punya kami kalian isi duluan. Jadi ini satu kukembalikan, penuh. Mulai sekarang satu gentong kami berdiri di dermaga kalian. Bukan bayaran. Biar kalian tahu di mana mencarinya."),
       stay: p("siti", "Tomorrow we're going home. The children have cut marks into your door frame, to show how much they've grown. Don't paint over them.", "Besok kami pulang. Anak-anak membuat torehan di kusen pintumu, tanda tinggi badan mereka. Jangan dicat, ya."),
-    }, "half"),
+    }),
     p(null, "Everybody stands outside without an umbrella until they're cold. Samsu stands in the very middle with his face turned up. \"I know that one, too,\" he says.", "Semua orang berdiri di luar tanpa payung sampai kedinginan. Samsu berdiri tepat di tengah, wajahnya menengadah. \"Yang itu aku juga kenal,\" katanya."),
   ],
   // --- the sixth year: who comes after
@@ -221,7 +219,7 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
   ],
   haru: () => [
     p("haru", "Me? No! I'm the one with the ribbons. I'm the one who... You know what I did. Twelve sacks.", "Aku? Jangan! Aku kan cuma yang mengikat pita. Aku yang... Kamu tahu apa yang kulakukan. Dua belas karung."),
-    p("haru", "It was for Grandma, yes. But I let somebody else be looked at for it, for nine days. I counted them. Someone who's done that can't be the one who decides what's fair.", "Memang untuk Nenek. Tapi kubiarkan orang lain yang dicurigai, sembilan hari. Kuhitung. Orang yang pernah begitu tidak pantas menentukan apa yang adil."),
+    p("haru", "It was for Grandma, yes. But I let somebody else be looked at for it, for a whole day. I counted the hours. Someone who's done that can't be the one who decides what's fair.", "Memang untuk Nenek. Tapi kubiarkan orang lain yang dicurigai, sehari penuh. Jamnya kuhitung. Orang yang pernah begitu tidak pantas menentukan apa yang adil."),
     p("haru", "...Did Sayo really sell the whole beach? And afterwards they still filled her bowl?", "...Nenek Sayo benar-benar pernah menjual satu pantai? Dan setelah itu mangkuknya tetap diisi orang?"),
   ],
   naya: () => [
@@ -242,19 +240,20 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
     p("sayo", "Well? What did they say?", "Bagaimana? Apa kata mereka?"),
     p(null, "You tell her. One thinks she has done something too bad. One thinks she would do it too well. And one thinks the others would never quite mean it.", "Kamu ceritakan. Yang satu merasa kesalahannya terlalu besar. Yang satu merasa akan terlalu pandai melakukannya. Dan yang satu lagi merasa orang-orang tidak akan benar-benar mau."),
     p("sayo", "Good. If somebody says yes at once, take the seal and run.", "Bagus. Kalau ada yang langsung bilang mau, ambil stempelnya lalu lari."),
-    ask("sayo", "And whom will you put forward?", "Jadi siapa yang kamu usulkan?", [
+    ask("sayo", "And whom will you put forward?", "Jadi siapa yang kamu usulkan?",
       ["haru", "Haru. She knows what it is to put something right", "Haru. Dia tahu rasanya memperbaiki kesalahan"],
       ["naya", "Naya. She knows when somebody hasn't eaten", "Naya. Dia tahu kalau ada yang belum makan"],
       third(s) === "aoi" ? ["third", "Aoi. She knows who has stopped locking their door", "Aoi. Dia tahu siapa yang sudah tidak mengunci pintu"] : ["third", "Kenji. He knows who looked back", "Kenji. Dia tahu siapa yang menoleh"],
-      ["none", "Nobody. Let them work it out without me", "Tidak ada. Biar mereka tentukan sendiri tanpa aku"]]),
+      ["none", "Nobody. Let them work it out without me", "Tidak ada. Biar mereka tentukan sendiri tanpa aku"]),
   ],
-  letter: () => [
-    p(null, "At night you take out some paper. It's a long time since you wrote a letter. The beginning is easy; you know it by heart. Somebody once wrote it to you.", "Malam hari kamu mengeluarkan kertas. Sudah lama kamu tidak menulis surat. Awalnya gampang, kamu hafal. Dulu seseorang menuliskannya untukmu."),
+  letter: (s) => [
+    s.rule.end === "lost" ? p(null, "Ren has the seal, but he has asked you for the letter that goes with it. With him everything turns into a song. The beginning is easy; you know it by heart. Somebody once wrote it to you.", "Stempelnya ada pada Ren, tapi dia memintamu menulis surat pengantarnya. Kalau dia yang menulis, semuanya jadi lagu. Awalnya gampang, kamu hafal. Dulu seseorang menuliskannya untukmu.")
+      : p(null, "At night you take out some paper. It's a long time since you wrote a letter. The beginning is easy; you know it by heart. Somebody once wrote it to you.", "Malam hari kamu mengeluarkan kertas. Sudah lama kamu tidak menulis surat. Awalnya gampang, kamu hafal. Dulu seseorang menuliskannya untukmu."),
     p(null, "This is the island's seal. Borrow it. You will make mistakes. Make them in the open.", "Ini stempel pulau. Pinjamlah. Kamu akan berbuat salah. Berbuat salahlah secara terbuka."),
-    ask(null, "And then one line that is your own. Which?", "Lalu satu baris milikmu sendiri. Yang mana?", [
+    ask(null, "And then one line that is your own. Which?", "Lalu satu baris milikmu sendiri. Yang mana?",
       ["eat", "Before anything else, ask who hasn't eaten", "Sebelum apa pun, tanyakan siapa yang belum makan"],
       ["open", "Say your mistakes aloud, before somebody has to find them", "Sebutkan kesalahanmu keras-keras, sebelum ada yang harus menemukannya"],
-      ["bench", "Sit down next to people, and not across from them", "Duduklah di sebelah orang, jangan di seberangnya"]]),
+      ["bench", "Sit down next to people, and not across from them", "Duduklah di sebelah orang, jangan di seberangnya"]),
   ],
   hand: (s) => [
     p(null, "This time nobody asks who has been here long enough to vote. Whoever comes gets a slip of paper. Samsu gets one as well, and spends a very long time writing on it.", "Kali ini tidak ada yang bertanya siapa yang sudah cukup lama di sini untuk ikut memilih. Siapa pun yang datang dapat selembar kertas. Samsu juga dapat, dan lama sekali menulisnya."),
@@ -275,12 +274,13 @@ const BEATS: Record<YearBeat, (s: Now) => Page[]> = {
       p("mika", "Because of that, you silly thing. Sit up straight.", "Justru karena itu, dasar. Duduk yang tegak."),
     ]),
     s.rule.end === "council" ? p(null, "Seven pieces of a seal are laid on the table. For one evening they fit together again. Then somebody new divides them up.", "Tujuh potong stempel diletakkan di meja. Untuk semalam semuanya menyatu lagi. Lalu orang baru yang membagikannya.")
+      : s.rule.end === "lost" ? p(null, "Ren lays the seal on the table and pushes it across. A bowl, a coin, a smile, a tree. Then he looks at his hands, and one of them is already beating time.", "Ren meletakkan stempel di meja, lalu mendorongnya ke seberang. Mangkuk, koin, senyum, pohon. Lalu dia memandang tangannya, dan yang satu sudah mengetuk irama.")
       : p(null, "The seal goes across the table. A bowl, a coin, a smile, a tree. Your hand is lighter afterwards. It takes you days to get used to it.", "Stempel itu berpindah ke seberang meja. Mangkuk, koin, senyum, pohon. Setelah itu tanganmu terasa ringan. Butuh berhari-hari untuk terbiasa."),
     one(s.years.picks.line, {
       eat: p(null, "Your letter is read out, as far as your own line. Then a voice asks into the room: \"Who hasn't eaten yet?\" Eleven hands go up. One of them is Goro's. He has eaten.", "Suratmu dibacakan, sampai ke barismu sendiri. Lalu ada suara bertanya ke seisi ruangan: \"Siapa yang belum makan?\" Sebelas tangan terangkat. Salah satunya tangan Goro. Dia sudah makan."),
       open: p(null, "Your letter is read out, as far as your own line. There's a pause. \"Then I'll begin at once,\" says a voice. \"I've lost the envelope. It had something on it.\"", "Suratmu dibacakan, sampai ke barismu sendiri. Ada jeda. \"Kalau begitu kumulai sekarang,\" kata sebuah suara. \"Amplopnya hilang. Padahal ada tulisannya.\""),
       bench: p(null, "Your letter is read out, as far as your own line. Then somebody picks up the big chair, carries it all the way round the table, and puts it down next to Old Jiro.", "Suratmu dibacakan, sampai ke barismu sendiri. Lalu kursi besar itu diangkat, dibawa memutari meja, dan diletakkan di sebelah Pak Jiro."),
-    }, "eat"),
+    }),
     p("ren", "I always thought my song was finished. It's got a second part. I only didn't know that somebody else was going to sing it.", "Kukira laguku sudah selesai. Ternyata ada bagian keduanya. Aku cuma tidak tahu bahwa yang menyanyikannya orang lain."),
     p("sayo", "There. Now you're like me: no use at all, and invited everywhere.", "Nah. Sekarang kamu sama seperti aku: tidak berguna sama sekali, dan diundang ke mana-mana."),
     p(null, "Outside, somebody has lit the old lantern. It wasn't you. You stand there for a while and look at how well it burns.", "Di luar, seseorang menyalakan lentera tua. Bukan kamu. Kamu berdiri sebentar dan memandang nyalanya yang terang."),

@@ -8,7 +8,6 @@ export const RANKS = [
   { name: "Village", works: 2, favours: 8, welfare: 45 },
   { name: "Harbour town", works: 5, favours: 24, welfare: 55 },
 ] as const;
-export type Rank = 0 | 1 | 2;
 export type Goal = { what: "works" | "favours" | "welfare"; have: number; need: number };
 
 /** What is still asked for the next rank. Null at the top. A rank once reached is never lost. */

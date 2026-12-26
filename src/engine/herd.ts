@@ -6,7 +6,7 @@ import { ARUNIKA, HARBOR, Mat, QUIET, type Prop } from "./world";
 
 const TILE = 16;
 type Spot = { a: number; b: number };
-export type Animal = {
+type Animal = {
   kind: "buffalo" | "deer" | "rabbit"; look: number; w: Walker; sprite: PixiSprite; shade: PixiSprite;
   /** Ground units; it stays around here. */
   home: Spot; range: number;
@@ -17,7 +17,7 @@ export type Animal = {
   hunted: boolean;
   here: boolean; chased: number;
 };
-export type Around = {
+type Around = {
   walker: Walker; hunters: Walker[]; hour: number;
   /** 0..100: how much wildlife there is left. */
   game: number;

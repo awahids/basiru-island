@@ -17,8 +17,9 @@ import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
 import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
+import { gaps } from "../src/engine/script";
 import { missing, setLang, t as tr, words } from "../src/lang";
-import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
+import { change, crisis, decide, freshRule, METERS, NODE_IDS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
 import { REEL } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
@@ -173,6 +174,9 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (let i = 2; i < STEPS.length; i++) assert(STEPS[i] - STEPS[i - 1] > STEPS[i - 1] - STEPS[i - 2]);
   for (let n = 2; n <= TOP; n++) assert(Object.values(ITEMS_AT).includes(n), `level ${n} opens something`);
   const s = freshStory(), at = (level: number): Site => ({ up: [], open: null, season: "spring", rooms: 8, level }), c = { ...s.crew, tools: { ...s.crew.tools, mason: 1, fisher: 1 } };
+  const later = (o: Partial<Story>) => total({ ...s, ...o });
+  assert.equal(later({ rule: { ...s.rule, node: null, end: "lost" } }), 60); assert.equal(later({ ash: { ...s.ash, at: "done" } }), 60); assert.equal(later({ four: { ...s.four, at: "done" } }), 60); assert.equal(later({ years: { ...s.years, at: "end" } }), 60);
+  { let last = 0; for (const node of NODE_IDS) { const n = later({ rule: { ...s.rule, node } }); assert(n >= last && n <= 60); last = n; } assert(last > 0); }
   assert.equal(levelFor(total(s)), 1); assert(mayHire("fisher", c, 100, at(1)) && !mayHire("mason", c, 100, at(3)) && mayHire("mason", c, 100, at(4)));
   for (const id of PERSON_IDS) for (let k = 0; k < 6; k++) { const { need } = requestOf(id, k); if (need.kind === "near") assert.equal(ITEMS_AT[need.item], undefined, need.item); }
   assert.equal(needs(s, "stall"), 5); assert.equal(needs({ ...s, owned: ["stall"] }, "stall"), 0); assert.equal(needs({ ...s, crew: { ...s.crew, works: { lodge: 3 } } }, "lodge"), 0); assert.equal(needs(s, "bench"), 0);
@@ -322,6 +326,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     assert(depth < 40 && goodAsh(s.ash));
     if (s.ash.at === "done" && !next(s)) { paths++; assert(s.ash.back && s.ash.asked.length === 4); return; }
     assert(ashOn(s) === (s.ash.at !== "calm" && s.ash.at !== "done") && (!ashOn(s) || goal(s).length > 5));
+    if (s.ash.at === "raise") for (const p of PERSON_IDS) assert(p === "yuki" || p === "naya" || whereIs(s, p), `${p} is not at the raising`);
     for (const p of PERSON_IDS) { const at = whereIs(s, p); if (at) assert(at.a > 0 && at.b > 0 && at.a < land.size && at.b < land.size, `${p} at ${s.ash.at}`); }
     const id = next(s), pages = show(s, id), picks = pages.at(-1)!.choices;
     // Later scenes only look back at single answers, so one branch each is walked to the end, and the first one of every other.
@@ -379,10 +384,10 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const ends: Record<string, number> = {}, seen = new Set<string>();
   let games = 0;
   const play = (r: Rule, skip: number): void => {
-    for (let m = crisis(r); m; m = crisis(r)) { rulePages(`low:${m}`, r); r = relieve(r, m); }
+    for (let m = crisis(r); m; m = crisis(r)) r = relieve({ ...freshStory(), rule: r }, m).rule;
     if (!r.node) { ends[r.end!] = (ends[r.end!] ?? 0) + 1; games++; return; }
     const node = r.node, key = `${node}${JSON.stringify(r.picks)}`;
-    if (!seen.has(node) || skip % 97 === 0) { seen.add(node); void key; for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of rulePages(`rule:${node}`, r)) assert(tr(p.text).length < 290, `${lang} ${node}: ${tr(p.text).length}`); } }
+    if (!seen.has(node) || skip % 97 === 0) { seen.add(node); void key; for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of rulePages(`rule:${node}`, { ...freshStory(), rule: r })) assert(tr(p.text).length < 290, `${lang} ${node}: ${tr(p.text).length}`); } }
     for (const c of NODES[node].choices?.(r) ?? [undefined]) { const n = decide(r, node, c?.id); assert(METERS.every((m) => n[m] >= 0 && n[m] <= 100)); play(n, ++steps); }
   };
   let steps = 0;
@@ -394,7 +399,15 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   // Every page of every branch, in both languages.
   for (const boats of ["all", "limit", "refuse"]) for (const night of ["law", "quiet", "change"]) for (const theft of ["search", "watch", "open"]) for (const list of ["young", "lots", "self"]) for (const storm of ["house", "dam", "sea"]) {
     const r = { ...freshRule(), picks: { boats, night, theft, list, storm } };
-    for (const n of Object.keys(NODES) as (keyof typeof NODES)[]) for (const p of rulePages(`rule:${n}`, r)) { tr(p.text); p.choices?.forEach((c) => tr(c.text)); }
+    for (const n of Object.keys(NODES) as (keyof typeof NODES)[]) for (const p of rulePages(`rule:${n}`, { ...freshStory(), rule: r })) { tr(p.text); p.choices?.forEach((c) => tr(c.text)); }
+  }
+  // When the council runs out, whoever has enough is asked, and what they give is gone from there. Whoever has nothing is not asked.
+  for (const m of METERS) for (const rich of [true, false]) {
+    const s = { ...freshStory(), coins: rich ? 60 : 9, rule: { ...freshRule(), on: true, [m]: 0 } }; s.crew = { ...s.crew, food: rich ? 12 : 9 };
+    const page = rulePages(`low:${m}`, s), asked = !!page[0].choices, own = relieve(s, m, "give"), lent = relieve(s, m, "lend");
+    assert(page.length === 1 && asked === (rich && (m === "food" || m === "purse"))); assert(own.rule[m] > 0 && own.rule.low.includes(m) && lent.coins === s.coins && lent.crew.food === s.crew.food);
+    assert.equal(own.coins, asked && m === "purse" ? 10 : s.coins); assert.equal(own.crew.food, asked && m === "food" ? 2 : s.crew.food); if (asked) assert(own.rule[m] > lent.rule[m] && own.rule.joy > lent.rule.joy);
+    for (const lang of ["en", "id"] as const) { setLang(lang); for (const p of page) { assert(tr(p.text).length < 290); p.choices?.forEach((c) => tr(c.text)); } }
   }
   let mine = freshRule();
   const answers: Record<string, string> = { budget: "granary", tax: "nature", share: "limit", inn: "terms", storm: "house", loan: "doors", boats: "limit", list: "self", theft: "watch", night: "change", rival: "beach", whom: "back" };
@@ -452,7 +465,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     assert(s.years.at === "end" && told.size === YEARS.length - 1 && yearOf(s) === 12 && leads(s) && yearAnswers(s).length === 6); ways++;
   }
   // Someone in a second year of leading has it behind them, and an old story goes on where it stood.
-  const { years: _y, from: _f, ...old } = { ...freshStory(), coins: 9, rule: { ...freshRule(2), picks: { tax: "all" } } }; store.set("pixel-island-story", JSON.stringify(old)); const now = loadStory(); assert(now.coins === 9 && now.rule.end === "again" && now.rule.node === null && now.years.at === "guests");
+  const { years: _y, from: _f, ...old } = { ...freshStory(), coins: 9, rule: { ...freshRule(), on: true, node: "budget" as const, term: 2, picks: { tax: "all" } } }; store.set("pixel-island-story", JSON.stringify(old)); const now = loadStory(); assert(now.coins === 9 && now.rule.end === "again" && now.rule.node === null && now.years.at === "guests");
   console.log(`years after: ${ways} ways to the end, ${YEARS.length - 1} scenes, ${[...words2].join(" ").split(/\s+/).length} Indonesian words`);
 }
 // Numbers in words, and the people counted right for every island.
@@ -494,6 +507,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (const id of ITEMS) tr(def(id).name);
   for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of f === "ash.ts" || f === "four.ts" ? [] : readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
   assert.deepEqual([...missing], [], "texts without Indonesian");
+  assert.deepEqual([...gaps], [], "answers a scene has no line for");
   setLang("en");
 }
 

@@ -1,12 +1,13 @@
 import { L, t } from "../lang";
-import type { PersonId } from "./story";
+import type { PersonId, Story } from "./story";
+import { ask, p } from "./script";
 import type { Page } from "./tale";
 
 /** The second thread of the story: the player leads the island for four seasons, and then the people vote. */
 export const METERS = ["food", "purse", "joy", "nature"] as const;
 export type Meter = (typeof METERS)[number];
 type Change = Partial<Record<Meter, number>>;
-export type Ending = "again" | "lost" | "rich" | "council";
+type Ending = "again" | "lost" | "rich" | "council";
 export type Rule = Record<Meter, number> & {
   /** Has the seal. */
   on: boolean;
@@ -19,10 +20,12 @@ export type Rule = Record<Meter, number> & {
   later: { at: NodeId; d: Change; echo: string }[];
   /** Crises going on. */
   low: Meter[];
-  end: Ending | null; votes: number; term: number;
+  end: Ending | null; votes: number;
+  /** 1. Old saves can hold more, from when leading could be done again. */
+  term: number;
 };
 export const PEOPLE_COUNT = 41;
-export const freshRule = (term = 1): Rule => ({ food: 50, purse: 40, joy: 50, nature: 70, on: term > 1, node: term > 1 ? "budget" : "seal", wait: term > 1 ? 30 : 0, picks: {}, honest: 0, later: [], low: [], end: null, votes: 0, term });
+export const freshRule = (): Rule => ({ food: 50, purse: 40, joy: 50, nature: 70, on: false, node: "seal", wait: 0, picks: {}, honest: 0, later: [], low: [], end: null, votes: 0, term: 1 });
 
 type Choice = { id: string; text: string; d: Change; honest?: number; later?: { at: NodeId; d: Change; echo: string } };
 type Node = {
@@ -39,7 +42,6 @@ type Node = {
 export const NODE_IDS = ["seal", "budget", "tax", "share", "inn", "storm", "dawn", "shelter", "loan", "boats", "list", "beach", "opening", "theft", "night", "hall", "rival", "whom", "count"] as const;
 export type NodeId = (typeof NODE_IDS)[number];
 
-const p = (from: Page["from"], en: string, id: string): Page => ({ from, text: L(en, id) });
 /** The newcomer is blamed if there is one; otherwise the singer. */
 const suspect = (r: Rule): "aoi" | "ren" => (r.picks.boats === "refuse" ? "ren" : "aoi");
 
@@ -343,10 +345,20 @@ const LOW: Record<Meter, () => Page[]> = {
   joy: () => [p("haru", "Nobody sings at work any more. Two families have asked Kenji what a passage costs.", "Tak ada lagi yang bernyanyi sambil bekerja. Dua keluarga sudah bertanya pada Kenji berapa ongkos menyeberang.")],
   nature: () => [p("jiro", "The nets come up empty and the spring runs brown. The island is tired, leader. Let it rest a while.", "Jala naik kosong, dan mata air mengalir cokelat. Pulau ini lelah, pemimpin. Beri dia waktu beristirahat.")],
 };
+/** What the store or the player's purse can put in when the council runs out. */
+const GIFT = 10, COINS = 50;
+const mayHelp = (m: Meter, s: Pick<Story, "crew" | "coins">): boolean => (m === "food" ? s.crew.food >= GIFT : m === "purse" && s.coins >= COINS);
+const ASKED: Partial<Record<Meter, () => Page[]>> = {
+  food: () => [ask("mika", "The council's bowls are half full, and I've begun to water the soup. The store over there isn't empty, though. Nobody wanted to touch it without asking you.", "Mangkuk jatah dewan tinggal terisi separuh, dan supnya mulai kuencerkan. Padahal di Gudang masih ada pangan. Tidak ada yang mau menyentuhnya tanpa bertanya kepadamu.",
+    ["give", "Take ten food from the store", "Ambil sepuluh pangan dari Gudang"], ["lend", "Leave the store alone. Borrow from a trader", "Jangan sentuh Gudang. Pinjam dari pedagang"])],
+  purse: () => [ask("yuki", "The council's treasury is empty. I've sold the bronze gong. You have coins of your own, I know, but those are yours. I'm only saying it out loud because the next thing on the list is the bell.", "Kas dewan kosong. Gong perunggunya sudah kujual. Kamu punya koin sendiri, aku tahu, tapi itu milikmu. Kusebut saja, soalnya berikutnya di daftar itu loncengnya.",
+    ["give", "Put in fifty coins of mine", "Kusetor lima puluh koin milikku"], ["lend", "My coins stay mine. Make do", "Koinku tetap milikku. Cukupkan yang ada"])],
+};
 const HELP: Record<Meter, Change> = { food: { food: 14, purse: -4, joy: -4 }, purse: { purse: 12, joy: -4 }, joy: { joy: 8, purse: -4 }, nature: { nature: 12, purse: -6 } };
 
-export function rulePages(id: RuleScene, r: Rule): Page[] {
-  if (id.startsWith("low:")) return LOW[id.slice(4) as Meter]();
+export function rulePages(id: RuleScene, s: Pick<Story, "rule" | "crew" | "coins">): Page[] {
+  const r = s.rule;
+  if (id.startsWith("low:")) { const m = id.slice(4) as Meter; return (mayHelp(m, s) && ASKED[m] || LOW[m])(); }
   const node = id.slice(5) as NodeId, n = NODES[node], pages = [...r.later.filter((l) => l.at === node).map((l): Page => ({ from: null, text: l.echo })), ...n.pages(r)];
   if (n.choices) { const last = pages.pop()!; pages.push({ ...last, choices: n.choices(r).map(({ id: c, text }) => ({ id: c, text })) }); }
   return pages;
@@ -366,7 +378,10 @@ export function decide(r: Rule, node: NodeId, choice?: string): Rule {
 }
 /** A meter that has just run low, if any. */
 export const crisis = (r: Rule): Meter | null => (r.on && !r.end ? METERS.find((m) => r[m] <= 12 && !r.low.includes(m)) ?? null : null);
-export const relieve = (r: Rule, m: Meter): Rule => ({ ...moved(r, HELP[m]), low: [...r.low, m] });
+export function relieve<S extends Pick<Story, "rule" | "crew" | "coins">>(s: S, m: Meter, choice?: string): S {
+  const own = choice === "give" && mayHelp(m, s), rule = { ...moved(s.rule, own ? { [m]: 16, joy: 3 } : HELP[m]), low: [...s.rule.low, m] };
+  return !own ? { ...s, rule } : m === "food" ? { ...s, rule, crew: { ...s.crew, food: s.crew.food - GIFT } } : { ...s, rule, coins: s.coins - COINS };
+}
 /** Crises end once things look better, and can then come back. */
 export const calm = (r: Rule): Rule => (r.low.some((m) => r[m] > 30) ? { ...r, low: r.low.filter((m) => r[m] <= 30) } : r);
 

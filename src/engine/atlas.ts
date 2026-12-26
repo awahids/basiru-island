@@ -6,13 +6,6 @@ import type { Sprite } from "../art/iso";
 export function source(data: Uint8Array, width: number, height: number): BufferImageSource {
   return new BufferImageSource({ resource: data, width, height, format: "rgba8unorm", scaleMode: "nearest", alphaMode: "no-premultiply-alpha" });
 }
-/** Palette index in red, opaque where drawn. */
-export function indexBytes(b: Bitmap): Uint8Array {
-  const out = new Uint8Array(b.w * b.h * 4);
-  b.px.forEach((c, i) => { if (c) { out[i * 4] = c; out[i * 4 + 3] = 255; } });
-  return out;
-}
-
 export type AtlasEntry = { texture: Texture; bmp: Bitmap; ax: number; ay: number; slices?: Texture[] };
 /** Tint: 1 fits, 2 blocked, 3 selected, 4 gives its own light. */
 export type Style = { shade?: boolean; tint?: number; sheer?: boolean; tight?: boolean };

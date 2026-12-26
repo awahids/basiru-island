@@ -2,7 +2,7 @@ import { box, decal, gableRoof, type Solid } from "./iso";
 import { cell } from "./noise";
 import { R } from "./palette";
 
-export type ShrineSize = { frontage: number; depth: number; height: number };
+type ShrineSize = { frontage: number; depth: number; height: number };
 export const SHRINE: ShrineSize = { frontage: 52, depth: 44, height: 28 };
 
 const mod = (v: number, m: number) => ((v % m) + m) % m;

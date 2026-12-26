@@ -79,7 +79,7 @@ const shifted = (p: Stand, q: Stand) => p.a !== q.a || p.b !== q.b || (p.facing 
 /** The middle of the village on the first island. */
 const HUB = { a: 53, b: 82 };
 /** As fast as anybody walks when it is far. */
-const HURRY = 95, STROLL = 22, SOON = 9;
+const HURRY = 95, STROLL = 22, SOON = 9, /** Milliseconds a frame may spend on looking for ways. Whoever is left over sets out in the next one. */ THINK = 5;
 /** The order in which the clothes of the hired hands are drawn. */
 const GOODS_NAMES: Record<Shared, string> = { wood: "Wood", stone: "Stone", food: "Food" };
 const CREW_LOOKS: readonly JobId[] = ["fisher", "farmer", "woodcutter", "mason", "planter", "builder"];
@@ -246,6 +246,8 @@ export class Engine {
   private readonly placed = new Map<number, Placed>();
   /** Objects by tile, for overlap tests. */
   private readonly grid = new Map<number, Set<number>>();
+  /** Goes up whenever something is put down, taken away or dug, so that what was learnt about the ground is learnt again. */
+  private touched = 0;
   private seen: Placed[] = [];
   private viewKey = "";
   private lit = false;
@@ -447,6 +449,7 @@ export class Engine {
       placed.shadow = this.shadows.addChild(new PixiSprite({ texture: s.texture, x: x - s.ax, y: y - s.ay, blendMode: "add", visible: false }));
     }
     this.placed.set(prop.id, placed);
+    this.touched++;
     this.eachTile(prop, (k) => { let set = this.grid.get(k); if (!set) this.grid.set(k, (set = new Set())); set.add(prop.id); });
     this.viewKey = "";
     return placed;
@@ -458,6 +461,7 @@ export class Engine {
     p.shadow?.destroy();
     this.placed.delete(id);
     this.seen = this.seen.filter((q) => q !== p);
+    this.touched++;
     this.eachTile(p.prop, (k) => this.grid.get(k)?.delete(id));
     this.viewKey = "";
   }
@@ -592,7 +596,7 @@ export class Engine {
       return false;
     };
     const known = new Map<number, number | null>();
-    let stale = 0;
+    let seen = -1;
     const survey = (i: number, j: number): number | null => {
       const a = (i + 0.5) * (TILE / 2), b = (j + 0.5) * (TILE / 2), k = (j >> 1) * n + (i >> 1);
       if (blocked(a, b, 3)) return null;
@@ -614,7 +618,7 @@ export class Engine {
       },
       // When a day ends dozens set out within moments, over the same ground.
       plan: (i, j) => {
-        if (performance.now() > stale) { known.clear(); stale = performance.now() + 2000; }
+        if (seen !== this.touched) { known.clear(); seen = this.touched; }
         const k = j * n * 2 + i;
         let h = known.get(k);
         if (h === undefined) known.set(k, (h = survey(i, j)));
@@ -638,6 +642,7 @@ export class Engine {
   }
   /** After the island changed under them. */
   private checkFooting(): void {
+    this.touched++;
     const w = this.walker, h = w.ground.at(w.a, w.b);
     if (h === null || w.ground.blocked(w.a, w.b, 1)) w.settle(); else w.h = h;
     for (const p of this.people) { const g = this.ground.at(p.w.a, p.w.b); if (g === null || this.ground.blocked(p.w.a, p.w.b, 1)) p.w.settle(); else p.w.h = g; }
@@ -931,6 +936,7 @@ export class Engine {
     return at && { a: at.a / TILE, b: at.b / TILE };
   }
   private movePeople(dt: number): void {
+    this.thought = 0;
     const me = this.walker, { dialog, hour } = this.store.getState(), v = this.viewRect;
     for (const [i, p] of this.people.entries()) {
       const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, day = p.due, trip = day === "post" ? null : this.tripOf(day, i), rest = asleep(hour), near = isHere(this.story, p.id) && x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
@@ -941,14 +947,14 @@ export class Engine {
       if (!near) {
         p.body.shade.visible = false;
         // On their way out of sight, or into it.
-        if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > (day === "home" ? 12 : 50)) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
+        if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0 && this.thought < THINK) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > (day === "home" ? 12 : 50)) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
         continue;
       }
       const close = Math.hypot(me.a - w.a, me.b - w.b);
       p.met = close < 26 ? p.met + dt : 0;
       // Whoever is on the way somewhere greets and goes on, so that nobody is held up by a player on the stairs.
       if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
-        if (!w.way.length && (p.rest -= dt) <= 0) {
+        if (!w.way.length && (p.rest -= dt) <= 0 && this.thought < THINK) {
           p.rest = 3 + Math.random() * 7;
           const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
           this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000, STROLL, trip ? SOON : undefined);
@@ -1087,7 +1093,7 @@ export class Engine {
     if (id.startsWith("four:")) { this.foured(id as FourScene, choice); return; }
     if (id.startsWith("year:")) { this.yeared(id as YearScene, choice); return; }
     if (id.startsWith("ash:") || id.startsWith("hello:")) { this.ashen(id as AshScene, choice); return; }
-    if (id.startsWith("low:")) { this.tell({ ...this.story, rule: relieve(this.story.rule, id.slice(4) as Meter) }); return; }
+    if (id.startsWith("low:")) { this.tell(relieve(this.story, id.slice(4) as Meter, choice)); return; }
     if (id === "letter") this.retell({ step: 1 });
     else if (id === "welcome") this.retell({ step: 2 });
     else if (id.startsWith("light:")) {
@@ -1858,9 +1864,12 @@ export class Engine {
   }
   private inView(a: number, b: number, m: number): boolean { const x = a - b, y = (a + b) / 2, v = this.viewRect; return x > v.x - m && x < v.x + v.w + m && y > v.y - m && y < v.y + v.h + m + 20; }
   /** Send somebody somewhere, to be there within so many seconds if they can. If nobody can see them set out or arrive, they are simply there. */
+  private thought = 0;
   private send(w: Walker, to: Spot, reach: number, pace: number, within = Infinity): void {
     if (this.inView(w.a, w.b, 40) || this.inView(to.a, to.b, 40)) {
+      const t = performance.now();
       w.goTo(to.a, to.b, reach, true);
+      this.thought += performance.now() - t;
       // Noon lasts twenty seconds: whoever has far to go hurries, or the meal is over before they get there.
       let long = 0, at: Spot = w;
       for (const q of w.way) { long += Math.hypot(q.a - at.a, q.b - at.b); at = q; }
@@ -1913,7 +1922,7 @@ export class Engine {
     const inside = (d === "home" || (d === "learn" && this.places.learn?.item === "school")) && !!f.at && !w.way.length && f.rest > 100, seen = !inside && this.inView(w.a, w.b, 40);
     f.body.sprite.visible = seen;
     if (!seen) { f.body.shade.visible = false; f.mark.visible = false; }
-    if ((f.rest -= dt) <= 0) {
+    if ((f.rest -= dt) <= 0 && this.thought < THINK) {
       let at = d === "work" ? null : d === "shelter" ? this.eaves(w) : this.standFor(d, d === "rest" ? f.k % 15 : f.k, (d === "home" || d === "rest") && job ? this.homeOfHand(this.hands.findIndex((h) => h === f)) : undefined);
       f.rest = 9999;
       f.busy = 0;

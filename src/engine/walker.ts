@@ -15,6 +15,12 @@ export type Ground = {
 const CELL = 8, BODY = 2.6, STEP = 5.5;
 /** A step beside the path counts as this many on it, so people only leave it to get to and from it. A path this many cells from where they are going leads there. */
 const OFF = 6, LEADS = 11;
+/** Notes of the search that is running, one of each for every cell. They are kept, because dozens set out at once when a bell rings; `look` tells which search a note is from. */
+let look = 0, high = new Float64Array(0), highIn = new Uint32Array(0), path = new Uint8Array(0), cost = high, costIn = highIn, came = new Int32Array(0), done = highIn;
+function clean(cells: number): void {
+  if (high.length < cells) { high = new Float64Array(cells); cost = new Float64Array(cells); highIn = new Uint32Array(cells); costIn = new Uint32Array(cells); done = new Uint32Array(cells); came = new Int32Array(cells); path = new Uint8Array(cells); look = 0; }
+  look++;
+}
 
 /** A villager who walks where they are steered, or along a planned way. */
 export class Walker {
@@ -85,51 +91,61 @@ export class Walker {
 
   /** Plan a way to a spot (A* over half-tile cells), or to the closest reachable place. With `keep` they stay on the paths, if one leads there; otherwise they go as they like. */
   goTo(a: number, b: number, reach = 26000, keep = false): boolean {
-    const { ground } = this, n = ground.cells, key = (i: number, j: number) => j * n + i, plan = new Map<number, number | null>();
-    const height = (i: number, j: number) => {
-      if (i < 0 || j < 0 || i >= n || j >= n) return null;
+    const { ground } = this, n = ground.cells, key = (i: number, j: number) => j * n + i;
+    clean(n * n);
+    // Nobody can stand on NaN.
+    const height = (i: number, j: number): number => {
+      if (i < 0 || j < 0 || i >= n || j >= n) return NaN;
       const k = key(i, j);
-      let h = plan.get(k);
-      if (h === undefined) plan.set(k, (h = this.ground.plan(i, j)));
-      return h;
+      if (highIn[k] !== look) { highIn[k] = look; high[k] = ground.plan(i, j) ?? NaN; path[k] = 0; }
+      return high[k];
     };
     const gi = Math.floor(a / CELL), gj = Math.floor(b / CELL), si = Math.floor(this.a / CELL), sj = Math.floor(this.b / CELL);
-    plan.set(key(si, sj), this.h);
-    const road = (i: number, j: number) => height(i, j) !== null && ground.road!(i, j);
+    const start = key(si, sj);
+    height(si, sj); high[start] = this.h;
+    const road = (i: number, j: number): boolean => {
+      if (Number.isNaN(height(i, j))) return false;
+      const k = key(i, j);
+      return (path[k] ||= ground.road!(i, j) ? 1 : 2) === 1;
+    };
     let paths = false;
     if (keep && ground.road) for (let q = -LEADS; q <= LEADS && !paths; q++) for (let p = -LEADS; p <= LEADS && !paths; p++) paths = p * p + q * q <= LEADS * LEADS && road(gi + p, gj + q);
     const far = (i: number, j: number) => Math.hypot(i - gi, j - gj);
-    const cost = new Map<number, number>([[key(si, sj), 0]]), came = new Map<number, number>(), done = new Set<number>();
-    const heap: [number, number][] = [[far(si, sj), key(si, sj)]];
+    let count = 0;
+    cost[start] = 0; costIn[start] = look; came[start] = -1;
+    const heap: [number, number][] = [[far(si, sj), start]];
     const push = (e: [number, number]) => { let c = heap.push(e) - 1; while (c) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
     const pop = () => {
       const top = heap[0], end = heap.pop()!;
       if (heap.length) { heap[0] = end; for (let p = 0; ;) { let c = p * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; p = c; } }
       return top;
     };
-    let best = key(si, sj), bestFar = far(si, sj);
-    while (heap.length && done.size < reach) {
+    let best = start, bestFar = far(si, sj);
+    while (heap.length && count < reach) {
       const [, k] = pop();
-      if (done.has(k)) continue;
-      done.add(k);
-      const i = k % n, j = Math.floor(k / n), h = height(i, j)!, d = far(i, j);
+      if (done[k] === look) continue;
+      done[k] = look; count++;
+      const i = k % n, j = Math.floor(k / n), h = high[k], d = far(i, j);
       if (d < bestFar) { bestFar = d; best = k; }
       if (d < 0.5) break;
       for (let dj = -1; dj < 2; dj++) for (let di = -1; di < 2; di++) {
         if (!di && !dj) continue;
-        const x = i + di, y = j + dj, m = key(x, y), hh = height(x, y);
-        if (hh === null || done.has(m) || Math.abs(hh - h) > 10) continue;
+        const x = i + di, y = j + dj, hh = height(x, y), m = key(x, y);
+        if (!(Math.abs(hh - h) <= 10) || done[m] === look) continue;
         // No cutting corners.
-        if (di && dj && [height(x, j), height(i, y)].some((s) => s === null || Math.abs(s - h) > 10)) continue;
-        let g = cost.get(k)! + (di && dj ? 1.42 : 1) * (paths && !road(x, y) ? OFF : 1);
-        for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const s = height(x + p, y + q); if (s === null || Math.abs(s - hh) > 10) g += 0.35; }
-        if (g < (cost.get(m) ?? 1e9)) { cost.set(m, g); came.set(m, k); push([g + far(x, y), m]); }
+        if (di && dj && !(Math.abs(height(x, j) - h) <= 10 && Math.abs(height(i, y) - h) <= 10)) continue;
+        let g = cost[k] + (di && dj ? 1.42 : 1) * (paths && !road(x, y) ? OFF : 1);
+        if (!(Math.abs(height(x + 1, y) - hh) <= 10)) g += 0.35;
+        if (!(Math.abs(height(x - 1, y) - hh) <= 10)) g += 0.35;
+        if (!(Math.abs(height(x, y + 1) - hh) <= 10)) g += 0.35;
+        if (!(Math.abs(height(x, y - 1) - hh) <= 10)) g += 0.35;
+        if (costIn[m] !== look || g < cost[m]) { costIn[m] = look; cost[m] = g; came[m] = k; push([g + far(x, y), m]); }
       }
     }
     // Too far to look for a way along the paths: then across country.
-    if (paths && bestFar >= 0.5 && done.size >= reach) return this.goTo(a, b, reach);
+    if (paths && bestFar >= 0.5 && count >= reach) return this.goTo(a, b, reach);
     const way: { a: number; b: number }[] = [];
-    for (let k: number | undefined = best; k !== undefined && k !== key(si, sj); k = came.get(k)) way.push({ a: ((k % n) + 0.5) * CELL, b: (Math.floor(k / n) + 0.5) * CELL });
+    for (let k = best; k !== start; k = came[k]) way.push({ a: ((k % n) + 0.5) * CELL, b: (Math.floor(k / n) + 0.5) * CELL });
     way.reverse();
     if (bestFar < 0.5 && way.length && this.ground.at(a, b) !== null && !this.ground.blocked(a, b, BODY)) way[way.length - 1] = { a, b };
     this.way = way;

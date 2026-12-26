@@ -25,7 +25,7 @@ const RAMP_HEX = {
   snow: ["#4d4c66", "#777a92", "#a4a9b9", "#ccd0d8", "#f0eff0"],
 } as const;
 
-export type RampName = keyof typeof RAMP_HEX;
+type RampName = keyof typeof RAMP_HEX;
 
 const hexes: string[] = ["transparent", ...new Set(Object.values(RAMP_HEX).flat())];
 export const PALETTE_SIZE = hexes.length;

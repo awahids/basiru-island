@@ -12,7 +12,7 @@ export type Prop = { id: number; item: ItemId; a: number; b: number; variant: nu
 export type Pier = { a: number; b: number; turn: 0 | 1; tip: { a: number; b: number }; boat: { a: number; b: number } };
 /** A smooth hill on top of the levels: center in tiles, radius in tiles, height in pixels. */
 /** `crater`: share of the radius that is a hollow at the top. */
-export type Hill = { a: number; b: number; r: number; h: number; crater?: number };
+type Hill = { a: number; b: number; r: number; h: number; crater?: number };
 export type Tile = { mat: number; level: number; fresh: number };
 
 /** Plain data. Tiles are samples; the terrain draws smooth outlines between them. */
@@ -43,7 +43,7 @@ export const MAX_LEVEL = 3;
 export const PEAK = 9;
 /** The first island was made on a map this big; the sea around it came later. */
 export const SIZE = 128;
-export const WIDE = 272;
+const WIDE = 272;
 /** Objects added to the island after the first version count from here. */
 const LATER = 1_000_000;
 /** The shrine terrace: everything near it is composed by hand. */
@@ -367,7 +367,7 @@ export const PALACE = { a: 213, b: 81.5 }, BARNS = { a: 240.5, b: 49.5 };
 /** The islands in the order of their piers, with the middle of each. */
 export const PLACES = [{ name: "Home", a: 56, b: 62 }, { name: "Harbor Isle", ...HARBOR }, { name: "Quiet Isle", ...QUIET }, { name: "Arunika", ...ARUNIKA }, { name: "Baramaya", ...BARAMAYA, see: { a: PALACE.a, b: PALACE.b + 3 } }];
 /** The waters around Arunika and Baramaya, a little shallower than elsewhere. */
-export const WARM = 28;
+const WARM = 28;
 export const isWarm = (a: number, b: number): boolean => Math.hypot(a - ARUNIKA.a, b - ARUNIKA.b) < WARM || inWest(a, b);
 /** Tile under a pixel of the photo that Arunika is traced from. */
 const spot = (px: number, py: number): Point => { const x = (px - 328) * 1.7, y = (py - 285) * 1.7; return [ARUNIKA.a + (y + x / 2) / 16, ARUNIKA.b + (y - x / 2) / 16]; };

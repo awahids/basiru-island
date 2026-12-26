@@ -272,3 +272,12 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `src/engine/reel.ts` lists the moments that can be watched again from the journal. A button there opens all of them, to look them over. Watching again changes nothing.
 - Some lines are only there for some players (Laila from rank 1, Daeng from rank 2, one line each for Hamid and Ren). They have a picture of their own in `EXTRA`, by scene and speaker, so the pictures of the other pages do not shift.
 - A new scene needs: its pages, a picture for each page in `stage.ts`, and a line in `reel.ts` if it is worth seeing twice.
+
+## After the audit
+
+- `src/engine/script.ts` holds what every part of the story is written with: `p`, `ask` and `one`. `one` notes every answer a scene has no line for, and `npm run check` fails on them.
+- The council's food and treasury are its own, apart from the store and the player's coins. When they run out and the player has enough, the scene asks for it: ten food from the store or fifty coins. Nobody has to give.
+- Leading the island, the ash year, the four seasons and the years after each count for six steps in the level, a little at a time (`level.ts`).
+- Looking for ways (`Walker.goTo`) keeps its notes in arrays that are used again, and what was learnt about the ground stays until something is built or dug (`Engine.touched`). One frame spends about 5 ms on it (`THINK`); whoever is left over sets out in the next.
+- No cargo boat leaves while it is dark under the ash.
+- Panels that cover their own button on small screens have a close button (`TALL` in `Hud.tsx`).

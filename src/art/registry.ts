@@ -17,7 +17,7 @@ export type Footprint = { a0: number; a1: number; b0: number; b1: number };
 export type Category = "Nature" | "Houses" | "Decor" | "Lights" | "Public" | "Story";
 type Shades = (a: number, b: number) => boolean;
 /** Everything game code knows about an object. The drawing behind a key can be swapped without touching the engine. */
-export type SpriteDef = {
+type SpriteDef = {
   name: string; category: Category;
   footprint: Footprint;
   variants: number; frames: number; facings: number; lights: Lamp[];
@@ -75,7 +75,7 @@ const log = (a: number, b: number, z: number): Solid => box(a, a + 30, b, b + 3.
 const paving = (r: number): Solid => box(-r, r, -r, r, 0, 0.8, (a, b) => (Math.hypot(a, b) > r ? 0 : Math.floor(a / 6 + 50) % 2 === Math.floor(b / 6 + 50) % 2 ? R.stone[3] : R.stone[2]));
 const F = SHRINE.frontage / 2, D = SHRINE.depth / 2;
 
-export const REGISTRY = {
+const REGISTRY = {
   sakura: { ...tree, name: "Sakura", footprint: round(5), variants: 2, scatter: 34, draw: (o) => sakuraSprite(o), shades: () => sakuraShades },
   maple: { ...tree, name: "Red maple", footprint: round(5), variants: 2, scatter: 34, price: 40, draw: (o) => mapleSprite(o), shades: () => sakuraShades },
   pine: { ...tree, name: "Pine", footprint: round(5), variants: 2, scatter: 26, draw: pineSprite, shades: (v) => pineShades[v % 2] },
