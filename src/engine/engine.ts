@@ -794,6 +794,7 @@ export class Engine {
           const off = (q: Spot) => Math.hypot(q.a - home.a * TILE, q.b - home.b * TILE), up = Math.abs((this.ground.at(home.a * TILE, home.b * TILE) ?? w.h) - w.h) > 12;
           if (long > 120 && !trip && off(w) < 80 && !up) w.way = [];
           // The house was moved to where no stairs lead: then they are simply there.
+          else if (!trip && off(w) > 80 && off(at) > off(w) - 32) this.bringHome(p.id);
           else if (!trip && (up || off(w) > 80) && off(w) < 480 && (off(at) > 80 || Math.abs((this.ground.at(at.a, at.b) ?? 0) - (this.ground.at(home.a * TILE, home.b * TILE) ?? 0)) > 12)) this.bringHome(p.id);
         }
         w.update(dt, null);
