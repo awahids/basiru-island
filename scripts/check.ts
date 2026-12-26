@@ -164,6 +164,8 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const go = (i: number, j: number, reach?: number) => { const w = new Walker(ground, 2.5 * 8, 2.5 * 8); w.goTo((i + 0.5) * 8, (j + 0.5) * 8, reach, true); const cells = w.way.map((q) => [Math.floor(q.a / 8), Math.floor(q.b / 8)]); assert.deepEqual(cells.at(-1), [i, j]); return cells.filter(([p, q]) => road(p, q)).length / cells.length; };
   assert(go(58, 8) > 0.9, "along the path"); assert(go(30, 20) < 0.2, "no path there: across country"); assert(go(58, 8, 800) < 0.2, "too far: across country");
 }
+// The western hill can be climbed: no building stands at the foot of its southern stairs.
+{ const w = seededWorld(), s = w.stairs.find((q) => q.a === 38.5 && q.b === 73.9)!; assert(s); for (const p of w.props.values()) assert(Math.hypot(p.a - s.a, p.b - s.b - 2) > 1.4 || p.item === "flowers", `${p.item} on the stairs`); }
 // A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
 {
   const run = (hands: Partial<Crew["hands"]>, coins: number, days: number, extra = 0) => {

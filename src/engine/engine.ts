@@ -68,7 +68,7 @@ const SHAPING = new Set<Brush>(["raise", "lower", "flatten", "water"]);
 type Placed = { prop: Prop; /** What is drawn instead while it grows back. */ as: Guise | null; sprites: PixiSprite[]; near: PixiSprite[]; thin: boolean; shadow: PixiSprite | null; entry: AtlasEntry; x: number; y: number; frame: number; hop: number; shown: boolean; /** Out of the picture while a scene is played behind it. */ away?: boolean; /** The design it was drawn with. */ design: number };
 type Spot = { a: number; b: number };
 /** Somebody without a name: a hired hand or a child. */
-type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; rest: number; tired: number };
+type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; /** How often they stopped halfway. */ lost: number; rest: number; tired: number };
 /** The shrine as it stands at first, and the old lantern beside it. */
 const FIRST_SHRINE = { a: 50, b: 45.5, facing: 0 }, FIRST_LANTERN = { a: 48.5, b: 50.5 };
 /** How near a building must be, in tiles, for a place to belong to it. */
@@ -76,10 +76,12 @@ const BESIDE = 5.05;
 const shifted = (p: Stand, q: Stand) => p.a !== q.a || p.b !== q.b || (p.facing + q.facing) % 2 !== 0;
 /** The middle of the village on the first island. */
 const HUB = { a: 53, b: 82 };
+/** As fast as anybody walks when it is far. */
+const HURRY = 95, STROLL = 22, SOON = 9;
 /** The order in which the clothes of the hired hands are drawn. */
 const CREW_LOOKS: readonly JobId[] = ["fisher", "farmer", "woodcutter", "mason", "planter", "builder"];
 type Body = { sprite: PixiSprite; shade: PixiSprite };
-type Person = { id: PersonId; w: Walker; body: Body; mark: PixiSprite; rest: number; /** What they do now, and what they should do at this hour. */ day: Duty; due: Duty };
+type Person = { id: PersonId; w: Walker; body: Body; mark: PixiSprite; rest: number; /** Seconds they have stood with the player. */ met: number; /** What they do now, and what they should do at this hour. */ day: Duty; due: Duty };
 type Fishing = { at: Spot; sea: boolean; phase: "wait" | "bite"; left: number; nibble: number };
 
 /** Tileable noise lookups. r: slow noise, g: glint phase, b: caustic noise, a: clouds. */
@@ -348,8 +350,8 @@ export class Engine {
     this.body = this.makeBody();
     for (const id of PERSON_IDS) {
       const { home } = PEOPLE[id], w = new Walker(this.ground, home.a * TILE, home.b * TILE);
-      w.pace = 22;
-      this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5, day: "post", due: "post" });
+      w.pace = STROLL;
+      this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5, met: 0, day: "post", due: "post" });
     }
     store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [], scene: null });
     this.findPlaces();
@@ -824,15 +826,17 @@ export class Engine {
       if (!near) {
         p.body.shade.visible = false;
         // On their way out of sight, or into it.
-        if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > 50) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000); }
+        if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > 50) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
         continue;
       }
       const close = Math.hypot(me.a - w.a, me.b - w.b);
-      if (close < 26 || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
+      p.met = close < 26 ? p.met + dt : 0;
+      // Whoever is on the way somewhere greets and goes on, so that nobody is held up by a player on the stairs.
+      if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
         if (!w.way.length && (p.rest -= dt) <= 0) {
           p.rest = 3 + Math.random() * 7;
           const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
-          this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000);
+          this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000, STROLL, trip ? SOON : undefined);
           // No long detours, such as around a terrace.
           let long = 0, at: Spot = w;
           for (const q of w.way) { long += Math.hypot(q.a - at.a, q.b - at.b); at = q; }
@@ -1719,13 +1723,20 @@ export class Engine {
     return { a: p.a * TILE + (turned ? away : along), b: p.b * TILE + (turned ? along : away) };
   }
   private inView(a: number, b: number, m: number): boolean { const x = a - b, y = (a + b) / 2, v = this.viewRect; return x > v.x - m && x < v.x + v.w + m && y > v.y - m && y < v.y + v.h + m + 20; }
-  /** Send somebody somewhere. If nobody can see them set out or arrive, they are simply there. */
-  private send(w: Walker, to: Spot, reach = 9000): void {
-    if (this.inView(w.a, w.b, 40) || this.inView(to.a, to.b, 40)) { w.goTo(to.a, to.b, reach, true); return; }
+  /** Send somebody somewhere, to be there within so many seconds if they can. If nobody can see them set out or arrive, they are simply there. */
+  private send(w: Walker, to: Spot, reach: number, pace: number, within = Infinity): void {
+    if (this.inView(w.a, w.b, 40) || this.inView(to.a, to.b, 40)) {
+      w.goTo(to.a, to.b, reach, true);
+      // Noon lasts twenty seconds: whoever has far to go hurries, or the meal is over before they get there.
+      let long = 0, at: Spot = w;
+      for (const q of w.way) { long += Math.hypot(q.a - at.a, q.b - at.b); at = q; }
+      w.pace = Math.max(pace, Math.min(HURRY, long / within));
+      return;
+    }
     Object.assign(w, { a: to.a, b: to.b, way: [] });
     w.settle();
   }
-  private makeFolk(k: number, at: Spot): Folk { return { k, w: new Walker(this.ground, at.a * TILE, at.b * TILE), body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), duty: "post", at: null, busy: 0, rest: Math.random() * 3, tired: Math.random() * 3 }; }
+  private makeFolk(k: number, at: Spot): Folk { return { k, w: new Walker(this.ground, at.a * TILE, at.b * TILE), body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), duty: "post", at: null, busy: 0, lost: 0, rest: Math.random() * 3, tired: Math.random() * 3 }; }
   private dropFolk(f: Folk): void { f.body.sprite.destroy(); f.body.shade.destroy(); f.mark.destroy(); }
   /** A little sign over the head, for a moment every few seconds. */
   private sign(mark: PixiSprite, w: Walker, what: Doing | null, k: number): void {
@@ -1753,15 +1764,14 @@ export class Engine {
   }
   private moveFolk(f: Folk, dt: number, due: Duty, job: JobId | null): void {
     const { w } = f, tired = due === "work" && f.tired > 4 && !!this.places.play, d: Duty = tired ? "play" : due;
-    if (f.duty !== d) { f.duty = d; f.at = null; f.busy = 0; f.rest = Math.random() * 2.5; }
-    const inside = (d === "home" || (d === "learn" && this.places.learn?.item === "school")) && !!f.at && !w.way.length, seen = !inside && this.inView(w.a, w.b, 40);
+    if (f.duty !== d) { f.duty = d; f.at = null; f.busy = 0; f.lost = 0; f.rest = Math.random() * 2.5; }
+    const inside = (d === "home" || (d === "learn" && this.places.learn?.item === "school")) && !!f.at && !w.way.length && f.rest > 100, seen = !inside && this.inView(w.a, w.b, 40);
     f.body.sprite.visible = seen;
     if (!seen) { f.body.shade.visible = false; f.mark.visible = false; }
     if ((f.rest -= dt) <= 0) {
       let at = d === "work" ? null : this.standFor(d, f.k, d === "home" && job ? this.homeOfHand(this.hands.findIndex((h) => h === f)) : undefined);
       f.rest = 9999;
       f.busy = 0;
-      w.pace = job ? 34 : d === "play" || d === "recess" ? 62 : 40;
       if (d === "work") {
         const prey = job === "hunter" ? this.herd.prey(w) : null, spots = job === "hunter" ? [] : this.workplaces(job!), s = spots[Math.floor(Math.random() * spots.length)];
         at = prey ?? (s ? { a: s.a * TILE, b: s.b * TILE } : null);
@@ -1769,9 +1779,13 @@ export class Engine {
         f.tired += job === "hunter" ? 0.12 : 1;
       } else if (tired) { f.rest = 14; f.tired = 0; f.duty = "work"; } else if (d === "play" || d === "recess") f.rest = job ? 6 + Math.random() * 8 : 0.8 + Math.random() * 2.4;
       f.at = at;
-      if (at) this.send(w, at, job && d === "work" ? 6000 : 16000);
+      if (at) this.send(w, at, job && d === "work" ? 6000 : 16000, job ? 34 : d === "play" || d === "recess" ? 62 : 40, d === "work" || d === "home" ? undefined : SOON);
     }
-    if (w.way.length) w.update(dt, null);
+    if (w.way.length) {
+      w.update(dt, null);
+      // Somebody or something was in the way, and they stopped halfway: they try again, and then find a free spot.
+      if (!w.way.length && f.at && f.rest > 100 && Math.hypot(w.a - f.at.a, w.b - f.at.b) > 40) { if (f.lost++) w.settle(); if (f.lost < 4) f.rest = 1; }
+    }
     if (!seen) return;
     if (!w.way.length && f.at) {
       if (d === "work" && job) this.labour(f, job, dt); else w.frame = 0;

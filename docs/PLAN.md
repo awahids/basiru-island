@@ -233,6 +233,13 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Hands sleep only in the houses for hands, never at the villagers'. With more hands than beds (accounts without limits) the houses fill a second time, so all take their share: the label says 28/8.
 - `Ground.plan` is remembered for two seconds, because dozens set out together when a day ends.
 
+## Being on time
+- Noon lasts twenty seconds of play, so `send(..., within)` sets the pace by the length of the way, up to `HURRY`. Work, home and strolling keep their own pace.
+- Whoever is stopped halfway tries again three times (`Folk.lost`), from the second time on from a free spot nearby. Before, they stood there until the next thing to do.
+- Residents on their way somewhere greet the player for 2.5 seconds and go on (`Person.met`). Before, a player on the stairs held up everybody.
+- The musala blocks the only old stairs up the western hill, so `seededWorld` adds a second flight at 38.5, 73.9. The strip behind the warung (57, 62) still has none in a new game.
+- Known gaps: residents stand outside at night, nobody shelters from rain, hands seem to work when the store is full, and only the first island has hours for its people.
+
 ## The stage: every scene is seen as well as read
 
 - Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.

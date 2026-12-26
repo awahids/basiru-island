@@ -549,6 +549,10 @@ function archipelago(old: World): World {
   next = 9 * LATER;
   for (const [id, p] of props) if (["bush", "rocks", "flowers", "cedar"].includes(p.item) && Math.abs(p.a - MUSALA_AT.a - 1) < 4 && Math.abs(p.b - MUSALA_AT.b) < 3) props.delete(id);
   add("musala", MUSALA_AT.a, MUSALA_AT.b, 0, 1); add("fox", MUSALA_AT.a + 2.6, MUSALA_AT.b - 2.2, 0, 1);
+  // The musala stands at the foot of the only stairs up the western hill, so there is a second flight in the south.
+  const flight: Stairs = { a: 38.5, b: 73.9, width: 1.25, steps: 5, turn: 0 };
+  for (const [id, p] of props) if (Math.abs(p.a - flight.a) < 1.7 && p.b > flight.b - 1.8 && p.b < flight.b + 3.4) props.delete(id);
+  w.stairs.push(flight);
   // The road goes round the farmhouse by the market, and no house stands on a road or in a field.
   for (let a = 52; a < 63; a++) for (const b of [72, 73]) if (b === 72 || a < 58) w.mat[b * w.size + a] = Mat.Path;
   for (const p of props.values()) if (isHouse(p.item)) {
