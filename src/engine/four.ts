@@ -1,3 +1,4 @@
+import type { Season } from "../art/palette";
 import { L } from "../lang";
 import { ashOn, seedLost } from "./ash";
 import { ask, one, p } from "./script";
@@ -215,7 +216,7 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
   wed: ({ four, crew }) => [
     p(null, "Nobody has ever seen so many people walk up from the south beach. Rice, cloth, coconuts, one stove. And two buffalo with ribbons on their horns, one of which is eating the flowers of the other.", "Belum pernah ada yang melihat orang sebanyak ini berjalan naik dari pantai selatan. Beras, kain, kelapa, satu tungku. Dan dua kerbau berpita di tanduknya, yang satu sedang memakan bunga milik yang lain."),
     one(four.picks.way, {
-      drums: p(null, "First there are the drums, so that even Quiet Isle hears them. Then there is tea, and for one whole hour nobody says a word. Ina Siti bears it. You can see what it costs her.", "Mula-mula rebana, sampai Quiet Isle pun dengar. Lalu teh, dan satu jam penuh tidak ada yang bicara. Ina Siti sanggup. Kelihatan sekali perjuangannya."),
+      drums: p(null, "First there are the drums, so that even Quiet Isle hears them. Then there is tea, and for one whole hour nobody says a word. Ina Siti bears it. You can see what it costs her.", "Mula-mula rebana, sampai Pulau Sunyi pun dengar. Lalu teh, dan satu jam penuh tidak ada yang bicara. Ina Siti sanggup. Kelihatan sekali perjuangannya."),
       tea: p(null, "First there is tea, and nobody speaks. You hear the sea, and a buffalo chewing. Then somebody strikes the first drum, and it goes through all of them like a door that flies open.", "Mula-mula teh, dan tidak ada yang bicara. Terdengar laut, dan kerbau mengunyah. Lalu rebana pertama dipukul, dan semuanya tersentak seperti pintu yang terbuka lebar."),
       both: p(null, "Eleven people come up the beach with full teacups on their heads. Nine cups arrive. Salim and Kenji blame each other for the other two, and seem to enjoy it.", "Sebelas orang naik dari pantai dengan cangkir teh penuh di atas kepala. Yang sampai sembilan. Salim dan Kenji saling menyalahkan soal dua sisanya, dan kelihatannya mereka senang."),
     }),
@@ -318,7 +319,7 @@ const AIMS: Partial<Record<FourStep, string>> = {
   dish: L("Bring Nami 4 fish and 8 rice. She is cooking by the eating house", "Bawakan Nami 4 ikan dan 8 padi. Dia memasak di dekat warung"), wed: L("Go to the musala. Everyone is there", "Pergi ke musala. Semua orang sudah di sana"),
   hilal: L("Climb the hill on Arunika and look for the new moon", "Naik ke bukit Arunika dan cari bulan baru"), table: L("Talk to Pak Hamid: the table needs {all} food", "Temui Pak Hamid: mejanya butuh {all} pangan"), eid: L("Go to the musala. It is Eid", "Pergi ke musala. Hari ini Lebaran"),
 };
-const ASKED: Record<string, string> = { isamu: L("Sail to Quiet Isle and ask Isamu", "Berlayar ke Quiet Isle dan tanya Isamu"), udin: L("Sail to Baramaya and ask Udin", "Berlayar ke Baramaya dan tanya Udin"), ren: L("Sail to Harbor Isle and ask Ren", "Berlayar ke Harbor Isle dan tanya Ren") };
+const ASKED: Record<string, string> = { isamu: L("Sail to Quiet Isle and ask Isamu", "Berlayar ke Pulau Sunyi dan tanya Isamu"), udin: L("Sail to Baramaya and ask Udin", "Berlayar ke Baramaya dan tanya Udin"), ren: L("Sail to Harbor Isle and ask Ren", "Berlayar ke Pulau Bandar dan tanya Ren") };
 /** What the story asks for now, or null while it only waits. */
 export function fourAim(s: Pick<Story, "four" | "ash">): { text: string; vars: Record<string, number> } | null {
   if (!fourMay(s) || ashOn(s)) return null;
@@ -327,3 +328,6 @@ export function fourAim(s: Pick<Story, "four" | "ash">): { text: string; vars: R
 }
 /** The answers so far, for the journal. */
 export const fourAnswers = (s: Now): string[] => (Object.entries(PICKED) as [FourBeat, FourPick][]).flatMap(([b, k]) => (s.four.picks[k] ? BEATS[b](s).at(-1)!.choices!.filter((c) => c.id === s.four.picks[k]).map((c) => c.text) : []));
+/** The season each story opens in. */
+export const FOUR_SEASON: Partial<Record<FourBeat, Season>> = { cloud: "spring", rows: "summer", rice: "autumn", moon: "winter", eid: "spring" };
+export const fourSeason = (f: Four): Season | null => { for (const at of FOUR.slice(FOUR.indexOf(f.at))) { const s = FOUR_SEASON[(at === "quiet" ? "cloud" : at) as FourBeat]; if (s) return s; } return null; };

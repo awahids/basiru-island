@@ -1,3 +1,4 @@
+import type { Season } from "../art/palette";
 import { L } from "../lang";
 import { ashOn } from "./ash";
 import type { Meter } from "./rule";
@@ -25,8 +26,8 @@ export const yearsMay = (s: Pick<Story, "four">): boolean => s.four.at === "done
 /** From the first dry morning until the cloud. */
 export const drought = (s: Pick<Story, "years" | "four">): boolean => yearsMay(s) && over(s.years, "dry") && !over(s.years, "cloud");
 /** Which year it is, over the whole story: leading, the ash, the four seasons, and on from there. */
-export function yearOf(s: Pick<Story, "years" | "four" | "ash">): number {
-  if (!yearsMay(s)) return s.ash.at === "calm" ? 1 : ashOn(s) ? 2 : 3;
+export function yearOf(s: Pick<Story, "years" | "four" | "ash" | "rule">): number {
+  if (!yearsMay(s)) return s.ash.at === "done" ? 3 : ashOn(s) || s.rule.end ? 2 : 1;
   const k = nth(s.years.at);
   return k < nth("dry") ? 4 : k < nth("bench") ? 5 : k < nth("small") ? 6 : 6 + k - nth("small") + s.years.more;
 }
@@ -336,7 +337,7 @@ export const YEAR_GAIN: Partial<Record<string, Partial<Record<Meter, number>>>> 
 };
 
 const AIMS: Partial<Record<YearStep, string>> = {
-  rope: L("Talk to Old Jiro about the rope on the beach", "Bicara dengan Pak Jiro soal tali di pantai"), deed: L("Sail to Harbor Isle and talk to Goro", "Berlayar ke Harbor Isle dan bicara dengan Goro"), sold: L("Ask Grandmother about the twelve sacks", "Tanyakan dua belas karung itu kepada Nenek"),
+  rope: L("Talk to Old Jiro about the rope on the beach", "Bicara dengan Pak Jiro soal tali di pantai"), deed: L("Sail to Harbor Isle and talk to Goro", "Berlayar ke Pulau Bandar dan bicara dengan Goro"), sold: L("Ask Grandmother about the twelve sacks", "Tanyakan dua belas karung itu kepada Nenek"),
   meet: L("Come to the eating house in the evening", "Datang ke warung makan sore hari"), sluice: L("Talk to Mika about the water", "Bicara dengan Mika soal air"), pray: L("Go to the dry field in the morning, south of the houses", "Pergi pagi hari ke sawah yang kering, di selatan rumah-rumah"),
   haru: L("Ask Haru if she would lead", "Tanya Haru apakah dia mau memimpin"), naya: L("Ask Naya if she would lead", "Tanya Naya apakah dia mau memimpin"), choose: L("Tell Grandmother what they said", "Ceritakan jawaban mereka kepada Nenek"), hand: L("Come to the eating house in the evening. Everyone votes", "Datang ke warung makan sore hari. Semua orang memilih"),
 };
@@ -353,3 +354,12 @@ export const yearAnswers = (s: Now): string[] => (Object.entries(PICKED) as [Yea
 /** Who leads now that the seal has been handed on, or null as long as it has not. */
 export const LEADS: Record<string, string> = { haru: L("Haru leads the island now, and asks you far too often.", "Sekarang Haru yang memimpin pulau, dan terlalu sering bertanya kepadamu."), naya: L("Naya leads the island now. There are lists. They're good lists.", "Sekarang Naya yang memimpin pulau. Ada daftar di mana-mana. Daftarnya bagus."), aoi: L("Aoi leads the island now. Hardly anybody locks their door.", "Sekarang Aoi yang memimpin pulau. Hampir tidak ada lagi yang mengunci pintu."), kenji: L("Kenji leads the island now, with his hat on.", "Sekarang Kenji yang memimpin pulau, dengan topinya."), none: L("They lead by turns now, like the water in the dry year.", "Sekarang mereka memimpin bergiliran, seperti air di tahun kering.") };
 export const leads = (s: Pick<Story, "years" | "rule">): string | null => (over(s.years, "hand") ? LEADS[s.years.picks.next === "third" ? third(s) : s.years.picks.next ?? "haru"] : null);
+/** The season the next scene plays in, or null while it does not matter or a new spring is waited for. */
+export function yearSeason(s: Pick<Story, "years" | "rule">): Season | null {
+  for (const at of YEARS.slice(nth(s.years.at))) {
+    const c = yearCue({ ...s, years: { ...s.years, at } }), season = c && SETTING[c.scene]?.season;
+    if (!c || "spring" in c.by) return null;
+    if (season) return season;
+  }
+  return null;
+}

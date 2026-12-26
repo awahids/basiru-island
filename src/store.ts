@@ -62,6 +62,8 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
   /** Set course for the pier of an island. Only at sea. */
   sail(place: number): void;
   where(): Whereabouts;
+  /** Move the view to somebody. */
+  seek(id: PersonId): void;
   measure(): Promise<{ fps: number; slow: number; via: string; size: string }>;
   progress(id: PersonId): { have: number; need: number };
   sell(): void;
@@ -69,7 +71,7 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
   buy(item: ItemId): boolean;
 };
 /** For the map. Places in tiles, the view in art pixels. */
-export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
+export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; /** People with something of the story to tell. */ wanted: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
 export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "ship" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
 type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
@@ -99,6 +101,8 @@ type State = {
   story: Story;
   /** The congklak board is on the table. */
   dakon: boolean;
+  /** The panel with things to build is open. */
+  building: boolean;
   /** Somebody asked at the harbour: its panel opens. */
   harbour: boolean;
   canUndo: boolean; canRedo: boolean;
@@ -145,7 +149,7 @@ const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, harbour: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, harbour: false, building: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));

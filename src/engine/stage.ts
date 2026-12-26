@@ -256,7 +256,7 @@ const ECHO: Record<string, Shot> = {
   "loan:borrow": { at: [46.8, 110], hour: 15, cast: [[23, 46.4, 110.4, { to: [46.4, 113], pace: 6 }], ["kenji", 44.6, 108.2, { dir: 0 }], ["me", 47.4, 107.4, { dir: 2 }]] },
   "loan:refuse": { at: DOOR, cast: [["haru", 82, 80.6, { dir: 4 }], [19, 83.2, 79.4, { dir: 4 }], ["kenji", 82.4, 82, { dir: 5 }], [GRAN, 84, 81.4, { dir: 4 }]], petals: true },
   "loan:doors": { at: HALL, hour: 18.6, props: [["longTable", 62.4, 68.8]], cast: [...row([17, 34, 26, 19, "haru"], 60.8, 67.6, 1, 0, { dir: 2, sit: 4 }), ...row([20, 35, "jiro", 28], 61, 70.4, 1, 0, { dir: 6, sit: 4 })] },
-  "boats:all": { at: STORE, hour: 15, sky: "snow", props: [["sacks", 44.6, 86.8, 2]], cast: [["aoi", 46, 85.6, { dir: 4 }], ...row([35, 34, 16, 21], 48.6, 83, 0, 1, { to: [46.2, 86], pace: 5, hold: "sacks" })] },
+  "boats:all": { at: STORE, hour: 15, sky: "snow", props: [["wreck", 44.6, 86.8, 0], ["wreck", 43.6, 87.4, 1]], cast: [["aoi", 46, 85.6, { dir: 4 }], ...row([35, 34, 16, 21], 48.6, 83, 0, 1, { to: [46.2, 86], pace: 5, hold: "wreck" })] },
   "boats:limit": { at: [51, 103.6], hour: 18, cast: [["aoi", 51, 103.8, { dir: 1 }]], props: [["book", 52, 104.4]] },
 };
 let echoes: Map<string, string> | null = null;

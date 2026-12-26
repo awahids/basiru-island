@@ -110,12 +110,21 @@ export class Chunks {
     return this.visible.length ? done / this.visible.length : 1;
   }
 
+  /** Pictures nobody shows any more. They are filled again: destroying one that a shader still knows makes PixiJS complain in the console. */
+  private readonly spare: Texture[] = [];
+  private picture(data: Uint8Array): Texture {
+    const old = this.spare.pop();
+    if (!old) return new Texture({ source: source(data, CHUNK, CHUNK) });
+    old.source.resource = data;
+    old.source.update();
+    return old;
+  }
   private install(c: Chunk, bake: ChunkBake): void {
     const show = this.visible.includes(c);
     this.drop(c);
     const at = { x: c.cx * CHUNK, y: c.cy * CHUNK };
-    const land = new PixiSprite({ texture: new Texture({ source: source(bake.ground, CHUNK, CHUNK) }), ...at, visible: show });
-    const shore = new PixiSprite({ texture: new Texture({ source: source(bake.shore, CHUNK, CHUNK) }), ...at, visible: show });
+    const land = new PixiSprite({ texture: this.picture(bake.ground), ...at, visible: show });
+    const shore = new PixiSprite({ texture: this.picture(bake.shore), ...at, visible: show });
     const layer = new ParticleContainer({ dynamicProperties: { position: false, vertex: false, uvs: true, rotation: false, color: false }, texture: this.frames[0][0], visible: show });
     const tufts = bake.tufts.map((t): Tuft => {
       const p = new Particle({ texture: this.frames[t.key][1], x: t.x - 10, y: t.y - 10 });
@@ -129,8 +138,7 @@ export class Chunks {
   }
   private drop(c: Chunk): void {
     if (!c.view) return;
-    c.view.land.destroy({ texture: true, textureSource: true });
-    c.view.shore.destroy({ texture: true, textureSource: true });
+    for (const s of [c.view.land, c.view.shore]) { this.spare.push(s.texture); s.destroy(); }
     c.view.layer.destroy();
     c.view = null;
   }
@@ -173,5 +181,6 @@ export class Chunks {
     for (const s of this.workers) s.w.terminate();
     this.workers = [];
     for (const c of this.chunks.values()) this.drop(c);
+    for (const t of this.spare) t.destroy(true);
   }
 }

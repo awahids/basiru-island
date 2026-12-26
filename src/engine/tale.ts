@@ -105,7 +105,7 @@ const LIGHTS: Partial<Record<PersonId, string[]>> = {
 const ANSWERS: Record<ReasonId, string> = {
   beauty: "So it is beauty. Good. A garden is never finished, and that's the best thing about it. There will always be a morning that needs you.",
   craft: "So it is the work itself. Good. You will never be done learning it. That sounds like bad news until about the third year.",
-  care: "So it is people. Good. Only remember to look after yourself too. A lantern with no oil is just a stone with a hat.",
+  care: "So it is people. Good. Only remember to look after yourself too. A lantern that nobody looks after is just a stone with a hat.",
   living: "So it is the harvest. Good. The field asks the same question every year, and it never gets bored with the answer.",
 };
 const POSTCARDS: Record<ReasonId, string[]> = {
@@ -141,10 +141,10 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years" | "boat">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale, s.boat)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
 type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene>;
-function written(id: TaleScene, t: Tale): Page[] {
+function written(id: TaleScene, t: Tale, boat: boolean): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }
   switch (id as Exclude<TaleScene, `light:${PersonId}`>) {
@@ -174,7 +174,7 @@ function written(id: TaleScene, t: Tale): Page[] {
       "What you love. What you do well. What others need. What keeps you. They were never four answers. They are four sides of one question."),
     { from: null, text: "Why do you get up in the morning?", choices: REASON_CHOICES }];
     case "lit": return [
-      { from: null, text: "The lantern takes the words, thinks about them, and burns. Far out on the water, something small seems to wink back." },
+      { from: null, text: "The lantern takes the words, thinks about them, and burns. Far out on the water, something small seems to wink back. In the morning the first boat brings a letter." },
       ...said("pen", "Little one, I saw it from the far shore last night. One small light, just where home should be.", ANSWERS[t.reason!],
         "A reason isn't a finish line. It's only something to walk toward. If yours changes one day, tell the lantern. It has heard every one of mine.",
         "The other side of the sea has very good noodles, by the way. I may be a while.")];
@@ -182,7 +182,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "sit": return [{ from: null, text: tr("The lantern burns steadily. Your answer was: \"{say}.\" Is it still true?", { say: tr(REASONS[t.reason!].say) }), choices: [{ id: "keep", text: "Yes, it still is" }, ...REASON_CHOICES.filter((c) => c.id !== t.reason)] }];
     // --- the second part
     case "view": return [
-      ...said(null, "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
+      ...said(null, boat ? "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands. So that is where your boat can take you." : "From up here you can see everything: the shrine, the fields, your own small light. And far to the south, past the beach, two islands you had taken for clouds.",
         "Wedged under the gate is a biscuit tin. Inside is a notebook, in your grandmother's hand."),
       ...said("pen", "My brother Isamu rowed away when he was nineteen. I called him selfish, and he didn't turn round. That night I lit the lantern to say I was sorry. Across the water, he lit his.",
         "We said good night like that for fifty years. Then, ten winters ago, his light stopped. I've lit mine every evening all the same. I think he is still angry with me."),
@@ -204,7 +204,7 @@ function written(id: TaleScene, t: Tale): Page[] {
       "Your grandmother set out three times that morning. Twice she came back for her umbrella. It wasn't raining.",
       "Here's the chart. The mist out there eats boats that guess.");
     case "isamu": return [
-      ...said("isamu", "A visitor. That makes two this year. The first stood on my pier for an hour and left without a word. I heard the oars.",
+      ...said("isamu", "A visitor. That makes two this year. The first came three times, stood on my pier, and left without a word. I heard the oars.",
         "There was a light on your side once. My sister's. We said good night with them for fifty years. Then, ten winters ago, hers went out.",
         "I lit mine for a month after that. Then I thought: she has finally had enough of me. And I let it go dark."),
       ...said(null, "He pours you tea. He finds the cup with his fingertips, and then the edge of the table. When he smiles, he is looking a little to the left of you.")];

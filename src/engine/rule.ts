@@ -58,7 +58,7 @@ export const NODES: Record<NodeId, Node> = {
   budget: {
     who: "yuki", season: "spring", wait: 25,
     pages: () => [
-      p("yuki", "Your first council. I've counted the treasury twice. It's enough for one thing. Only one.", "Rapat dewan pertamamu. Sudah dua kali kuhitung kasnya. Cukup untuk satu hal. Hanya satu."),
+      p("yuki", "Your first council. We hold it in front of the eating house. We call it the hall, only nobody ever got round to the walls. I've counted the treasury twice. It's enough for one thing. Only one.", "Rapat dewan pertamamu. Tempatnya di teras warung makan. Kami menyebutnya balai, cuma dindingnya tidak pernah jadi dibangun. Sudah dua kali kuhitung kasnya. Cukup untuk satu hal. Hanya satu."),
       p("yuki", "Mika wants a granary before the storms come. Kenji wants a longer harbour, for trade. And Haru's grandmother has been coughing since winter. We have no clinic.", "Mika minta lumbung sebelum musim badai. Kenji minta dermaga lebih panjang untuk berdagang. Dan nenek Haru batuk sejak musim dingin. Kita tidak punya klinik."),
       p("yuki", "All three are waiting outside. Who comes first?", "Ketiganya menunggu di luar. Siapa yang didahulukan?"),
     ],
@@ -77,7 +77,7 @@ export const NODES: Record<NodeId, Node> = {
     ],
     choices: () => [
       { id: "equal", text: L("Everyone pays the same", "Semua membayar sama rata"), d: { purse: 15, joy: -11 } },
-      { id: "scaled", text: L("Those who earn more pay more", "Yang berpenghasilan besar membayar lebih"), d: { purse: 11, joy: 1 }, later: { at: "storm", d: { purse: -5 }, echo: L("Two of the richer families have moved their boats to Harbor Isle.", "Dua keluarga yang lebih kaya memindahkan perahu mereka ke Harbor Isle.") } },
+      { id: "scaled", text: L("Those who earn more pay more", "Yang berpenghasilan besar membayar lebih"), d: { purse: 11, joy: 1 }, later: { at: "storm", d: { purse: -5 }, echo: L("Two of the richer families have moved their boats to Harbor Isle.", "Dua keluarga yang lebih kaya memindahkan perahu mereka ke Pulau Bandar.") } },
       { id: "nature", text: L("No tax. The island's own wealth will provide for us all", "Tanpa pajak. Kekayaan alam pulau ini untuk kesejahteraan semua"), d: { joy: 7 } },
     ],
   },
@@ -95,7 +95,7 @@ export const NODES: Record<NodeId, Node> = {
   inn: {
     who: "kenji", season: "summer", wait: 60,
     pages: () => [
-      p("kenji", "A letter from Goro on Harbor Isle, with three wax seals. He only uses three when he wants something.", "Ada surat dari Goro di Harbor Isle, dengan tiga segel lilin. Dia cuma pakai tiga kalau ada maunya."),
+      p("kenji", "A letter from Goro on Harbor Isle, with three wax seals. He only uses three when he wants something.", "Ada surat dari Goro di Pulau Bandar, dengan tiga segel lilin. Dia cuma pakai tiga kalau ada maunya."),
       p("kenji", "He'll build a great inn where the cedars meet the beach. Thirty jobs. My nephew had packed his bag to look for work across the sea. When he heard, he unpacked it.", "Dia mau membangun penginapan besar di tepi hutan cedar. Tiga puluh lapangan kerja. Keponakanku sudah berkemas mau merantau. Begitu dengar kabar ini, tasnya dibongkar lagi."),
       p(null, "Haru has tied a ribbon around every tree that would be felled. You count ninety-four.", "Haru mengikat pita di setiap pohon yang akan ditebang. Kamu menghitungnya: sembilan puluh empat."),
       p("kenji", "He wants an answer by the evening boat. What do I write?", "Dia minta jawaban sebelum perahu sore berangkat. Kutulis apa?"),
@@ -174,7 +174,7 @@ export const NODES: Record<NodeId, Node> = {
     ],
     choices: () => [
       { id: "all", text: L("All of you. We'll share what there is", "Semuanya boleh tinggal. Kita berbagi yang ada"), d: { food: -15, joy: 5 }, later: { at: "rival", d: { purse: 8, food: 4 }, echo: L("Eleven more pairs of hands. The winter wood was stacked before the first snow.", "Ada sebelas pasang tangan lagi. Kayu bakar sudah tertumpuk sebelum salju pertama.") } },
-      { id: "limit", text: L("We can take six. The others get food, and a mended boat to Harbor Isle", "Kami bisa menerima enam. Sisanya kami beri bekal dan perahu yang sudah diperbaiki ke Harbor Isle"), d: { food: -7, joy: -1 }, later: { at: "rival", d: { purse: 4 }, echo: L("Aoi has mended every door on the island. She writes a letter each week. None has been answered.", "Aoi sudah memperbaiki semua pintu di pulau. Tiap minggu dia menulis surat. Belum ada yang dibalas.") } },
+      { id: "limit", text: L("We can take six. The others get food, and a mended boat to Harbor Isle", "Kami bisa menerima enam. Sisanya kami beri bekal dan perahu yang sudah diperbaiki ke Pulau Bandar"), d: { food: -7, joy: -1 }, later: { at: "rival", d: { purse: 4 }, echo: L("Aoi has mended every door on the island. She writes a letter each week. None has been answered.", "Aoi sudah memperbaiki semua pintu di pulau. Tiap minggu dia menulis surat. Belum ada yang dibalas.") } },
       { id: "refuse", text: L("We can't. You may rest here for one night", "Kami tidak sanggup. Kalian boleh beristirahat satu malam"), d: { joy: -9, food: 2 } },
     ],
   },
@@ -227,7 +227,7 @@ export const NODES: Record<NodeId, Node> = {
       p("mika", "Twelve sacks. Gone. The lock isn't broken. Somebody had a key, or somebody was let in.", "Dua belas karung. Hilang. Gemboknya utuh. Berarti ada yang punya kunci, atau ada yang dibukakan pintu."),
       suspect(r) === "aoi"
         ? p(null, "By noon the whole island knows who did it. \"It was never like this before they came.\" Somebody has thrown a stone through Aoi's window.", "Menjelang siang seluruh pulau sudah tahu pelakunya. \"Dulu sebelum mereka datang tidak pernah begini.\" Ada yang melempar batu ke jendela Aoi.")
-        : p(null, "By noon the whole island knows who did it. \"That singer from Harbor Isle. Who walks about at night with an empty bag?\" Somebody has cut the strings of Ren's lute.", "Menjelang siang seluruh pulau sudah tahu pelakunya. \"Penyanyi dari Harbor Isle itu. Siapa lagi yang malam-malam jalan bawa tas kosong?\" Ada yang memutus senar kecapi Ren."),
+        : p(null, "By noon the whole island knows who did it. \"That singer from Harbor Isle. Who walks about at night with an empty bag?\" Somebody has cut the strings of Ren's lute.", "Menjelang siang seluruh pulau sudah tahu pelakunya. \"Penyanyi dari Pulau Bandar itu. Siapa lagi yang malam-malam jalan bawa tas kosong?\" Ada yang memutus senar kecapi Ren."),
       p("mika", "They want something from you before dark. A name, I think. Any name.", "Mereka menuntut sesuatu darimu sebelum gelap. Sebuah nama, kurasa. Nama siapa saja."),
     ],
     choices: (r) => [
@@ -386,9 +386,12 @@ export function relieve<S extends Pick<Story, "rule" | "crew" | "coins">>(s: S, 
 export const calm = (r: Rule): Rule => (r.low.some((m) => r[m] > 30) ? { ...r, low: r.low.filter((m) => r[m] <= 30) } : r);
 
 export const METER_NAMES: Record<Meter, string> = { food: L("Food", "Pangan"), purse: L("Treasury", "Kas"), joy: L("Joy", "Kebahagiaan"), nature: L("Nature", "Alam") };
-/** Residents judge the island by what they care about most. */
-export const VOICES: { id: PersonId; by: Meter; low: string; mid: string; high: string }[] = [
-  { id: "mika", by: "food", low: L("We're eating the seed rice.", "Kita sudah memakan beras benih."), mid: L("We'll manage, if nothing happens.", "Cukup, asal tidak ada apa-apa."), high: L("The jars are full. I check at night, just to look.", "Gentong penuh. Tiap malam kutengok, cuma untuk senang-senang.") },
+/** The season the year of leading is in, up to the next scene that has one. */
+export const ruleSeason = (r: Rule): Node["season"] | null => (r.on && r.node ? NODE_IDS.slice(NODE_IDS.indexOf(r.node)).map((n) => NODES[n].season).find(Boolean) ?? null : null);
+
+/** Residents judge the island by what they care about most. `full`: what they say instead of the low line while the store has plenty. */
+export const VOICES: { id: PersonId; by: Meter; low: string; full?: string; mid: string; high: string }[] = [
+  { id: "mika", by: "food", low: L("We're eating the seed rice.", "Kita sudah memakan beras benih."), full: L("The council's jars are empty, and the store is full. Somebody only has to say yes.", "Gentong dewan kosong, padahal Gudang penuh. Tinggal ada yang bilang boleh."), mid: L("We'll manage, if nothing happens.", "Cukup, asal tidak ada apa-apa."), high: L("The jars are full. I check at night, just to look.", "Gentong penuh. Tiap malam kutengok, cuma untuk senang-senang.") },
   { id: "kenji", by: "purse", low: L("I'm paid in promises.", "Aku dibayar pakai janji."), mid: L("Work comes, work goes.", "Kerjaan datang, kerjaan pergi."), high: L("Three orders for boats. Three!", "Tiga pesanan perahu. Tiga!") },
   { id: "haru", by: "joy", low: L("People close their shutters early.", "Orang-orang menutup jendela lebih awal."), mid: L("Some days are lovely.", "Ada hari-hari yang menyenangkan."), high: L("Somebody was dancing by the well!", "Tadi ada yang menari di dekat sumur!") },
   { id: "jiro", by: "nature", low: L("The river smells wrong.", "Bau sungainya sudah lain."), mid: L("The fish are smaller than they were.", "Ikannya lebih kecil dari dulu."), high: L("I saw a heron. Haven't seen one in years.", "Aku melihat bangau. Sudah bertahun-tahun tidak."), },

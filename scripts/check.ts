@@ -19,13 +19,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
 import { gaps } from "../src/engine/script";
 import { missing, setLang, t as tr, words } from "../src/lang";
-import { change, crisis, decide, freshRule, METERS, NODE_IDS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
+import { change, crisis, decide, freshRule, METERS, NODE_IDS, NODES, relieve, rulePages, ruleSeason, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
 import { REEL } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
-import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearTurn } from "../src/engine/years";
+import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
 import { ITEMS_AT, levelFor, needs, STEPS, TOP, total } from "../src/engine/level";
 import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, sailing, stockNow, type Isle } from "../src/engine/trade";
@@ -174,6 +174,12 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (let i = 2; i < STEPS.length; i++) assert(STEPS[i] - STEPS[i - 1] > STEPS[i - 1] - STEPS[i - 2]);
   for (let n = 2; n <= TOP; n++) assert(Object.values(ITEMS_AT).includes(n), `level ${n} opens something`);
   const s = freshStory(), at = (level: number): Site => ({ up: [], open: null, season: "spring", rooms: 8, level }), c = { ...s.crew, tools: { ...s.crew.tools, mason: 1, fisher: 1 } };
+  // The boat can be bought before the notebook asks for one. An old save that waited for it goes on.
+  { const old = freshStory(); store.set("pixel-island-story", JSON.stringify({ ...old, boat: true, tale: { ...old.tale, step: 4, reason: "care", chapter: 2 } })); assert.equal(loadStory().tale.chapter, 3); store.delete("pixel-island-story"); }
+  assert.deepEqual([yearOf(s), yearOf({ ...s, rule: { ...s.rule, node: null, end: "again" } }), yearOf({ ...s, ash: { ...s.ash, at: "done" } })], [1, 2, 3]);
+  // The seasons wait for the story: from one scene to the next they never go back.
+  { const S = ["spring", "summer", "autumn", "winter"]; let last = 0; for (const node of NODE_IDS.slice(1)) { const k = S.indexOf(ruleSeason({ ...s.rule, on: true, node }) ?? "winter"); assert(k >= last, node); last = k; } assert.equal(ruleSeason(s.rule), null); }
+  { const all = YEARS.map((at) => yearSeason({ rule: s.rule, years: { ...s.years, at } })); assert(all.includes("summer") && all.includes("autumn") && all.at(-1) === null && all[YEARS.indexOf("hand")] === null, "a new spring can come"); }
   const later = (o: Partial<Story>) => total({ ...s, ...o });
   assert.equal(later({ rule: { ...s.rule, node: null, end: "lost" } }), 60); assert.equal(later({ ash: { ...s.ash, at: "done" } }), 60); assert.equal(later({ four: { ...s.four, at: "done" } }), 60); assert.equal(later({ years: { ...s.years, at: "end" } }), 60);
   { let last = 0; for (const node of NODE_IDS) { const n = later({ rule: { ...s.rule, node } }); assert(n >= last && n <= 60); last = n; } assert(last > 0); }
@@ -506,6 +512,10 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (const id of PERSON_IDS) for (let stage = 0; stage < 60; stage++) requestOf(id, stage);
   for (const id of ITEMS) tr(def(id).name);
   for (const dir of ["src/ui", "src/engine"]) for (const f of readdirSync(dir)) for (const [, text] of f === "ash.ts" || f === "four.ts" ? [] : readFileSync(`${dir}/${f}`, "utf8").matchAll(/\bt\((?:[^()"`]*\? )?"((?:[^"\\]|\\.)*)"/g)) if (!(JSON.parse(`"${text}"`) in ID)) missing.add(`${f}: ${text}`);
+  // Texts that are put together while the game runs, which no search for their words finds.
+  for (const press of ["Tap", "Click"]) for (const rest of ["", " or drag"]) for (const end of [" to place", ...(rest ? [" to take away"] : [])]) tr(`${press}${rest}${end}`);
+  for (const s of ["Spring", "Summer", "Autumn", "Winter"]) tr(`${s} has come`);
+  for (const text of Object.values(ID)) assert(!/(Harbor|Quiet) Isle/.test(text), text);
   assert.deepEqual([...missing], [], "texts without Indonesian");
   assert.deepEqual([...gaps], [], "answers a scene has no line for");
   setLang("en");

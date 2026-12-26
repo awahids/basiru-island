@@ -47,6 +47,7 @@ function Picture() {
     {now && <><i className="view" style={{ left: `${((now.view.x / 16 - X0) / W) * 100}%`, top: `${((now.view.y / 16 - Y0) / H) * 100}%`, width: `${(now.view.w / 16 / W) * 100}%`, height: `${(now.view.h / 16 / H) * 100}%` }} />
       {now.boat && <span className="ship" style={at(now.boat)}><Icon name="boat" /></span>}
       {now.ships.map((s, k) => <i key={k} className="cargo" style={at(s)} />)}
+      {now.wanted.map((s, k) => <i key={`w${k}`} className="wanted" style={at(s)} />)}
       <i className="you" style={at(now.you)} /></>}
   </>;
 }
@@ -62,7 +63,7 @@ export function BigMap({ close }: { close: () => void }) {
         <Picture />
         {PLACES.map((p, i) => <button key={p.name} style={at(p)} onClick={(e) => { e.stopPropagation(); if (sailing) act?.sail(i); else act?.look("see" in p && act.where().view.w < 1500 ? p.see : p); close(); }}>{t(p.name)}</button>)}
       </div>
-      <p>{t(sailing ? "Tap an island to sail there." : "Tap an island to look at it. The yellow dot is you.")} {!owned && t("To visit, you need a boat from Kenji at the south beach.")}{owned && !sailing && t("To visit, board your boat, then open this map again.")}</p>
+      <p>{t(sailing ? "Tap an island to sail there." : "Tap an island to look at it. The yellow dot is you, a red one has something to tell.")} {!owned && t("To visit, you need a boat from Kenji at the south beach.")}{owned && !sailing && t("To visit, board your boat, then open this map again.")}</p>
     </section>
   );
 }

@@ -208,7 +208,7 @@ export function progress(s: Story, id: PersonId, near: (id: PersonId, item: Item
   return { have: Math.max(0, Math.min(need.n, have)), need: need.n };
 }
 export const needText = (n: Need): string =>
-  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} near home", { thing: t(def(n.item).name).toLowerCase() }) : t({ bell: "beat the drum", feed: "feed the koi", race: "touch the race post", store: "rice stored" }[n.what]);
+  n.kind === "rice" ? t("rice") : n.kind === "fish" ? (n.fish === "any" ? t("any fish") : t(FISH[n.fish].name).toLowerCase()) : n.kind === "near" ? t("{thing} within ten tiles of home", { thing: t(def(n.item).name).toLowerCase() }) : t({ bell: "beat the drum", feed: "feed the koi", race: "touch the race post", store: "rice stored" }[n.what]);
 
 export const accept = (s: Story, id: PersonId): Story => {
   const { need } = requestOf(id, s.people[id].stage);
@@ -288,6 +288,8 @@ export function loadStory(): Story {
       if (s.rule.term > 1) s.rule = s.rule.node ? { ...s.rule, node: null, end: "again", votes: Math.max(21, s.rule.votes), later: [] } : s.rule;
       s.boat ??= false; s.pier ??= 0;
       if (s.tale.step === 4) s.tale.chapter ||= 1;
+      // Whoever had the boat before the notebook asked for one was stuck at buying it.
+      if (s.boat && s.tale.chapter === 2) s.tale.chapter = 3;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
       && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash) && goodFour(s.four) && goodLedger(s.from) && goodYears(s.years);

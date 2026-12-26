@@ -100,7 +100,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
           {has < 2 && <button onClick={() => act.forge(k)}>{t(has ? "Iron head" : "Make")} {has ? <><Coin /> {IRON} <Cost wood={KIT[k].wood} stone={0} /></> : <Cost wood={KIT[k].wood} stone={KIT[k].stone} />}</button>}</li>;
       })}</ul>
 
-      <h2>{t("Hands")} <small>{t("{n} of {all} beds", { n, all: site.free ? "∞" : beds(site, crew) })}</small></h2>
+      <h2>{t("Hands")} <small>{t(n > beds(site, crew) ? "{n} hands, {all} beds" : "{n} of {all} beds", { n, all: site.free ? "∞" : beds(site, crew) })}</small></h2>
       {n >= beds(site, crew) && <p className="matter">{t(site.rooms < MOST[crew.rank] ? "Every bed is taken. Build a beach hut (2 hands), a farmhouse (4) or the workers' lodge (8)" : "There is no more work for now. A bigger place needs more hands")}</p>}
       <ul className="hands">{JOB_IDS.map((j) => JOBS_AT[j] > story.level && !site.free && !crew.hands[j] ? <li key={j} className="shut"><div><b>{t(JOBS[j].name)}</b><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small></div><em><Icon name="lock" /> {t("Level {n}", { n: JOBS_AT[j] })}</em></li> : <li key={j}>
         <div><b>{t(JOBS[j].name)}</b> <Skill days={crew.skill[j]} /><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small>

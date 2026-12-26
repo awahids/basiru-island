@@ -281,3 +281,15 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Looking for ways (`Walker.goTo`) keeps its notes in arrays that are used again, and what was learnt about the ground stays until something is built or dug (`Engine.touched`). One frame spends about 5 ms on it (`THINK`); whoever is left over sets out in the next.
 - No cargo boat leaves while it is dark under the ash.
 - Panels that cover their own button on small screens have a close button (`TALL` in `Hud.tsx`).
+
+## After the play test of 26 December
+
+- The boat may be bought before the notebook asks for one: that step is then skipped, also in saves that were stuck at it (`loadStory`).
+- `Engine.awaited()` is the season the next scene plays in (`ruleSeason`, `fourSeason`, `yearSeason`). Seasons do not change by themselves beyond it, so a story never has to go back.
+- Rice grows again with a new day, or when autumn ends by itself. Choosing a season by hand does not make it ripe. What was put up for a favour cannot be taken back with Undo.
+- The first tap on a building walks there, the second picks it up. E talks before anything else, except for what the person nearby is waiting for.
+- Red dots on the map are people with something of the story to tell (`Whereabouts.wanted`); the line "A matter waits" moves the view to them.
+- Quiet Isle lies in haze until the player has Goro's chart (`Climate.mist`).
+- Ground pictures are used again and not destroyed (`Chunks.spare`): PixiJS warns about each one that a shader still knows.
+- `supabase/migrations/20261226120000_basiru_free_locked.sql` keeps players from writing the `free` column. It has to be run once on the project.
+- Texts that are put together while the game runs are listed in `scripts/check.ts`; a search for unused translations does not find them.

@@ -108,7 +108,7 @@ export function Aim({ onClick }: { onClick: () => void }) {
   if (!act || !story.tale.step) return null;
   const who = act.matter()?.who;
   const a = ashOn(story) || fourAim(story) || yearAim(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
-  return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${goal(story)}`}>{goal(story)}{a && <b> {a.have}/{a.need}</b>}</button></>;
+  return <>{who && <button className="glass aim matter" title={t("Show {name} on the island", { name: t(PEOPLE[who].name) })} onClick={() => act.seek(who)}>{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</button>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${goal(story)}`}>{goal(story)}{a && <b> {a.have}/{a.need}</b>}</button></>;
 }
 function Journal() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), { tale } = story, a = act && aim(story, act.placed());
@@ -201,7 +201,7 @@ export function Council() {
           <div className="chips"><button onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
           <p>{t("The council has bowls and a treasury of its own, apart from your bag and the store.")} {t("Favours raise Joy, trees raise Nature.")}</p></>}
       <h2>{t("What people say")}</h2>
-      <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t(v[level(rule[v.by])])}</li>)}</ul>
+      <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>
       <h2>{t("Your decisions")}</h2>
       {made.length ? <ul className="voices">{made.map((id) => <li key={id}>{t(chosen(rule, id) ?? "")}</li>)}</ul> : <p>{t("Nothing decided yet.")}</p>}
     </section>

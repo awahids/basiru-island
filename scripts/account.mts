@@ -106,7 +106,10 @@ else {
   third.play(65); g = await third.open(); assert.equal(g.how, "back"); g = await third.login(g.c, "ani"); assert.equal(g.how, "play"); assert.equal(await g.c.send(), "saved"); assert.equal(third.coins(), 65);
 
   // An account marked free is so on every device, also without a connection, and nobody else is.
-  assert(!g.c.free()); await pg.query("update public.basiru_saves set free = true where user_id = $1", [WHO.ani]);
+  assert(!g.c.free());
+  // Nobody can give themselves the mark, not with their own row and not with a new one.
+  for (const q of ["update public.basiru_saves set free = true where user_id = auth.uid()", "insert into public.basiru_saves (data, free) values ('{}', true)"]) await assert.rejects(as(WHO.ani, q, []), /permission denied/);
+  await pg.query("update public.basiru_saves set free = true where user_id = $1", [WHO.ani]);
   g = await third.open(); assert(g.c.free()); third.play(66); assert.equal(await g.c.send(), "saved"); assert.equal((await stored("ani")).rev > 1, true);
   state.down = true; g = await third.open(); assert.equal(g.how, "play"); assert(g.c.free(), "offline too"); state.down = false;
   again = await phone.open(); assert(!again.c.free(), "budi is not");

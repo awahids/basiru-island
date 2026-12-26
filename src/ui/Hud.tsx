@@ -182,6 +182,8 @@ export function Hud() {
     if (dialog || scene || dakon) setPanel(null);
   }, [busy, tool, selected, prompts, dialog, scene, dakon]);
   useEffect(() => { if (harbour) { setPanel("port"); setHint(false); set({ harbour: false }); } }, [harbour, set]);
+  // Nothing of the story opens while somebody is choosing what to build. Escape closes whatever is open.
+  useEffect(() => { set({ building: panel === "build" }); if (!panel) return; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(null); }; addEventListener("keydown", key); return () => removeEventListener("keydown", key); }, [panel, set]);
   // Subscribing here redraws every text when the language changes.
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
@@ -199,8 +201,7 @@ export function Hud() {
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
       {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
-      {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
+      <div className="corner"><div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
       <div className="hud">
         {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
