@@ -302,3 +302,13 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The wall of ash over the sea is `wall` on a shot, drawn from `wallSprite`.
 - Boats that carry the rice show it (`load` on a boat of the stage, `ash.load` on the player's own).
 - Buffalo keep off the race course (`onCourse` in `herd.ts`).
+
+## The ash year, looked at once more
+
+- Baramaya stays grey until the player is home again (`grey`), so that the first green between the stones means something. `sprouts` on a shot draws it in its own color, whatever lies on the ground.
+- People are drawn in colors ash leaves alone (`IN_ASH`, `Engine.figure`); in their own ones some could not be told from the ground.
+- `busy` is what somebody says in hard times instead of asking for a favour, `hard` picks the `ash` line of the council's voices, `lame` keeps Udin sitting until spring, and `smokes` is how long the column stands over the mountain (`drawPlume`).
+- Escape skips a scene only when it is pressed twice within three seconds (`leaving`).
+- A red sign is a piece of the story, also while somebody waits for something to be brought (`awaits`).
+- After a cast the key stays with the fish until the player walks away, and does nothing for a second (`angler`, `dry`).
+- `npm run check` fails if a boat of the stage begins or ends on land.

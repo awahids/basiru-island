@@ -2,7 +2,7 @@ import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lant
 import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
-import { bookSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
+import { bookSolids, boxesSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
 import { FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
@@ -149,6 +149,7 @@ const REGISTRY = {
   wash: built("Washing line", "Story", slab(44, 4), 30, (v) => washSolids(v), { variants: 2, solid: [] }),
   ribbon: built("Ribbon", "Story", round(5), 24, () => ribbonSolids(), { facings: 1, solid: [] }),
   book: built("The old book", "Story", round(7), 22, () => bookSolids(), { solid: [] }),
+  boxes: built("Boxes of books", "Story", round(12), 44, () => boxesSolids(), { solid: [] }),
   umbrella: built("Umbrella", "Story", round(8), 30, () => umbrellaSolids(), { facings: 1, solid: [], shades: undefined }),
   /** The top of the mountain. Not offered in Build, and nobody can move it. */
   crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),

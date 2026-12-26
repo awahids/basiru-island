@@ -511,7 +511,7 @@ export const ID: Record<string, string> = {
   "{n} {what} reached {isle}": "{n} {what} sampai di {isle}", "{n} {what} reached {isle}. They were nearly out of it": "{n} {what} sampai di {isle}. Di sana hampir habis",
   // --- scenes
   "Watch a scene again": "Putar ulang adegan", "Show them all, also what is still to come": "Tampilkan semua, juga yang belum terjadi",
-  "The dam": "Bendungan", "Rice sacks": "Karung beras", "Fire": "Api unggun", "A long table": "Meja panjang", "The big pot": "Panci besar", "Seed cart": "Gerobak benih", "Rice trough": "Lesung", "Driftwood": "Puing kayu", "Ribbon": "Pita", "The old book": "Buku tua", "Umbrella": "Payung",
+  "Boxes of books": "Kardus buku", "Esc again to skip": "Esc sekali lagi untuk melewati", "The dam": "Bendungan", "Rice sacks": "Karung beras", "Fire": "Api unggun", "A long table": "Meja panjang", "The big pot": "Panci besar", "Seed cart": "Gerobak benih", "Rice trough": "Lesung", "Driftwood": "Puing kayu", "Ribbon": "Pita", "The old book": "Buku tua", "Umbrella": "Payung",
   // --- the musala, and four seasons; that script stands in engine/four.ts in both languages
   "Musala": "Musala",
   "keeper of the musala": "penjaga musala",

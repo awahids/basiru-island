@@ -216,6 +216,7 @@ button.aim.matter { color: #f7c878; }
 .crew .hands .tool button { width: auto; min-height: 44px; padding: 0 10px; margin-left: 6px; display: inline-flex; align-items: center; gap: 6px; background: rgb(10 22 20 / .34); }
 .crew .works button { display: inline-flex; align-items: center; gap: 6px; }
 
+.chart:has(.lost) { aspect-ratio: 340 / 164; }
 .chart .lost { position: absolute; inset: 0; display: grid; place-items: center; background: #363650; color: #b0aca6; }
 
 /* Congklak */
@@ -253,7 +254,7 @@ button.aim.matter { color: #f7c878; }
 .map .you { width: 15px; height: 15px; margin: -8px; }
 .chart .ship { color: #fff5e0; transform: translate(-50%, -50%); }
 .chart .ship svg { display: block; width: 15px; height: 15px; }
-.mini { position: absolute; right: 14px; top: calc(182px + env(safe-area-inset-top)); width: 134px; padding: 4px; border: 0; cursor: pointer; }
+.mini { font: inherit; position: absolute; right: 14px; top: calc(182px + env(safe-area-inset-top)); width: 134px; padding: 4px; border: 0; cursor: pointer; }
 .mini[aria-expanded="true"] { background: #c43a30; }
 .hud .map { width: min(640px, calc(100vw - 16px), calc((100dvh - 190px) * 1.7)); }
 .map .chart { cursor: pointer; }

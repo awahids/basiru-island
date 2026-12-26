@@ -84,3 +84,10 @@ export const SEASON_MAPS: Record<Season, RampMap> = {
 export const DROUGHT_MAP: RampMap = swap([R.grass, R.dry], [R.sakura, R.foliage], [R.paddy, [R.earth[2], R.earth[3], R.earth[1], R.dry[3]]]);
 /** Under fresh ash everything that grows, and the sand, is grey. */
 export const ASH_MAP: RampMap = swap([R.conifer, R.roof], [R.foliage, R.stone], [R.grass, R.stone], [R.dry, R.stone], [R.sakura, R.stone], [R.paddy, [R.stone[1], R.stone[2], R.stone[0], R.stone[2]]], [R.sand, R.stone.slice(1)], [R.maple, R.stone], [R.summer, R.stone], [R.earth, R.stone]);
+/** For people in the ash: each color becomes the nearest one that ash leaves alone. Otherwise half of their clothes would look like the ground. */
+export const IN_ASH = new Uint8Array(PALETTE_SIZE).map((_, c) => {
+  const far = (i: number) => [0, 1, 2].reduce((n, k) => n + (PALETTE[i * 3 + k] - PALETTE[c * 3 + k]) ** 2, 0);
+  let best = c && ASH_MAP[c] !== c ? 0 : c;
+  if (c && !best) for (let i = 1; i < PALETTE_SIZE; i++) if (ASH_MAP[i] === i && (!best || far(i) < far(best))) best = i;
+  return best;
+});

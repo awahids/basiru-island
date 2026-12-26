@@ -6,7 +6,7 @@ import { trim } from "../art/bitmap";
 import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
-import { answers, ashOn } from "../engine/ash";
+import { answers, ashOn, hard } from "../engine/ash";
 import { leads, yearAim, yearAnswers, yearOf } from "../engine/years";
 import { REEL, retold } from "../engine/reel";
 import { fourAim, fourAnswers, past } from "../engine/four";
@@ -55,14 +55,14 @@ export function DialogBox({ touch }: { touch: boolean }) {
   const d = useStore((s) => s.dialog), act = useStore((s) => s.act), main = useRef<HTMLButtonElement>(null);
   const story = useStore((s) => s.story);
   if (!d || !act) return null;
-  const { need } = requestOf(d.person, story.people[d.person].stage), yes = { ask: "I'll do it", wait: "I'm on it", done: need.kind === "rice" || need.kind === "fish" ? "Here you go" : "All done", thanks: "See you" }[d.phase];
+  const { need } = requestOf(d.person, story.people[d.person].stage), yes = { ask: "I'll do it", wait: "I'm on it", done: need.kind === "rice" || need.kind === "fish" ? "Here you go" : "All done", thanks: "See you", busy: "See you" }[d.phase];
   return (
     <section className="glass dialog" role="dialog" aria-label={t(PEOPLE[d.person].name)}>
       <Face id={d.person} />
       <div>
         <h2>{t(PEOPLE[d.person].name)}<small>, {t(PEOPLE[d.person].role)}</small></h2>
         <p>{d.text}</p>
-        {d.phase !== "thanks" && <p className="terms">{needText(need)} {d.have}/{d.need}<span><Coin /> {d.coins}</span></p>}
+        {d.phase !== "thanks" && d.phase !== "busy" && <p className="terms">{needText(need)} {d.have}/{d.need}<span><Coin /> {d.coins}</span></p>}
         {d.phase === "thanks" && <p className="terms"><span><Coin /> +{d.coins}</span></p>}
         <div className="chips">
           <button ref={main} className="go" onClick={act.agree}>{!touch && <kbd>E</kbd>} {t(yes)}</button>
@@ -75,6 +75,7 @@ export function DialogBox({ touch }: { touch: boolean }) {
 
 /** Letters and the turning points of the main story. */
 export function SceneCard({ touch }: { touch: boolean }) {
+  const leaving = useStore((s) => s.leaving);
   const now = useStore((s) => s.scene), act = useStore((s) => s.act), story = useStore((s) => s.story), { tale } = story, box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus({ preventScroll: true }); }, [now]);
   if (!now || !act) return null;
@@ -89,9 +90,9 @@ export function SceneCard({ touch }: { touch: boolean }) {
           <p aria-live="polite">{page.text}</p>
           {letter && last && <p className="signed">Sayo</p>}
           <div className={page.choices ? "answers" : "chips"}>
-            {page.choices ? page.choices.map((c) => <button key={c.id} onClick={() => act.next(c.id)}>{c.text}</button>)
+            {page.choices ? <>{page.choices.map((c) => <button key={c.id} onClick={() => act.next(c.id)}>{c.text}</button>)}{leaving && <small role="status">{t("Esc again to skip")}</small>}</>
               : <><button className="go" onClick={() => act.next()}>{!touch && <kbd>E</kbd>} {t(last ? (letter ? "Fold it up" : "Go on") : "Next")}</button>
-                {!last && !pages.at(-1)!.choices && <button onClick={act.skip}>{t("Skip")}</button>}{pages.length > 1 && <small>{now.page + 1}/{pages.length}</small>}</>}
+                {!last && !pages.at(-1)!.choices && <button onClick={act.skip}>{t("Skip")}</button>}{leaving ? <small role="status">{t("Esc again to skip")}</small> : pages.length > 1 && <small>{now.page + 1}/{pages.length}</small>}</>}
           </div>
         </div>
       </section>
@@ -201,7 +202,7 @@ export function Council() {
           <div className="chips"><button onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
           <p>{t("The council has bowls and a treasury of its own, apart from your bag and the store.")} {t("Favours raise Joy, trees raise Nature.")}</p></>}
       <h2>{t("What people say")}</h2>
-      <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>
+      <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((hard(story.ash) && v.ash) || (level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>
       <h2>{t("Your decisions")}</h2>
       {made.length ? <ul className="voices">{made.map((id) => <li key={id}>{t(chosen(rule, id) ?? "")}</li>)}</ul> : <p>{t("Nothing decided yet.")}</p>}
     </section>

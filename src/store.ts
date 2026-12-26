@@ -74,7 +74,7 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
 export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; /** People with something of the story to tell. */ wanted: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
 export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "ship" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
-type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
+type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks" | "busy"; have: number; need: number; text: string; coins: number };
 type Toast = { text: string; key: number };
 
 type State = {
@@ -101,6 +101,8 @@ type State = {
   story: Story;
   /** The congklak board is on the table. */
   dakon: boolean;
+  /** Escape was pressed once in a scene. */
+  leaving: boolean;
   /** The panel with things to build is open. */
   building: boolean;
   /** Somebody asked at the harbour: its panel opens. */
@@ -149,7 +151,7 @@ const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, harbour: false, building: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, harbour: false, building: false, leaving: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));

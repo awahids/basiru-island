@@ -32,8 +32,21 @@ const between = (a: Ash, from: AshStep, to: AshStep): boolean => step(a) >= STEP
 export const gloom = (a: Ash): number => (between(a, "load", "barn") ? 1 : a.at === "feed" ? 0.45 : a.at === "spring" ? 0.2 : 0);
 /** The boat finds its way by ear only. */
 export const blind = (a: Ash): boolean => a.at === "cross";
-/** Baramaya lies grey until the barn stands. */
-export const grey = (a: Ash): boolean => between(a, "load", "raise") && a.up < HEAVES;
+/** Baramaya lies grey until the player is home again. The barn stands before that, and the first green is a finger wide. */
+export const grey = (a: Ash): boolean => between(a, "load", "letter");
+/** The mountain smokes, from the second sunrise until the sky is clear. */
+export const smokes = (a: Ash): boolean => between(a, "hill", "spring");
+/** Hard times: nobody is in the mood for feasts and full jars. */
+export const hard = (a: Ash): boolean => between(a, "load", "ask");
+/** Udin cannot walk until the months are over. */
+export const lame = (a: Ash, id: PersonId): boolean => id === "udin" && between(a, "udin", "ask");
+const BUSY: Partial<Record<PersonId, string>> = {
+  rahman: L("I'd ask you for something, but everything I can think of has to wait until we're all home again.", "Ada yang ingin kuminta, tapi semuanya harus menunggu sampai kami semua pulang."),
+  siti: L("Favours? Ask me again when I can see my own feet.", "Bantuan? Tanya lagi kalau aku sudah bisa melihat kakiku sendiri."),
+  udin: L("My buffalo say: later. For once we agree.", "Kata kerbauku: nanti saja. Sekali ini kami sependapat."),
+};
+/** What somebody says instead of asking for a favour while there are more important things to do. */
+export const busy = (a: Ash, id: PersonId): string | null => (BUSY[id] && between(a, "siti", "letter") ? BUSY[id]! : gloom(a) > 0 ? L("Not today. Today we only look after each other.", "Jangan hari ini. Hari ini kita saling menjaga saja.") : null);
 /** It begins when Sayo is home and the first year of leading is over. */
 export const mayBegin = (s: Story): boolean => s.ash.at === "calm" && s.tale.chapter === 8 && s.boat && s.rule.end !== null;
 
@@ -386,7 +399,7 @@ const BEATS: Record<Beat, (s: Now) => Page[]> = {
     p("sayo", "Good night, turnip.", "Selamat malam, lobak."),
   ],
   after: ({ tale, rule, crew }) => [
-    p("pen", "Little one, if this letter finds you, you have overslept. I have taken the morning boat. Don't worry about me. Be a little envious.", "Cucuku, kalau surat ini sampai kepadamu, berarti kamu bangun kesiangan. Aku sudah naik perahu pagi. Jangan khawatirkan aku. Iri sedikit boleh."),
+    p("pen", "Little one, if this letter finds you, you have landed at home, and I am not in your boat. I gave it to Kenji before you cast off. This time I haven't taken any boat at all. Don't worry about me. Be a little envious.", "Cucuku, kalau surat ini sampai kepadamu, berarti kamu sudah merapat di rumah, dan aku tidak ada di perahumu. Kutitipkan ini kepada Kenji sebelum kamu berangkat. Kali ini aku tidak naik perahu mana pun. Jangan khawatirkan aku. Iri sedikit boleh."),
     p("pen", "Siti says that in its first year a barn needs someone in it who knows the numbers on the beams. So I'm staying until the harvest. We quarrel about how one cooks that rice. It is wonderful.", "Kata Siti, di tahun pertamanya sebuah lumbung butuh orang yang hafal nomor baloknya. Jadi aku tinggal sampai panen. Kami bertengkar soal cara memasak beras itu. Menyenangkan sekali."),
     counted("pen", "I've left you the bench, the umbrella, and {n} people. And sixty-three more, who would come at night, in the rain, without their shoes, if you said it out loud.", "Kutinggalkan untukmu bangku itu, payungnya, dan {n} orang. Dan enam puluh tiga lagi, yang akan datang malam-malam, kehujanan, tanpa alas kaki, kalau kamu mengucapkannya.", souls({ rule, crew })),
     { from: "pen", text: t(L("I asked you once why you get up in the morning, and you told the lantern: \"{say}.\" I've thought it over here. Before any of us, somebody got up in the morning and took down a barn.", "Dulu aku bertanya kenapa kamu bangun di pagi hari, dan jawabanmu kepada lentera: \"{say}.\" Di sini aku memikirkannya lagi. Jauh sebelum kita semua, ada yang bangun di pagi hari dan membongkar sebuah lumbung."), { say: t(REASONS[tale.reason ?? "care"].say) }) },
@@ -480,9 +493,9 @@ export function turn(ash: Ash, id: AshScene, choice?: string): Ash {
 
 const AIMS: Record<AshStep, string> = {
   calm: "", salim: L("Sail to Arunika and talk to Pak Salim", "Berlayar ke Arunika dan bicara dengan Pak Salim"), hill: L("Climb the hill on Arunika before sunrise", "Naik ke bukit Arunika sebelum fajar"),
-  rahman: L("Sail to Baramaya and talk to Pak Rahman at the palace", "Berlayar ke Baramaya dan bicara dengan Pak Rahman di istana"), siti: L("Talk to Ina Siti at the rice barns", "Bicara dengan Ina Siti di lumbung padi"), return: L("Sail home and tell the others", "Berlayar pulang dan beri tahu yang lain"),
+  rahman: L("Sail to Baramaya and talk to Pak Rahman at the palace", "Berlayar ke Baramaya dan bicara dengan Pak Rahman di istana"), siti: L("Talk to Ina Siti at the rice barns, in the east of Baramaya", "Bicara dengan Ina Siti di lumbung padi, di timur Baramaya"), return: L("Sail home and tell the others", "Berlayar pulang dan beri tahu yang lain"),
   load: L("Load the boat at the south beach: {n}/{all} food", "Muat perahu di pantai selatan: {n}/{all} pangan"), isamu: L("Fetch Isamu from Quiet Isle", "Jemput Isamu di Pulau Sunyi"), cross: L("Follow the sound of the trough to Baramaya", "Ikuti bunyi lesung ke Baramaya"),
-  palace: L("Talk to Pak Rahman at the palace", "Bicara dengan Pak Rahman di istana"), udin: L("Look for Udin on the road to the mountain", "Cari Udin di jalan menuju gunung"), barn: L("Go to Ina Siti at the rice barns", "Temui Ina Siti di lumbung padi"),
+  palace: L("Talk to Pak Rahman at the palace on Baramaya", "Bicara dengan Pak Rahman di istana Baramaya"), udin: L("Look for Udin on the road to the mountain on Baramaya", "Cari Udin di jalan menuju gunung Baramaya"), barn: L("Go to Ina Siti at the rice barns, in the east of Baramaya", "Temui Ina Siti di lumbung padi, di timur Baramaya"),
   feed: L("Bring Nami 4 fish and 6 rice for the big pot", "Bawakan Nami 4 ikan dan 6 padi untuk panci besar"), spring: L("Wait for the light to come back", "Tunggu cahaya kembali"), ask: L("Ask the islands for help: {n}/{all}", "Minta bantuan ke pulau-pulau: {n}/{all}"),
   raise: L("Raise the sixth barn on Baramaya", "Dirikan lumbung keenam di Baramaya"), letter: L("Sail home", "Berlayar pulang"), done: "",
 };

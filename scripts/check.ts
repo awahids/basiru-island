@@ -444,6 +444,8 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
       pictures.add(`${id}:${JSON.stringify(shot)}`);
       for (const [who, a, b, act] of shot.cast ?? []) assert(act?.z || (act?.sit ?? 0) >= 5 || [0, 0.7, -0.7, 1.4, -1.4].some((d) => [0, 0.7, -0.7, 1.4, -1.4].some((e) => dry(a + d, b + e))), `${id} page ${k}: ${who} stands in the sea at ${a}, ${b}`);
       for (const [item] of shot.props ?? []) assert(ITEMS.includes(item));
+      // Boats float, at both ends of their way. At a pier or a beach one side may touch.
+      for (const v of shot.boats ?? []) for (const [a, b] of [[v.a, v.b], ...(v.to ? [v.to] : [])]) { const land = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([p, q]) => world.mat[Math.floor(b + q) * world.size + Math.floor(a + p)] !== 0); assert(!land[0] && land.filter(Boolean).length < 3, `${id} page ${k}: a boat on land at ${a}, ${b}`); }
     }); }
   }
   // Consequences told before a scene show themselves, not the scene.

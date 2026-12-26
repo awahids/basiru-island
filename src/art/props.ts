@@ -5,7 +5,7 @@ import { fbm, hash } from "./noise";
 import { R } from "./palette";
 
 /** Things that only the scenes of the story put on the island. Nobody can build them. */
-const { wood, bark, sand, stone, plaster, lacquer, earth, paper, maple, roof } = R;
+const { wood, bark, sand, stone, plaster, lacquer, earth, paper, maple, roof, grass } = R;
 const plank = (id: number): Solid["paint"] => (a, b, z, f) => (f === "top" ? wood[4] : Math.floor(z / 4 + id) % 3 === 0 ? wood[f === "left" ? 2 : 1] : wood[f === "left" ? 3 : 2]);
 const post = (a: number, b: number, tall: number, r = 2) => box(a - r, a + r, b - r, b + r, 0, tall, (_a, _b, _z, f) => (f === "top" ? wood[4] : bark[f === "left" ? 2 : 1]));
 const cloth = [sand[0], sand[1], sand[2], plaster[3], plaster[4]];
@@ -82,6 +82,17 @@ export function plumeSprite(frame: number): Sprite {
     bmp.set(x, y, stone[Math.max(0, Math.min(3, Math.floor(l * 4)))]);
   }
   return { bmp, ax: W / 2, ay: H - 2 };
+}
+/** What Naya brought from the city. */
+export function boxesSolids(): Solid[] {
+  const one = (a: number, b: number, z: number): Solid => box(a - 6, a + 6, b - 5, b + 5, z, z + 9, (p, q, y, f) => (f === "top" ? (Math.abs(q - b) < 1.2 ? sand[4] : earth[4]) : y > z + 7.6 ? earth[2] : f === "left" ? (Math.abs(p - a) < 2.2 && y > z + 3 && y < z + 6 ? paper[2] : earth[3]) : earth[2]));
+  return [one(-7, -3, 0), one(6, -4, 0), one(-6, 8, 0), one(7, 7, 0), one(-6, -2, 9), one(6, 6, 9), one(-1, 1, 18)];
+}
+/** The first green after the ash, no wider than a finger. */
+export function sproutSprite(k: number): Sprite {
+  const bmp = new Bitmap(5, 6), [dark, mid, pale] = [grass[2], grass[3], grass[4]];
+  for (const [x, y, c] of [[2, 5, dark], [2, 4, mid], [2, 3, mid], [1, 2, pale], [3, 2, mid], ...(k % 2 ? [[0, 1, pale], [4, 1, mid]] : [[3, 1, pale]])]) bmp.set(x, y, c);
+  return { bmp, ax: 2, ay: 5 };
 }
 /** One billow of the wall of ash that comes over the sea. Many of them make the wall. */
 export const WALL = { wide: 104, tall: 96 };

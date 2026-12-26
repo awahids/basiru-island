@@ -16,7 +16,7 @@ import { boatSprite, BRIDGE, bridgeDeck, JETTY_WIDE, jettyAway, PIER } from "../
 import { keep, MIN_ZOOM, recall, rememberSound, type Brush, type Prompt, type Store, type Whereabouts } from "../store";
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
-import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, landing, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
+import { ashOn, ashScene, blind, busy, gloom, grey, HEARS, HEAVES, lame, landing, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, smokes, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
 import { asleep, DAY_SECONDS, duty, EAVES, pace, PLACE, PLACE_AWAY, postBy, ROOFS, shiftRate, type Duty, type Stand } from "./daily";
 import { PRESENT } from "./dakon";
 import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene, FOUR_SEASON, fourSeason } from "./four";
@@ -33,6 +33,8 @@ import { Sound } from "./sound";
 import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
 import { t } from "../lang";
 import { calm, change, crisis, decide, freshRule, INN_AT, innOf, NODES, relieve, ruleSeason, type Meter, type NodeId, type Rule } from "./rule";
+import { IN_ASH } from "../art/palette";
+import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
@@ -731,7 +733,7 @@ export class Engine {
       const e = this.atlas.get(`cargo:${at.dir}:${load}`, () => boatSprite(at.dir, DIRECTIONS, load));
       hull.texture = e.texture; hull.position.set(Math.round(at.a - at.b) - e.ax, Math.round((at.a + at.b) / 2) + bob - e.ay); hull.zIndex = at.a + at.b;
       if (!trip) continue;
-      const t = (at.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 17 : -22, a = at.a + Math.cos(t) * seat, b = at.b + Math.sin(t) * seat, m = this.atlas.get(`villager:${SAILOR}:${at.dir}:0`, () => villagerSprite(at.dir, 0, SAILOR));
+      const t = (at.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 17 : -22, a = at.a + Math.cos(t) * seat, b = at.b + Math.sin(t) * seat, m = this.figure(SAILOR, at.dir, 0);
       man.texture = this.cropped(m, `${SAILOR}:${at.dir}:0`, 5); man.position.set(Math.round(a - b) - m.ax, Math.round((a + b) / 2) - 3 + bob - m.ay); man.zIndex = hull.zIndex + 0.5;
       if (at.moving && Math.floor(this.clock * 2.5 + k) !== Math.floor((this.clock - dt) * 2.5 + k)) this.life.splash(at.a - Math.cos(t) * 33 - (at.b - Math.sin(t) * 33), (at.a - Math.cos(t) * 33 + at.b - Math.sin(t) * 33) / 2);
     }
@@ -756,11 +758,23 @@ export class Engine {
     this.sound.play("coin");
     this.toast(t("The boat for {isle} is being loaded. Freight: {n} coins", { isle: t(PLACES[to].name), n: freight(to, n) }));
   }
+  /** The column over the mountain, for as long as it smokes, and in the pictures that show it. */
+  private plume: PixiSprite | null = null;
+  private drawPlume(): void {
+    const shot = this.before ? this.theatre.shot : null, v = this.world.hills.find((q) => q.crater)!, a = v.a * TILE, b = v.b * TILE, on = (shot ? !!shot.plume || (!shot.memory && smokes(this.story.ash)) : smokes(this.story.ash)) && this.inView(a - v.h, b - v.h, 260);
+    if (!on) { if (this.plume) this.plume.visible = false; return; }
+    this.plume ??= this.objects.addChild(new PixiSprite());
+    const f = this.still.matches ? 0 : (this.frame >> 2) % 8, e = this.atlas.get(`plume:${f}`, () => plumeSprite(f));
+    this.plume.visible = true;
+    this.plume.texture = e.texture;
+    this.plume.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2 - v.h * 0.86) - e.ay);
+    this.plume.zIndex = a + b + 40;
+  }
   /** Is the player at the goods harbour? */
   private get atPort(): boolean { const a = this.walker.a / TILE, b = this.walker.b / TILE; return Math.hypot(a - PORT_AT.a, b - PORT_AT.b) < 4.8 || Math.hypot(a - PORT_PIER.a, b - PORT_PIER.b) < 5.4; }
 
   private drawSailor(dt: number): void {
-    const w = this.walker, t = (w.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 14 : -10, a = w.a + Math.cos(t) * seat, b = w.b + Math.sin(t) * seat, e = this.atlas.get(`villager:0:${w.dir}:0`, () => villagerSprite(w.dir, 0));
+    const w = this.walker, t = (w.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 14 : -10, a = w.a + Math.cos(t) * seat, b = w.b + Math.sin(t) * seat, e = this.figure(0, w.dir, 0);
     // Seated on whichever bench the sail does not hide, with the legs below the rim.
     this.body.sprite.texture = this.cropped(e, `0:${w.dir}:0`, 5);
     this.body.sprite.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2) - 3 + this.bob() - e.ay);
@@ -791,6 +805,11 @@ export class Engine {
   }
   /** The harbour market pays better for fish. */
   private rate(): number { return Math.hypot(this.walker.a / TILE - HARBOR.a, this.walker.b / TILE - HARBOR.b) < 24 && !this.sailing ? 1.5 : 1; }
+  /** Somebody, seen from one of eight sides. Under ash in colors that stand out from it. */
+  private figure(who: number, dir: number, frame: number): AtlasEntry {
+    if (this.cover !== "ash") return this.atlas.get(`villager:${who}:${dir}:${frame}`, () => villagerSprite(dir, frame, who));
+    return this.atlas.get(`villager:${who}:${dir}:${frame}:ash`, () => { const e = villagerSprite(dir, frame, who); e.bmp.px.forEach((c, i) => { e.bmp.px[i] = IN_ASH[c]; }); return e; });
+  }
   private makeBody(): Body {
     const e = this.atlas.get("shadow:villager", () => shadowSprite(villagerShades), { shade: true });
     const shade = this.shadows.addChild(new PixiSprite({ texture: e.texture, blendMode: "add" }));
@@ -802,7 +821,7 @@ export class Engine {
     // Ground that rises just in front hides the legs.
     let hidden = 0;
     if (this.ground.at(w.a, w.b) === this.terrain.height(w.a, w.b)) for (let d = 2; d < 30; d += 2) hidden = Math.max(hidden, this.terrain.height(w.a + d, w.b + d) - w.h - d);
-    const e = this.atlas.get(`villager:${who}:${w.dir}:${w.frame}`, () => villagerSprite(w.dir, w.frame, who));
+    const e = this.figure(who, w.dir, w.frame);
     body.sprite.texture = this.cropped(e, `${who}:${w.dir}:${w.frame}`, Math.round(Math.max(hidden, sunk)));
     body.sprite.position.set(x - e.ax, y - e.ay);
     body.sprite.zIndex = w.a + w.b;
@@ -948,18 +967,20 @@ export class Engine {
       p.inside = day === "home" && !!trip && !w.way.length && Math.hypot(w.a - trip.a * TILE, w.b - trip.b * TILE) < 14;
       p.body.sprite.visible = p.mark.visible = near && !p.inside;
       if (p.inside) { p.body.shade.visible = false; p.day = day; continue; }
+      // Carried there, not walked.
+      if (lame(this.story.ash, p.id)) { const h = this.homeOf(p.id); if (Math.hypot(w.a - h.a * TILE, w.b - h.b * TILE) > 24) this.bringHome(p.id); }
       if (p.day !== day) { p.day = day; p.rest = Math.random() * 2.5; w.way = []; }
       if (!near) {
         p.body.shade.visible = false;
         // On their way out of sight, or into it.
-        if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0 && this.thought < THINK) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > (day === "home" ? 12 : 50)) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
+        if (lame(this.story.ash, p.id)) w.way = []; else if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0 && this.thought < THINK) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > (day === "home" ? 12 : 50)) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
         continue;
       }
       const close = Math.hypot(me.a - w.a, me.b - w.b);
       p.met = close < 26 ? p.met + dt : 0;
       // Whoever is on the way somewhere greets and goes on, so that nobody is held up by a player on the stairs.
       if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
-        if (!w.way.length && (p.rest -= dt) <= 0 && this.thought < THINK) {
+        if (lame(this.story.ash, p.id)) w.way = []; else if (!w.way.length && (p.rest -= dt) <= 0 && this.thought < THINK) {
           p.rest = 3 + Math.random() * 7;
           const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
           this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000, STROLL, trip ? SOON : undefined);
@@ -974,9 +995,11 @@ export class Engine {
         }
         w.update(dt, null);
       }
-      this.drawPerson(w, p.body, PEOPLE[p.id].who);
+      if (lame(this.story.ash, p.id)) w.frame = 0;
+      this.drawPerson(w, p.body, PEOPLE[p.id].who, lame(this.story.ash, p.id) ? 5 : 0);
+      if (lame(this.story.ash, p.id)) p.body.sprite.y += 4;
       const s = this.story.people[p.id], pr = s.taken ? progress(this.story, p.id, this.nearHome) : null, told = this.sceneFor(p.id), quiet = told === "chat" || told === "ash:stay" || (told === "boat" && this.story.tale.chapter < 2 && this.story.coins < BOAT_PRICE);
-      const kind = quiet || (!told && this.story.ash.at === "raise") || this.party > this.clock || this.story.four.at === "wed" || this.story.four.at === "eid" ? null : told ? (told === "welcome" || (told === "boat" && this.story.coins < BOAT_PRICE) ? "ask" : "ready") : !s.taken ? "ask" : pr!.have >= pr!.need ? "ready" : null;
+      const kind = this.awaits(p.id) ? "tale" : quiet || (!told && this.story.ash.at === "raise") || this.party > this.clock || this.story.four.at === "wed" || this.story.four.at === "eid" ? null : told ? (told === "boat" && this.story.coins < BOAT_PRICE ? "ask" : "tale") : !s.taken ? (busy(this.story.ash, p.id) ? null : "ask") : pr!.have >= pr!.need ? "ready" : null;
       p.mark.visible = !!kind && dialog?.person !== p.id;
       if (kind) {
         const e = this.atlas.get(`mark:${kind}`, () => markSprite(kind), { tint: 4 });
@@ -986,6 +1009,11 @@ export class Engine {
       } else if (dialog?.person !== p.id) this.sign(p.mark, w, w.way.length ? null : rest && !trip ? "sleep" : day === "eat" ? "eat" : day === "shop" ? "shop" : null, i);
     }
     if (dialog) { const { w } = this.people.find((p) => p.id === dialog.person)!; if (Math.hypot(me.a - w.a, me.b - w.b) > 46) this.hangUp(); }
+  }
+  /** The story waits for something the player brings to this person. */
+  private awaits(id: PersonId): boolean {
+    const { ash } = this.story, due = fourMay(this.story) ? cue(this.story) : null;
+    return (id === "nami" && ash.at === "feed" && !ash.picks.pot) || (!!due && "bring" in due.by && due.by.to === id);
   }
   private talk(id: PersonId): void {
     this.walker.way = [];
@@ -1000,7 +1028,8 @@ export class Engine {
     const told = this.sceneFor(id);
     if (told?.startsWith("year:")) { this.unfold(told.slice(5) as YearBeat); return; }
     if (told) { this.show(told); return; }
-    const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome);
+    const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome), no = s.taken ? null : busy(this.story.ash, id);
+    if (no) { this.store.setState({ dialog: { person: id, phase: "busy", have: 0, need: 0, text: t(no), coins: 0 }, prompts: [], selected: null }); this.sound.play("talk"); return; }
     this.store.setState({ dialog: { person: id, phase: !s.taken ? "ask" : have >= need ? "done" : "wait", have, need, text: r.need.kind === "rice" && have < need && this.store.getState().season !== "autumn" ? `${t(r.ask)} ${t("Nothing is ripe yet. It can wait until autumn.")}` : r.ask, coins: r.coins }, prompts: [], selected: null });
     this.sound.play("talk");
   }
@@ -1209,6 +1238,8 @@ export class Engine {
     if (shot.petals) this.life.shower(shot.at[0] * TILE, shot.at[1] * TILE, 40);
     if (shot.sound === "thunder") this.sound.thunder(0.2); else if (shot.sound === "trough") this.sound.trough(0.8, 0); else if (shot.sound) this.sound.play(shot.sound);
   }
+  /** Until Escape is forgotten. */
+  private stay = 0;
   private replaySeason(season: Season | null): void {
     if (season === this.replayed) return;
     const was = this.season;
@@ -1989,7 +2020,7 @@ export class Engine {
     this.herd.step(dt, { walker: this.walker, hunters, hour, game: this.story.crew.game, calm: gloom(this.story.ash) < 1, last: this.story.four.at === "deer", fawn: past(this.story.four, "law"), seen: (a, b, m) => this.inView(a, b, m), mat: (a, b) => this.terrain.mat(a, b), caught: (w) => this.life.dust(w.a - w.b, (w.a + w.b) / 2 - w.h, 6) });
     this.watchDeer(dt);
     for (const b of this.herd.beasts) {
-      const { w } = b, on = b.here && this.inView(w.a, w.b, 40) && (live || b.kind !== "buffalo");
+      const { w } = b, shot = this.before ? this.theatre.shot : null, on = b.here && this.inView(w.a, w.b, 40) && (live || b.kind !== "buffalo") && !(shot?.cast && Math.hypot(w.a / TILE - shot.at[0], w.b / TILE - shot.at[1]) < 7);
       b.sprite.visible = b.shade.visible = on;
       if (!on) continue;
       const x = Math.round(w.a - w.b), y = Math.round((w.a + w.b) / 2 - w.h), frame = b.mood === "graze" && !w.moving ? GRAZE : w.frame;
@@ -2100,7 +2131,10 @@ export class Engine {
     this.leap = { sprite, from, t: 0 };
     this.life.splash(from.x, from.y);
   }
+  private dry = 0; private angler: Spot | null = null;
   private endFishing(): void {
+    // The key that was meant for the fish does not go to the boat, and here they came to fish.
+    if (this.fishing) { this.dry = this.clock + 1.1; this.angler = { a: this.walker.a, b: this.walker.b }; }
     this.fishing = null;
     this.life.tackle = null;
     this.floatView.visible = this.alarm.visible = false;
@@ -2141,7 +2175,7 @@ export class Engine {
 
   private cropped(e: AtlasEntry, name: string, rows: number): Texture {
     if (rows <= 0) return e.texture;
-    const keep = Math.max(1, e.bmp.h - rows), key = `${name}:${keep}`;
+    const keep = Math.max(1, e.bmp.h - rows), key = `${name}:${keep}:${this.cover === "ash"}`;
     let t = this.cuts.get(key);
     if (!t) { const f = e.texture.frame; this.cuts.set(key, (t = new Texture({ source: e.texture.source, frame: new Rectangle(f.x, f.y, f.width, keep) }))); }
     return t;
@@ -2188,7 +2222,7 @@ export class Engine {
   private lookAround(): void {
     if (this.fishing || this.team.race || this.cutting) return;
     const w = this.walker, out: Prompt[] = [], { dialog, tool, scene: now, dakon } = this.store.getState();
-    if (dialog || now || dakon || tool.kind !== "look") { this.showPrompts([]); return; }
+    if (dialog || now || dakon || tool.kind !== "look" || this.clock < this.dry) { this.showPrompts([]); return; }
     if (this.sailing) {
       const pier = this.world.piers.findIndex((p) => Math.hypot(w.a - p.boat.a * TILE, w.b - p.boat.b * TILE) < 74);
       if (pier >= 0) out.push({ id: "land" });
@@ -2244,6 +2278,9 @@ export class Engine {
       const q = this.story.people[out[0].person], { need } = requestOf(out[0].person, q.stage), helps = need.kind === "rice" ? "harvest" : need.kind === "did" ? need.what : need.kind, k = out.findIndex((p) => p.id === helps);
       if (q.taken && k > 0 && progress(this.story, out[0].person, this.nearHome).have < need.n) out.unshift(...out.splice(k, 1));
     }
+    if (this.angler && Math.hypot(this.angler.a - w.a, this.angler.b - w.b) > 6) this.angler = null;
+    const cast = this.angler ? out.findIndex((p) => p.id === "fish") : -1;
+    if (cast > 0) out.unshift(...out.splice(cast, 1));
     // When the barn goes up, or the boat is loaded, that comes first.
     const first = out.findIndex((p) => p.id === "heave" || p.id === "load");
     if (first > 0) out.unshift(...out.splice(first, 1));
@@ -2797,7 +2834,14 @@ export class Engine {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (key === "r") act?.rotate();
       else if (key === "v") act?.design();
-      else if (key === "escape") { if (store.getState().scene) { act?.skip(); return; } act?.hangUp(); act?.deselect(); }
+      else if (key === "escape") { if (store.getState().scene) {
+          // One slip of the finger must not cost a whole scene.
+          if (e.repeat) return;
+          if (store.getState().leaving) { act?.skip(); return; }
+          store.setState({ leaving: true });
+          window.clearTimeout(this.stay); this.stay = window.setTimeout(() => store.setState({ leaving: false }), 3000);
+          return;
+        } act?.hangUp(); act?.deselect(); }
       else if (key === "e") { if (!e.repeat && !this.greet()) act?.interact(0); }
       else if (key === "f") { if (!e.repeat) act?.interact(1); }
       else if (key === "delete" || key === "backspace") act?.remove();
@@ -2812,7 +2856,7 @@ export class Engine {
     const watch = new ResizeObserver(this.resize);
     watch.observe(this.host);
     this.cleanups.push(() => watch.disconnect(), store.subscribe((s, prev) => {
-      if (s.scene !== prev.scene) this.direct();
+      if (s.scene !== prev.scene) { this.direct(); if (s.leaving) store.setState({ leaving: false }); }
       if (s.zoom !== prev.zoom) this.zoomTo(s.zoom, ...(anchor ?? []));
       if (s.season !== prev.season) this.seasonAge = 0;
       // Not when it is chosen by hand, or the same field could be cut again and again.
@@ -2946,7 +2990,7 @@ export class Engine {
     this.last = now;
     if (this.store.getState().locked) return;
     const { weather, season, ready } = this.store.getState();
-    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveFleet(dt); this.moveHerd(dt); this.stepFishing(dt); this.stepCut(dt); if (this.before && this.theatre.full) this.stepAside(); }
+    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveFleet(dt); this.moveHerd(dt); this.drawPlume(); this.stepFishing(dt); this.stepCut(dt); if (this.before && this.theatre.full) this.stepAside(); }
     this.moveCamera(dt);
     const shot = this.before ? this.theatre.shot : null, thick = shot?.ash ?? gloom(this.story.ash);
     this.climate.update(dt, shot?.sky ?? (thick >= 0.7 ? "clear" : thick ? "snow" : weather), this.season, thick, this.sailing && blind(this.story.ash), !shot && this.misty());
@@ -3010,7 +3054,7 @@ export class Engine {
   }
   private where(): Whereabouts {
     const w = this.walker, you = { a: w.a / TILE, b: w.b / TILE }, k = devicePixelRatio / this.scale, vw = this.host.clientWidth * k, vh = this.host.clientHeight * k;
-    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { const told = isHere(this.story, p.id) ? this.sceneFor(p.id) : null; return told && told !== "chat" && told !== "ash:stay" && !told.startsWith("hello:") && (told !== "boat" || this.story.tale.chapter === 2); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
+    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { const told = isHere(this.story, p.id) ? this.sceneFor(p.id) : null; return this.awaits(p.id) || told && told !== "chat" && told !== "ash:stay" && !told.startsWith("hello:") && (told !== "boat" || this.story.tale.chapter === 2); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

@@ -2,7 +2,7 @@ import { Container, Sprite as PixiSprite } from "pixi.js";
 import { buffaloSprite, DIRECTIONS } from "../art/critters";
 import { beastSprite, GRAZE } from "../art/daily";
 import { TILE } from "../art/iso";
-import { moonSprite, moteSprite, plumeSprite, WALL, wallSprite } from "../art/props";
+import { moonSprite, moteSprite, sproutSprite, WALL, wallSprite } from "../art/props";
 import { def, type ItemId } from "../art/registry";
 import { boatSprite } from "../art/works";
 import type { Atlas, AtlasEntry } from "./atlas";
@@ -40,7 +40,7 @@ export class Theatre {
   private boats: Vessel[] = [];
   private readonly props = new Map<string, number>();
   private lights: { sprite: PixiSprite; m: number[]; t: number }[] = [];
-  private plume: PixiSprite | null = null;
+  private green: PixiSprite[] = [];
   private moon: PixiSprite | null = null;
   /** The billows of the wall, each with its place behind the front, and how far the front has come. */
   private wall: { sprite: PixiSprite; x: number; y: number }[] = [];
@@ -93,7 +93,9 @@ export class Theatre {
     // Lights and smoke.
     for (const l of this.lights) l.sprite.destroy();
     this.lights = (shot?.motes ?? []).map((m, i) => ({ sprite: h.objects.addChild(new PixiSprite({ zIndex: 9e5 })), m: m.map((v, k) => (k % 3 === 2 ? v : v * TILE)), t: -i * 0.22 }));
-    if (shot?.plume) this.plume ??= h.objects.addChild(new PixiSprite()); else { this.plume?.destroy(); this.plume = null; }
+    for (const s of this.green.splice(0)) s.destroy();
+    // It gives its own light, so the ash does not swallow it.
+    for (const [k, [a, b]] of (shot?.sprouts ?? []).entries()) if (h.height(a * TILE, b * TILE) !== null) { const e = h.atlas.get(`sprout:${k % 2}`, () => sproutSprite(k % 2), { tint: 4 }), x = a * TILE, y = b * TILE; this.green.push(h.objects.addChild(new PixiSprite({ texture: e.texture, x: Math.round(x - y) - e.ax, y: Math.round((x + y) / 2 - (h.height(x, y) ?? 0)) - e.ay, zIndex: x + y }))); }
     for (const w of this.wall.splice(0)) w.sprite.destroy();
     if (shot?.wall) {
       this.front = 0;
@@ -154,12 +156,6 @@ export class Theatre {
       this.front = still ? 1 : Math.min(1, this.front + dt / 7);
       const [a, b] = this.shot.at, X = (a - b) * TILE, Y = ((a + b) / 2) * TILE, ease = 1 - (1 - this.front) ** 2;
       for (const [k, w] of this.wall.entries()) w.sprite.position.set(Math.round(X + 390 - 260 * ease + w.x + (still ? 0 : Math.sin(beat * 0.07 + k) * 3)) - WALL.wide / 2, Math.round(Y + w.y + (still ? 0 : Math.cos(beat * 0.06 + k * 2) * 2)) - WALL.tall / 2);
-    }
-    if (this.plume) {
-      const v = h.world.hills.find((q) => q.crater)!, a = v.a * TILE, b = v.b * TILE, f = still ? 0 : (beat >> 2) % 8, e = h.atlas.get(`plume:${f}`, () => plumeSprite(f));
-      this.plume.texture = e.texture;
-      this.plume.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2 - v.h * 0.86) - e.ay);
-      this.plume.zIndex = a + b + 40;
     }
   }
   private move(p: Player, i: number, dt: number): void {

@@ -56,6 +56,8 @@ export type Shot = {
   inn?: 2 | 3;
   /** Height of the ground it is played on, if not wherever people happen to stand. */
   level?: number;
+  /** The first green in the ash. */
+  sprouts?: [number, number][];
   petals?: true; shake?: true; wide?: true;
   sound?: "drum" | "splash" | "trough" | "thunder" | "catch" | "place" | "oar";
 };
@@ -283,6 +285,8 @@ const kin = (more: Partial<Shot> = {}): Shot => ({ at: BARN, ...dark, props: [["
 const POT: [number, number] = [52, 90.4];
 const pot = (more: Partial<Shot> = {}): Shot => ({ at: POT, hour: 17, ash: 0.45, props: [["bigPot", 51.8, 90]], cast: [["nami", 51, 89.6, { dir: 0 }], ["me", 52.8, 91.4, { dir: 5 }], ...crowd([...REFUGE, "haru", 17, 19], POT, 2.8, { sit: 3 })], ...more });
 const raise = (stage: number, more: Partial<Shot> = {}): Shot => ({ at: SIX, ...(stage < 5 ? { grey: true as const } : {}), props: [["sixthBarn", SIXTH.a, SIXTH.b, stage]], cast: [["siti", 240.6, 47.4, { dir: 5 }], ["sayo", 238.6, 47.7, { dir: 6 }], ["kenji", 240.5, 46.4, { dir: 4 }], ["salim", 240.6, 45.2, { dir: 3 }], ["me", 239.7, 47.9, { dir: 6 }], ["mika", 240.4, 44.1, { dir: 3 }], ["haru", 241.6, 44.2, { dir: 3 }], ["jiro", 239.4, 43.4, { dir: 2 }]], ...more });
+/** Where it is green again: at first between two stones, and then, once one has seen it, everywhere. */
+const FIRST_GREEN: [number, number][] = [[239.9, 47.5], [240.2, 47.8], [240.5, 47.4]], GREEN: [number, number][] = Array.from({ length: 46 }, (_, k): [number, number] => [235.5 + ((k * 47) % 97) / 9, 41.5 + ((k * 61) % 89) / 10]);
 const helpers = (w: PersonId, a: number, b: number, props: Shot["props"], n: number): Pages => Array.from({ length: n }, (): Shot => two(w, a, b, { props }));
 const BEATS: Record<string, (c: Ctx) => Pages> = {
   signal: () => [
@@ -328,7 +332,8 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
   },
   exodus: () => [
     { at: [204.2, 102.4], ...dark, cast: [["siti", 203.6, 104, { dir: 0, hold: "sacks" }], ["me", 204.8, 103.8, { dir: 3, lamp: true }], ...row(REFUGE, 204.4, 95.6, -0.04, 0.8, { dir: 2, to: [204, 103], pace: 5 })] },
-    { at: [160, 116], ...dark, wide: true, boats: [{ a: 162, b: 118, to: [150, 122], pace: 9, lamp: true, crew: ["isamu", "me"] }, { a: 166, b: 116.6, to: [154, 120.6], pace: 9, crew: [35, 26], lamp: true }, { a: 170, b: 115.2, to: [158, 119.2], pace: 9, crew: [34, 16] }, { a: 163.6, b: 112, to: [151.6, 116], pace: 9, crew: [22, 27], small: true }, { a: 168, b: 110.6, to: [156, 114.6], pace: 9, crew: [21, 18], small: true, lamp: true }], sound: "oar" },
+    // Open sea between Quiet Isle and Baramaya.
+    { at: [175, 111], ...dark, wide: true, boats: [{ a: 177, b: 113, to: [165, 117], pace: 9, lamp: true, crew: ["isamu", "me"] }, { a: 181, b: 111.6, to: [169, 115.6], pace: 9, crew: [35, 26], lamp: true }, { a: 185, b: 110.2, to: [173, 114.2], pace: 9, crew: [34, 16] }, { a: 178.6, b: 107, to: [166.6, 111], pace: 9, crew: [22, 27], small: true }, { a: 183, b: 105.6, to: [171, 109.6], pace: 9, crew: [21, 18], small: true, lamp: true }], sound: "oar" },
     { at: HEART, hour: 23, ash: 0.7, cast: [["yuki", 49.9, 50, { dir: 1 }]] },
     { at: [46.8, 110.4], hour: 23, ash: 0.7, boats: [{ a: 46.5, b: 117, dir: 6, lamp: true }], cast: [["sayo", 46.2, 112.2, { dir: 6 }], ["isamu", 46.8, 112.8, { dir: 6 }], ["yuki", 46.4, 107.8, { dir: 2, lamp: true }], ...row([35, 34, 26], 45.4, 109.4, 0.8, 0.2, { dir: 6 })] }, 0],
   winter: () => [
@@ -340,7 +345,7 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
   song: ({ s, from }) => from.map((_f, i): Shot | 0 => (i === 0 ? pot() : i === 1 ? pot({ hour: 19, props: [["bigPot", 51.8, 90], [(s.ash.picks.kin ?? "trough") === "trough" ? "trough" : "wreck", 52.4, 92.4]], cast: [["siti", 52.4, 91.6, { dir: 1 }], ["ren", 54.2, 91, { dir: 4 }], ["nami", 51, 89.6, { dir: 0 }], ["haru", 50.6, 92, { dir: 0 }], ["me", 53.8, 92.6, { dir: 5 }], ...crowd(REFUGE, POT, 3, { sit: 3 })], sound: "trough" }) : i === from.length - 1 ? { at: STORE, hour: 7.6, ash: 0.45, cast: [["kenji", 45, 85, { dir: 1 }], ["me", 46.4, 85.8, { dir: 5 }]] } : 0)),
   thaw: () => [
     { at: HALL, hour: 8, cast: [["me", ...HALL, { dir: 1 }], [26, 63.6, 69, { dir: 3 }], [17, 61, 67.4, { dir: 1 }]], petals: true },
-    { at: [213, 86.4], hour: 9, ash: 0.3, memory: true, wide: true, cast: [["rahman", 212.6, 86.2, { dir: 6 }], ["isamu", 214, 87, { dir: 5 }]] },
+    { at: [221, 64], hour: 9, sky: "clear", ash: 0.3, grey: true, memory: true, props: [["wreck", 219.4, 63.2, 0], ["wreck", 222.8, 62.6, 1], ["wreck", 220.6, 66, 1], ["wreck", 223.4, 65.2, 0], ["cart", 217.8, 65.4]], cast: [["rahman", 220.8, 64.2, { dir: 6 }], ["isamu", 222, 64.8, { dir: 5 }]] },
     { at: POT, cast: [["siti", 51.6, 90.4, { dir: 0 }], ["me", 53.2, 91.2, { dir: 5 }], ["sayo", 53.2, 89.4, { dir: 3 }], ["rahman", 50.6, 91.8, { dir: 0 }]] }, 0, 0],
   said: () => [{ at: POT, cast: [["me", 52.2, 90.8, { dir: 1 }], ["siti", 51, 90, { dir: 0 }], ["sayo", 53.4, 89.6, { dir: 3 }], ...crowd(["mika", "kenji", "jiro", "haru", "yuki", 17, 34, 19], POT, 2.8)] }, 0, 0],
   seed: ({ from }) => helpers("mika", 64.4, 91, [["sacks", 63.2, 91.8, 2]], from.length),
@@ -363,10 +368,16 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
   rope: () => helpers("salim", ...SALIM, [["sacks", 166.4, 73.6, 1]], 5),
   bamboo: () => [{ at: [152.4, 131], props: [["bamboo", 151.6, 129.6], ["bamboo", 152.6, 130.2, 1], ["bamboo", 151, 130.4]], cast: [["isamu", 152.4, 131.6, { dir: 1 }], ["me", 153.4, 132.4, { dir: 5 }]] }, 0, { at: [SECOND.a + 0.4, SECOND.b + 0.4], hour: 20, cast: [["isamu", SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }], ["me", SECOND.a + 2.5, SECOND.b + 0.9, { dir: 4 }]] }],
   gather: ({ from }) => from.map((_f, i): Shot | 0 => (i === 0 ? raise(0) : i === 6 ? raise(0, { props: [["sixthBarn", SIXTH.a, SIXTH.b, 0], ["wreck", SIX[0] + 1.5, SIX[1] - 1.6, 1]] }) : i === 9 ? raise(1, { sound: "trough" }) : 0)),
-  raised: ({ from }) => from.map((f, i): Shot | 0 => (i === 0 ? raise(5, { petals: true, sound: "drum" }) : i === 1 ? raise(5, { props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["bush", 240.7, 47.5, 0]], cast: [["haru", 240.8, 46.7, { dir: 2 }], ["me", 239.8, 47.3, { dir: 0 }]] }) : i === 5 || (f === "rahman" && i < 6) ? raise(5, { props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["book", 240.5, 47.3]], cast: [["rahman", 239.8, 47.3, { dir: 0 }], ["me", 241, 46.5, { dir: 3 }], ["siti", 240.6, 45.4, { dir: 2 }], ["sayo", 238.4, 47.6, { dir: 7 }]] }) : 0)),
-  night: () => [raise(5, { hour: 19.4, props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["book", 240.5, 47.3]], cast: [["rahman", 239.8, 47.3, { dir: 0 }], ["siti", 240.6, 45.4, { dir: 2 }], ["me", 241, 46.5, { dir: 3 }]] }), raise(5, { hour: 20, cast: [["isamu", 239.8, 47.3, { dir: 5 }], ["sayo", 240.8, 46.7, { dir: 3 }]], motes: [[SIXTH.a, SIXTH.b, 20, SIXTH.a - 9, SIXTH.b + 6, 46]] }), 0, 0, 0],
+  raised: ({ from }) => from.map((f, i): Shot | 0 => (i === 0 ? raise(5, { grey: true, petals: true, sound: "drum" }) : i === 1 || i === 2 ? raise(5, { grey: true, ...(i === 1 ? { sprouts: FIRST_GREEN } : { sprouts: GREEN }), cast: [["haru", 240.8, 46.7, { dir: 2 }], ["me", 239.8, 47.3, { dir: 0 }]] }) : i === 5 || (f === "rahman" && i < 6) ? raise(5, { grey: true, sprouts: GREEN, props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["book", 240.5, 47.3]], cast: [["rahman", 239.8, 47.3, { dir: 0 }], ["me", 241, 46.5, { dir: 3 }], ["siti", 240.6, 45.4, { dir: 2 }], ["sayo", 238.4, 47.6, { dir: 7 }]] }) : 0)),
+  night: () => {
+    const hook = raise(5, { grey: true, hour: 20, props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["paperLantern", 240.1, 46.7]], cast: [["isamu", 239.8, 47.3, { dir: 5 }], ["sayo", 240.8, 46.7, { dir: 3 }]], motes: [[SIXTH.a, SIXTH.b, 20, SIXTH.a - 9, SIXTH.b + 6, 46]] });
+    return [raise(5, { grey: true, hour: 19.4, props: [["sixthBarn", SIXTH.a, SIXTH.b, 5], ["book", 240.5, 47.3]], cast: [["rahman", 239.8, 47.3, { dir: 0 }], ["siti", 240.6, 45.4, { dir: 2 }], ["me", 241, 46.5, { dir: 3 }]] }), hook,
+      // The one that answers, and the small one behind it.
+      { at: [SECOND.a + 0.6, SECOND.b + 0.8], hour: 20, cast: [[17, SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }]], motes: [[SECOND.a, SECOND.b, 26, SECOND.a + 9, SECOND.b - 7, 60], [SECOND.a, SECOND.b, 26, SECOND.a - 8, SECOND.b - 6, 52]] },
+      { at: HEART, hour: 20, cast: [["yuki", 49.9, 50, { dir: 1, lamp: true }]], motes: [[48.5, 50.5, 30, 60, 46, 66]] }, hook];
+  },
   after: () => [
-    { at: [48, 114.8], hour: 6, memory: true, boats: [{ a: 46.5, b: 117, to: [52, 131], crew: ["sayo"], pace: 14 }], sound: "oar" },
+    { ...raise(5, { hour: 6.2, cast: [["sayo", 239.8, 47.3, { dir: 0, hold: "book" }], ["kenji", 240.9, 46.7, { dir: 3 }]] }), memory: true },
     raise(5, { cast: [["siti", 239.8, 47.3, { dir: 0 }], ["sayo", 240.8, 46.7, { dir: 2 }]] }), { at: HALL, hour: 21, sky: "rain", cast: [...crowd([...FOLK, 26, 28], HALL, 2.8, { lamp: true }), ["me", ...HALL, { dir: 1 }]] },
     { at: SIX, memory: true, hour: 6.4, props: [["sixthBarn", SIXTH.a, SIXTH.b, 2]], cast: crowd([35, 34, 16, 22], SIX, 2.2) }, raise(5, { hour: 6.4, cast: [["sayo", 240.8, 46.7, { dir: 0, hold: "umbrella" }]] })],
   stay: () => [raise(5, { cast: [["sayo", 239.8, 47.3, { dir: 0 }], ["me", 240.8, 46.7, { dir: 2 }]] })],
@@ -378,12 +389,12 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
 };
 
 // --- four seasons ------------------------------------------------------------------------------------------------
-const school = (m: Ctx["m"], more: Partial<Shot> = {}): Shot => ({ at: [m.a + 3.4, m.b], hour: 10, props: [["bench", m.a + 3.6, m.b + 2, 0, 0]], cast: [[25, m.a + 3, m.b - 1.4, { dir: 0, sit: 4 }], [26, m.a + 3, m.b - 0.6, { dir: 0, sit: 4 }], [27, m.a + 3, m.b + 0.4, { dir: 0, sit: 4 }], [28, m.a + 3, m.b + 1.2, { dir: 0, sit: 4 }], [SAMSU, m.a + 3.8, m.b + 2.6, { dir: 1, sit: 7 }]], ...more });
+const school = (m: Ctx["m"], more: Partial<Shot> = {}): Shot => ({ at: [m.a + 3.4, m.b], hour: 10, sky: "clear", props: [["bench", m.a + 3.6, m.b + 2, 0, 0]], cast: [[25, m.a + 3, m.b - 1.4, { dir: 0, sit: 4 }], [26, m.a + 3, m.b - 0.6, { dir: 0, sit: 4 }], [27, m.a + 3, m.b + 0.4, { dir: 0, sit: 4 }], [28, m.a + 3, m.b + 1.2, { dir: 0, sit: 4 }], [SAMSU, m.a + 3.8, m.b + 2.6, { dir: 1, sit: 7 }]], ...more });
 const FEAST: Who[] = ["mika", "haru", "jiro", "kenji", "sayo", "isamu", "salim", "goro", "nami", "yuki", "ren", "rahman", "siti", 17, 34, 26, 35, 16];
 const guests = (m: Ctx["m"], more: Partial<Shot> = {}, front: Actor[] = []): Shot => ({ at: [m.a + 4.6, m.b + 0.4], cast: [...front, ...FEAST.filter((w) => !front.some((f) => f[0] === w)).map((w, i): Actor => [w, m.a + 5 + (i % 4) * 1.1 + Math.abs(i / 4 - 2) * 0.2, m.b - 3.4 + Math.floor(i / 4) * 1.7 + (i % 2) * 0.4, { dir: 4 }])], ...more });
 const woods: [number, number] = [41, 61.4];
 const FOUR: Record<string, (c: Ctx) => Pages> = {
-  cloud: ({ m }) => [school(m), 0, 0, school(m, { cast: [...school(m).cast!, ["hamid", m.a + 4.8, m.b + 1.6, { dir: 3 }]] }), 0, { at: [46.8, 109.6], hour: 18, memory: true, cast: [["naya", 46.5, 111.6, { to: [46.5, 108], pace: 8 }], ["haru", 46.8, 106.6, { dir: 2 }]], props: [["sacks", 47.8, 109, 2]] }],
+  cloud: ({ m }) => [school(m), 0, 0, school(m, { cast: [...school(m).cast!, ["hamid", m.a + 4.8, m.b + 1.6, { dir: 3 }]] }), 0, { at: [46.8, 109.6], hour: 18, memory: true, cast: [["naya", 46.5, 111.6, { to: [46.5, 108], pace: 8 }], ["haru", 46.8, 106.6, { dir: 2 }]], props: [["boxes", 47.8, 109], ["boxes", 48.6, 107.6]] }],
   naya: ({ m }) => [two("naya", m.a + 4.4, m.b + 0.6), 0, school(m, { cast: [...school(m).cast!, ["naya", m.a + 5, m.b + 0.6, { dir: 4 }]] }), two("naya", m.a + 4.4, m.b + 0.6)],
   ask: ({ s }) => { const t = (s.four.picks.teacher ?? "isamu") as FourPick & PersonId; return ({ udin: [two(t, 206.6, 97), { at: [206.6, 97], memory: true, props: [["cart", 206.4, 97]], cast: [["udin", 206.6, 98, { dir: 1, sit: 7 }]] }, two(t, 206.6, 97), 0], ren: [two(t, 87, 161), 0, 0, 0], isamu: [two(t, 150, 131.6), { at: [150, 131.6], hour: 21, memory: true, cast: [["isamu", 150, 131.6, { dir: 1, sit: 4 }]] }, two(t, 150, 131.6), 0] } as Record<string, Pages>)[t] ?? [two(t, 150, 131.6), 0, 0, 0]; },
   night: ({ m, s, from }) => { const t = (s.four.picks.teacher ?? "isamu") as PersonId, kids = school(m).cast!.slice(0, 4), dark: Shot = { at: [m.a + 3.6, m.b], hour: 21, cast: [...kids, [SAMSU, m.a + 3.9, m.b + 0.1, { dir: 0, sit: 4 }], ["naya", m.a + 5, m.b, { dir: 4 }], [t, m.a + 4.6, m.b - 1.8, { dir: 3, sit: 4 }], ["me", m.a + 5.2, m.b + 1.6, { dir: 4 }]] }; return from.map((_f, i): Shot | 0 => (i === 0 ? { ...dark, props: [["paperLantern", m.a + 4.4, m.b + 0.6]] } : i === 1 ? dark : i === from.length - 1 ? { at: [49, 72.6], hour: 21.6, cast: [["me", 48.6, 69.4, { to: [48.4, 76], pace: 6 }], [SAMSU, 49.1, 69.4, { to: [48.9, 76], pace: 6, ...(s.four.picks.dark === "lamp" ? { lamp: true as const } : {}) }]] } : 0)); },
