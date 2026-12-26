@@ -33,6 +33,7 @@ import { Sound } from "./sound";
 import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
 import { t } from "../lang";
 import { calm, change, crisis, decide, freshRule, INN_AT, innOf, NODES, relieve, ruleSeason, type Meter, type NodeId, type Rule } from "./rule";
+import { seasonOf } from "./reel";
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
@@ -195,6 +196,9 @@ export class Engine {
   /** The buffalo team on Baramaya: where it is, which way it goes, and the race, if the player rides. */
   /** The ash year: seconds to the next scene that comes by itself, to the next beat of the trough, and to the next pull at the barn. */
   private ashWait = 30; private fourWait = 0; /** Until when the guests of the wedding and the feast stay on. */ private party = 0; private fourAt = ""; private watched = 0; private beat = 0; private rest = 0; private wasGrey = false;
+  /** What lies on the ground now, and the season a scene that is watched again plays in. */
+  private cover: "ash" | "dry" | null = null; private replayed: Season | null = null;
+  private get season(): Season { return this.replayed ?? this.store.getState().season; }
   /** Open water from the boat to Baramaya: sound does not go through islands, so nobody is steered onto one. */
   private water: Spot[] = [];
   private readonly team = { a: RACE.a0 * TILE, b: RACE.b * TILE, way: 1, run: 0, race: null as { v: number; side: number; seed: number; t: number; wake: number } | null };
@@ -413,7 +417,7 @@ export class Engine {
   /** The design an object shows: public works show how far they are. */
   private design(p: Pick<Prop, "item" | "variant">): number { return isWork(p.item) ? stageOf(this.story.crew, p.item) : p.variant; }
   /** Does snow settle here? */
-  private cold(): boolean { return this.store.getState().season === "winter"; }
+  private cold(): boolean { return this.season === "winter"; }
   /** A felled tree is drawn as its stump, a broken rock as rubble. */
   private guise(p: Pick<Prop, "item"> & { id?: number }): Guise | null { return p.id === undefined ? null : guiseOf(this.story.crew, p.id, p.item); }
   private lookUp(p: Pick<Prop, "item" | "a" | "b" | "variant" | "facing"> & { id?: number }, frame: number, style: Style = {}): AtlasEntry {
@@ -684,7 +688,8 @@ export class Engine {
     const at = this.sailing ? w : { a: pier.boat.a * TILE, b: pier.boat.b * TILE, dir: pier.turn ? 0 : 2 };
     this.hull.visible = story.boat;
     if (!story.boat) return;
-    const e = this.atlas.get(`boat:${at.dir}`, () => boatSprite(at.dir, DIRECTIONS));
+    // The rice for Baramaya is in it, from the first sack to the far shore.
+    const rice = story.ash.load > 0 && gloom(story.ash) === 1 && (!story.pier || story.ash.at === "isamu" || this.sailing), e = rice ? this.atlas.get(`cargo:${at.dir}:food`, () => boatSprite(at.dir, DIRECTIONS, "food")) : this.atlas.get(`boat:${at.dir}`, () => boatSprite(at.dir, DIRECTIONS));
     this.hull.texture = e.texture;
     this.hull.position.set(Math.round(at.a - at.b) - e.ax, Math.round((at.a + at.b) / 2) + this.bob() - e.ay);
     this.hull.zIndex = at.a + at.b;
@@ -1179,6 +1184,7 @@ export class Engine {
     const { follow, x, y } = this.before!, w = this.walker, px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h), to = follow ? { x: px, y: py - 14 } : { x, y }, near = Math.hypot(this.cam.x - to.x, this.cam.y - to.y) < 420;
     this.before = null; this.cut = null; this.trace = "?"; this.lift = near ? 0 : 1.5; this.drawn = 0;
     this.theatre.play(null);
+    this.replaySeason(null);
     this.flood.set(0, { still: true });
     this.leave();
     this.zoomTo(this.store.getState().zoom);
@@ -1191,6 +1197,9 @@ export class Engine {
     if (this.theatre.shot === shot) return;
     const { flood, theatre } = this, z = this.closeUp(shot), was = theatre.shot;
     theatre.play(shot);
+    if (shot.ash) this.climate.snap(shot.ash, shot.sky && shot.sky !== "auto" ? shot.sky : shot.ash >= 0.7 ? "clear" : "snow");
+    const { scene: now } = this.store.getState();
+    this.replaySeason(now?.again ? seasonOf(now.id) : null);
     // Water that was there in the picture before goes on from where it stood.
     const from = was?.flood && !jump ? flood.now : shot.flood ? shot.flood * 0.35 : 0;
     if (shot.mud) flood.set(shot.mud, { mud: true, still: true }); else { flood.set(from, { dam: !!shot.dam, still: true }); flood.set(shot.flood ?? 0, { dam: !!shot.dam }); }
@@ -1199,6 +1208,12 @@ export class Engine {
     if (jump) Object.assign(this.cam, this.aimOf(shot));
     if (shot.petals) this.life.shower(shot.at[0] * TILE, shot.at[1] * TILE, 40);
     if (shot.sound === "thunder") this.sound.thunder(0.2); else if (shot.sound === "trough") this.sound.trough(0.8, 0); else if (shot.sound) this.sound.play(shot.sound);
+  }
+  private replaySeason(season: Season | null): void {
+    if (season === this.replayed) return;
+    const was = this.season;
+    this.replayed = season;
+    if (this.season !== was) { this.writeGrade(); this.dressAll(); }
   }
   private quake = 0;
   /** Near enough to see faces, far enough to see what happens. */
@@ -1358,7 +1373,7 @@ export class Engine {
     const s = this.story, { ash } = s, home = !s.pier, w = this.walker, { set } = this.store.getState();
     if (!this.store.getState().ready) return;
     const g = grey(ash) && w.a / TILE - w.b / TILE > 90 && (w.a + w.b) / TILE > 236;
-    if (g !== this.wasGrey) { this.wasGrey = g; this.writeGrade(); }
+    this.wasGrey = g;
     this.pound(dt);
     if (!this.idle) return;
     const later = (id: AshScene) => { if ((this.ashWait -= dt) <= 0) this.show(id); };
@@ -1459,7 +1474,7 @@ export class Engine {
   }
   // --- the years after ----------------------------------------------------------------------------------
 
-  private wasDry = false; private yearWait = 0; private yearAt = ""; private sprung = false; private lastSeason = "";
+  private yearWait = 0; private yearAt = ""; private sprung = false; private lastSeason = "";
   /** Read from the story, like the parts before. Called twice a second. */
   private stepYears(dt: number): void {
     const s = this.story, c = yearsMay(s) && !ashOn(s) ? yearCue(s) : null, { hour, season } = this.store.getState(), w = this.walker;
@@ -2874,7 +2889,7 @@ export class Engine {
     this.theatre.step(TICK, this.still.matches);
     this.flood.step(this.frame, TICK, this.viewRect);
     if (this.theatre.lamps().length) this.viewKey = "";
-    this.life.step(TICK, this.store.getState().season, this.grade.glow, this.still.matches);
+    this.life.step(TICK, this.season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
     if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.stepYears(0.5); this.grow(); }
     if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.leave(); this.herd.sync([...this.world.props.values()]); }
@@ -2891,8 +2906,8 @@ export class Engine {
   }
   /** Recolor for the hour. Lamps and windows switch when the glow starts. */
   private writeGrade(): void {
-    const { hour, season } = this.store.getState();
-    writePalette(this.paletteBytes, this.grade, season, this.wasGrey ? "ash" : this.wasDry ? "dry" : null);
+    const { hour } = this.store.getState();
+    writePalette(this.paletteBytes, this.grade, this.season, this.cover);
     this.paletteSource.update();
     this.gradeMesh.shader!.resources.grade.uniforms.uGlow = this.grade.glow;
     this.hourWritten = hour;
@@ -2934,7 +2949,7 @@ export class Engine {
     if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveFleet(dt); this.moveHerd(dt); this.stepFishing(dt); this.stepCut(dt); if (this.before && this.theatre.full) this.stepAside(); }
     this.moveCamera(dt);
     const shot = this.before ? this.theatre.shot : null, thick = shot?.ash ?? gloom(this.story.ash);
-    this.climate.update(dt, shot?.sky ?? (thick === 1 ? "clear" : thick ? "snow" : weather), season, thick, this.sailing && blind(this.story.ash), !shot && this.misty());
+    this.climate.update(dt, shot?.sky ?? (thick >= 0.7 ? "clear" : thick ? "snow" : weather), this.season, thick, this.sailing && blind(this.story.ash), !shot && this.misty());
     this.sound.setRain(this.climate.rain);
     this.sound.ambient(this.hear.surf, this.hear.stream, this.store.getState().hour, season, thick > 0.3);
     if (ready) this.thunder(dt);
@@ -2942,8 +2957,9 @@ export class Engine {
       this.store.setState({ season: NEXT[season] });
       this.toast(this.arrived(NEXT[season]));
     }
-    const dry = this.before ? !!this.theatre.shot?.dry : drought(this.story);
-    if (ready && dry !== this.wasDry) { this.wasDry = dry; this.writeGrade(); }
+    // Ash lies on every island for as long as it falls, and longest on Baramaya. In a picture it depends on the picture.
+    const ash = shot ? !!shot.grey || (shot.ash ?? 0) >= 0.7 || (!shot.memory && this.wasGrey) : this.wasGrey || gloom(this.story.ash) === 1, land = ash ? "ash" : (this.before ? shot?.dry : drought(this.story)) ? "dry" : null;
+    if (ready && land !== this.cover) { this.cover = land; this.writeGrade(); }
     // No music while nobody can see; only the trough.
     if (thick < 1) this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
     this.watchPace(dt);
@@ -3045,7 +3061,7 @@ export class Engine {
     this.flash = Math.max(0, this.flash - dt * 2.1);
     // One bright beat, a gap, and a weaker one.
     const k = this.flash > 0.62 ? this.flash : this.flash > 0.5 ? 0.12 : this.flash * 0.9, up = (list: number[], to: number[]) => list.map((x, i) => x + (to[i] - x) * k), g = this.grade;
-    writePalette(this.paletteBytes, { ...g, light: up(g.light, [1.18, 1.24, 1.38]), shadow: up(g.shadow, [0.86, 0.94, 1.22]), saturation: g.saturation * (1 - k * 0.45) }, this.store.getState().season, this.wasGrey ? "ash" : this.wasDry ? "dry" : null);
+    writePalette(this.paletteBytes, { ...g, light: up(g.light, [1.18, 1.24, 1.38]), shadow: up(g.shadow, [0.86, 0.94, 1.22]), saturation: g.saturation * (1 - k * 0.45) }, this.season, this.cover);
     this.paletteSource.update();
     if (!this.flash) this.writeGrade();
   }

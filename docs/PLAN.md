@@ -293,3 +293,12 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Ground pictures are used again and not destroyed (`Chunks.spare`): PixiJS warns about each one that a shader still knows.
 - `supabase/migrations/20261226120000_basiru_free_locked.sql` keeps players from writing the `free` column. It has to be run once on the project.
 - Texts that are put together while the game runs are listed in `scripts/check.ts`; a search for unused translations does not find them.
+
+## Ash in any season
+
+- What lies on the ground is `Engine.cover`: ash on every island while it falls (`gloom` 1), on Baramaya until the barn stands, and in a picture of the stage when it has `ash` of 0.7 or more or says `grey`. It does not depend on the season.
+- A picture with ash in it brings its own weather at once (`Climate.snap`); no rain or snow is left over from outside.
+- A scene that is watched again plays in the season it belongs to (`seasonOf` in `reel.ts`), and the island goes back afterwards.
+- The wall of ash over the sea is `wall` on a shot, drawn from `wallSprite`.
+- Boats that carry the rice show it (`load` on a boat of the stage, `ash.load` on the player's own).
+- Buffalo keep off the race course (`onCourse` in `herd.ts`).

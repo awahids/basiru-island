@@ -190,7 +190,7 @@ export class Life {
 
   /** Rain and snow share one pool. Each drop lives in the world, so panning passes through the weather. */
   private stepWeather({ rain, snow, gale, ash }: Climate, calm: boolean): void {
-    const v = this.s.view, wet = rain > snow, share = Math.min(1, (v.w * v.h) / 260000), want = Math.floor(DROPS * Math.max(rain, snow * 0.8, ash * 0.85) * share * (calm ? 0.25 : 1));
+    const v = this.s.view, wet = rain > snow, share = Math.min(1, (v.w * v.h) / 260000), want = Math.floor(DROPS * Math.max(rain, snow * 0.8, ash) * share * (calm ? 0.25 : 1));
     this.drops.forEach((d, i) => {
       if (d.end < d.y || !this.inView(d.x, d.y, 50)) {
         if (d.end >= 0 && d.end < d.y && d.kind < 2 && this.inView(d.x, d.end) && i % 2 === 0) this.ring(d.x, d.end, 0);

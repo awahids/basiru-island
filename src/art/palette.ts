@@ -83,4 +83,4 @@ export const SEASON_MAPS: Record<Season, RampMap> = {
 /** A summer without rain: straw where there was grass, and cracked earth where the rice stood in water. */
 export const DROUGHT_MAP: RampMap = swap([R.grass, R.dry], [R.sakura, R.foliage], [R.paddy, [R.earth[2], R.earth[3], R.earth[1], R.dry[3]]]);
 /** Under fresh ash everything that grows, and the sand, is grey. */
-export const ASH_MAP: RampMap = swap([R.conifer, R.roof], [R.foliage, R.stone], [R.grass, R.stone], [R.dry, R.stone], [R.sakura, R.stone], [R.paddy, [R.stone[1], R.stone[2], R.stone[0], R.stone[2]]], [R.sand, R.stone.slice(1)], [R.maple, R.stone]);
+export const ASH_MAP: RampMap = swap([R.conifer, R.roof], [R.foliage, R.stone], [R.grass, R.stone], [R.dry, R.stone], [R.sakura, R.stone], [R.paddy, [R.stone[1], R.stone[2], R.stone[0], R.stone[2]]], [R.sand, R.stone.slice(1)], [R.maple, R.stone], [R.summer, R.stone], [R.earth, R.stone]);

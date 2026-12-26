@@ -22,7 +22,7 @@ export function HarborPanel({ crew }: { crew: () => void }) {
   const { trips } = story.trade, stock = stockNow(story.trade, now), hands = story.crew.hands.sailor, free = Math.max(0, ashore(story)), why = refusal(story, to, good, n, now), way = act.voyage(to, n), first = Math.min(...trips.map((x) => whereIs(x, now).home));
   return (
     <section className="glass panel bag crew port" id="port" aria-label={t("Goods harbour")}>
-      <h2>{t("Goods harbour")} <small>{t("{n} of {all} sailors here", { n: free, all: hands })}</small></h2>
+      <h2>{t("Goods harbour")} <small>{hands ? t("{n} of {all} sailors here", { n: free, all: hands }) : t("no sailor yet")}</small></h2>
       {trips.length > 0 && <ul className="trips">{trips.map((x) => { const at = whereIs(x, now); return <li key={x.berth}>
         <div><Icon name="boat" /><b>{t(PLACES[x.to].name)}</b><small>{x.n} {t(STORE[x.good][1]).toLowerCase()}</small><output><Coin /> {x.pay}</output></div>
         <i><b style={{ width: `${at.part * 100}%` }} /></i>
@@ -44,7 +44,7 @@ export function HarborPanel({ crew }: { crew: () => void }) {
         <dt>{t("There and back")}</dt><dd>{hours(way.out + way.back + 2 * LOADING)} <small>({clock(way.out + way.back + 2 * LOADING)})</small></dd>
       </dl>
       {why && <p className="warn">{t(why)}{hands > 0 && free < 1 && trips.length > 0 && `. ${t("The first is home in {time}", { time: clock(first) })}`}</p>}
-      <div className="chips">{!hands || !story.crew.tools.sailor ? <button className="go" onClick={crew}><Icon name="hammer" /> {t("Go to Crew")}</button> : <button className="go" disabled={!!why} onClick={() => act.ship(to, good, n)}><Icon name="boat" /> {t("Send {n} {what} to {isle}", { n, what: t(STORE[good][1]).toLowerCase(), isle: t(PLACES[to].name) })}</button>}</div>
+      <div className="chips send">{!hands || !story.crew.tools.sailor ? <button className="go" onClick={crew}><Icon name="hammer" /> {t("Go to Crew")}</button> : <button className="go" disabled={!!why} onClick={() => act.ship(to, good, n)}><Icon name="boat" /> {t("Send {n} {what} to {isle}", { n, what: t(STORE[good][1]).toLowerCase(), isle: t(PLACES[to].name) })}</button>}</div>
       <p>{t("One sailor takes one boat to one island. For two islands at the same time you need two sailors with a boat each. A full boat is slower, and rain slows it down; wind helps. Boats sail on while you are away.")}</p>
     </section>
   );

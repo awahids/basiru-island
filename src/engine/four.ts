@@ -14,7 +14,7 @@ export type Four = { at: FourStep; picks: Partial<Record<FourPick, string>> };
 export const freshFour = (): Four => ({ at: "quiet", picks: {} });
 export const goodFour = (f: Four): boolean => FOUR.includes(f.at) && typeof f.picks === "object" && !!f.picks;
 /** The scenes. Most are called like the step they belong to; "cloud" opens the first story. */
-type FourBeat = "cloud" | Exclude<FourStep, "quiet" | "done" | "table">;
+export type FourBeat = "cloud" | Exclude<FourStep, "quiet" | "done" | "table">;
 export type FourScene = `four:${FourBeat}`;
 type Now = Pick<Story, "four" | "ash" | "rule" | "people" | "crew">;
 

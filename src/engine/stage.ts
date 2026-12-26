@@ -28,7 +28,7 @@ export type Act = {
   lamp?: true;
 };
 type Actor = [Who, number, number, Act?];
-export type Boat = { a: number; b: number; to?: [number, number]; dir?: number; pace?: number; /** Without a sail, with outriggers. */ small?: true; lamp?: true; /** Going under and coming up again. */ dive?: true; crew?: Who[] };
+export type Boat = { a: number; b: number; to?: [number, number]; dir?: number; pace?: number; /** Without a sail, with outriggers. */ small?: true; lamp?: true; /** Full of rice sacks. */ load?: true; /** Going under and coming up again. */ dive?: true; crew?: Who[] };
 export type Shot = {
   /** The middle of the picture. */
   at: [number, number];
@@ -48,8 +48,10 @@ export type Shot = {
   moon?: [number, number, number];
   /** Smoke over the mountain. */
   plume?: true;
-  /** The land is parched. */
-  dry?: true;
+  /** The land is parched, or lies under ash. Where much ash is in the air it always does. */
+  dry?: true; grey?: true;
+  /** A wall of ash comes in from the right. */
+  wall?: true;
   /** Goro's inn is in the picture, in this shape. */
   inn?: 2 | 3;
   /** Height of the ground it is played on, if not wherever people happen to stand. */
@@ -236,7 +238,7 @@ const RULE: Record<NodeId, (c: Ctx) => Pages> = {
 /** Lines that are only there on some islands have a picture of their own, by scene and speaker. */
 const EXTRA: Record<string, (c: Pick<Ctx, "m">) => Shot> = {
   "ash:noon:hamid": ({ m }) => ({ at: [m.a + 3, m.b - 0.4], hour: 13, ash: 1, cast: [["hamid", m.a + 2.9, m.b - 1.2, { dir: 4, lamp: true }], [27, m.a + 4.2, m.b + 0.6, { dir: 5 }]], sound: "drum" }),
-  "ash:board:daeng": () => ({ at: [46.8, 109.6], hour: 13, ash: 1, props: [["sacks", 48.6, 108.4, 2]], cast: [["daeng", 46.2, 108.6, { dir: 0, hold: "book", lamp: true }], ["me", 47.6, 107.6, { dir: 3 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true }] }),
+  "ash:board:daeng": () => ({ at: [46.8, 109.6], hour: 13, ash: 1, cast: [["daeng", 46.2, 108.6, { dir: 0, hold: "book", lamp: true }], ["me", 47.6, 107.6, { dir: 3 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true, load: true }] }),
   "ash:winter:laila": () => ({ at: [62.4, 68.8], hour: 19, ash: 0.45, sky: "snow", props: [["campfire", 62.4, 69]], cast: [["laila", 63.6, 70.2, { dir: 4 }], ...crowd(REFUGE, HALL, 2.6, { sit: 3 })] }),
   "four:wed:laila": ({ m }) => guests(m, {}, [["naya", m.a + 3.9, m.b + 0.7, { dir: 0 }], ["laila", m.a + 4.6, m.b + 1.6, { dir: 5 }], ["udin", m.a + 3.9, m.b - 0.7, { dir: 1 }]]),
   "four:wed:ren": ({ m }) => guests(m, {}, [["ren", m.a + 4.2, m.b + 0.2, { dir: 0 }], ["naya", m.a + 3.4, m.b + 1.2, { dir: 0 }], ["udin", m.a + 3.4, m.b - 0.8, { dir: 0 }]]),
@@ -280,7 +282,7 @@ const yard = (more: Partial<Shot> = {}): Shot => ({ at: YARD, ...dark, cast: [["
 const kin = (more: Partial<Shot> = {}): Shot => ({ at: BARN, ...dark, props: [["trough", BARN[0] - 1.6, BARN[1] + 1.4]], cast: [["siti", BARN[0] - 0.6, BARN[1] - 0.2, { dir: 0, lamp: true }], ["sayo", BARN[0] + 1.2, BARN[1] - 0.2, { dir: 4 }], ["isamu", BARN[0] + 1.6, BARN[1] + 1.4, { dir: 4 }], ["me", BARN[0], BARN[1] + 2, { dir: 6 }]], ...more });
 const POT: [number, number] = [52, 90.4];
 const pot = (more: Partial<Shot> = {}): Shot => ({ at: POT, hour: 17, ash: 0.45, props: [["bigPot", 51.8, 90]], cast: [["nami", 51, 89.6, { dir: 0 }], ["me", 52.8, 91.4, { dir: 5 }], ...crowd([...REFUGE, "haru", 17, 19], POT, 2.8, { sit: 3 })], ...more });
-const raise = (stage: number, more: Partial<Shot> = {}): Shot => ({ at: SIX, props: [["sixthBarn", SIXTH.a, SIXTH.b, stage]], cast: [["siti", 240.6, 47.4, { dir: 5 }], ["sayo", 238.6, 47.7, { dir: 6 }], ["kenji", 240.5, 46.4, { dir: 4 }], ["salim", 240.6, 45.2, { dir: 3 }], ["me", 239.7, 47.9, { dir: 6 }], ["mika", 240.4, 44.1, { dir: 3 }], ["haru", 241.6, 44.2, { dir: 3 }], ["jiro", 239.4, 43.4, { dir: 2 }]], ...more });
+const raise = (stage: number, more: Partial<Shot> = {}): Shot => ({ at: SIX, ...(stage < 5 ? { grey: true as const } : {}), props: [["sixthBarn", SIXTH.a, SIXTH.b, stage]], cast: [["siti", 240.6, 47.4, { dir: 5 }], ["sayo", 238.6, 47.7, { dir: 6 }], ["kenji", 240.5, 46.4, { dir: 4 }], ["salim", 240.6, 45.2, { dir: 3 }], ["me", 239.7, 47.9, { dir: 6 }], ["mika", 240.4, 44.1, { dir: 3 }], ["haru", 241.6, 44.2, { dir: 3 }], ["jiro", 239.4, 43.4, { dir: 2 }]], ...more });
 const helpers = (w: PersonId, a: number, b: number, props: Shot["props"], n: number): Pages => Array.from({ length: n }, (): Shot => two(w, a, b, { props }));
 const BEATS: Record<string, (c: Ctx) => Pages> = {
   signal: () => [
@@ -303,14 +305,16 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
     { at: SIX, cast: [["siti", 239.8, 47.3, { dir: 5 }], ["me", 240.8, 46.7, { dir: 4 }]] }, 0,
     { at: BARN, cast: [["siti", BARN[0] - 0.6, BARN[1] - 0.2, { dir: 1 }], ["me", BARN[0] + 0.8, BARN[1] + 1.2, { dir: 5 }]] }],
   noon: ({ from }) => [
-    { at: BEACH, hour: 11.6, cast: [["me", 53, 111, { to: [53, 108.8], pace: 9 }]] },
-    { at: [213, 60], hour: 12, plume: true, wide: true, shake: true, sound: "thunder" },
+    { at: BEACH, hour: 11.6, sky: "clear", cast: [["me", 53, 111, { to: [53, 108.8], pace: 9 }]] },
+    // The mountain is far away: what one sees of it from here is the wall over the sea.
+    { at: [54, 111.4], hour: 12, sky: "clear", ash: 0.3, wall: true, wide: true, shake: true, sound: "thunder", cast: [["me", 53, 108.8, { dir: 7 }]] },
     { at: HALL, ...dark, cast: [["me", ...HALL, { dir: 1 }], ...crowd([17, 34, 26, 19], HALL, 2.4)] },
     ...from.slice(3).map((): Shot => ({ at: HALL, ...dark, cast: [...crowd(["yuki", "mika", "kenji", "jiro", "haru", "ren", "sayo", 17, 34, 19], HALL, 2.8), ["me", HALL[0] + 0.8, HALL[1] + 1.2, { dir: 5, lamp: true }]] }))],
-  board: ({ from }) => from.map((f, i): Shot => ({ at: [46.8, 110], ...dark, props: i > 1 && i < 4 ? [["sacks", 48.6, 108.4, 2], ["book", 47, 108.4]] : [["sacks", 48.6, 108.4, 2]], cast: [["mika", 48.4, 107, { dir: 2 }], ["jiro", 46, 108, { dir: 0 }], ["sayo", 47.4, 109.6, { dir: 5, ...(f === "sayo" && i > 4 ? { hold: "umbrella" as const } : {}) }], ["kenji", 45.4, 110, { dir: 0, lamp: true }], ["me", 46.8, 107, { dir: 2 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true }] })),
-  isamu: () => { const home: Shot = { at: [150.6, 131.4], ...dark, cast: [["isamu", 150, 131, { dir: 1 }], ["sayo", 151.6, 131.6, { dir: 4, lamp: true }], ["me", 150.6, 132.6, { dir: 6 }]] }; return [home, 0, 0, 0, { ...home, cast: [["isamu", 150, 131, { dir: 1 }], ["me", 150.5, 131.6, { dir: 1 }], ["sayo", 151.6, 131.6, { dir: 4, lamp: true }]] }, { at: [150.4, 146], ...dark, boats: [{ a: 150, b: 147.6, dir: 1, lamp: true, crew: ["isamu", "sayo", "me"] }], sound: "trough" }, 0]; },
+  // The last bag goes along: everything else is in the boat.
+  board: ({ from }) => from.map((f, i): Shot => ({ at: [46.8, 110], ...dark, props: i > 1 && i < 4 ? [["book", 47, 108.4]] : i ? [] : [["sacks", 48.6, 108.4, 0]], cast: [["mika", 48.4, 107, { dir: 2 }], ["jiro", 46, 108, { dir: 0 }], ["sayo", 47.4, 109.6, { dir: 5, ...(f === "sayo" && i > 4 ? { hold: "umbrella" as const } : {}) }], ["kenji", 45.4, 110, { dir: 0, lamp: true }], ["me", 46.8, 107, { dir: 2 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true, load: true }] })),
+  isamu: () => { const home: Shot = { at: [150.6, 131.4], ...dark, cast: [["isamu", 150, 131, { dir: 1 }], ["sayo", 151.6, 131.6, { dir: 4, lamp: true }], ["me", 150.6, 132.6, { dir: 6 }]] }; return [home, 0, 0, 0, { ...home, cast: [["isamu", 150, 131, { dir: 1 }], ["me", 150.5, 131.6, { dir: 1 }], ["sayo", 151.6, 131.6, { dir: 4, lamp: true }]] }, { at: [150.4, 146], ...dark, boats: [{ a: 150, b: 147.6, dir: 1, lamp: true, load: true, crew: ["isamu", "sayo", "me"] }], sound: "trough" }, 0]; },
   shore: () => [
-    { at: [204, 107.6], ...dark, cast: [["me", 204, 106.6, { dir: 6, lamp: true }], ["sayo", 203.4, 105.4, { dir: 7 }], ["isamu", 204.6, 105.2, { dir: 6 }]], boats: [{ a: 203.9, b: 110.4, dir: 6, lamp: true }] },
+    { at: [204, 107.6], ...dark, cast: [["me", 204, 106.6, { dir: 6, lamp: true }], ["sayo", 203.4, 105.4, { dir: 7 }], ["isamu", 204.6, 105.2, { dir: 6 }]], boats: [{ a: 203.9, b: 110.4, dir: 6, lamp: true, load: true }] },
     { at: [204, 105.4], ...dark, cast: [["sayo", 204, 104.8, { dir: 0 }], ["isamu", 204.8, 105.4, { dir: 0 }], ["me", 203.6, 106, { dir: 7, lamp: true }]], sound: "trough" }, 0],
   count: ({ from }) => from.map((_f, i): Shot => (i === from.length - 1 ? { at: [ROAD.a, ROAD.b], ...dark, cast: [["udin", ROAD.a, ROAD.b, { dir: 1, sit: 5 }], ["buffalo", ROAD.a - 1.6, ROAD.b + 0.4, { dir: 0 }], ["buffalo", ROAD.a + 1.2, ROAD.b - 1.2, { dir: 2 }]] } : yard({ props: i === 1 ? [["sacks", YARD[0] + 0.6, YARD[1] + 1.4, 2]] : [["book", YARD[0] + 0.9, YARD[1] - 0.6]] }))),
   udin: () => { const there: Shot = { at: [ROAD.a + 0.2, ROAD.b + 0.4], ...dark, cast: [["udin", ROAD.a, ROAD.b + 0.6, { dir: 1, sit: 5 }], ["buffalo", ROAD.a - 1.8, ROAD.b + 0.6, { dir: 0 }], ["buffalo", ROAD.a + 1.4, ROAD.b - 1.2, { dir: 2 }], ["me", ROAD.a + 1.8, ROAD.b + 1, { dir: 4, lamp: true }]] }; return [there, 0, { ...there, props: [["cart", ROAD.a - 0.2, ROAD.b - 2.2]] }, 0]; },

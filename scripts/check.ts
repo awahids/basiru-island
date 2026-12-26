@@ -21,7 +21,7 @@ import { gaps } from "../src/engine/script";
 import { missing, setLang, t as tr, words } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODE_IDS, NODES, relieve, rulePages, ruleSeason, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
-import { REEL } from "../src/engine/reel";
+import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
@@ -429,6 +429,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`), ...YEARS.slice(0, -1).map((y) => `year:${y}`)] as SceneId[];
   const known = new Set(ids), pictures = new Set<string>(); let pages = 0;
   for (const { moments } of REEL) for (const m of moments) assert(known.has(m.id), `reel: ${m.id}`);
+  assert.deepEqual([seasonOf("ash:winter"), seasonOf("ash:gather"), seasonOf("rule:night"), seasonOf("rule:whom"), seasonOf("four:wed"), seasonOf("year:dry"), seasonOf("letter")], ["winter", "spring", "autumn", "winter", "autumn", "summer", null]);
   const some = (list: string[], i: number) => list[i % list.length];
   for (let i = 0; i < 60; i++) {
     const s: Story = { ...base, crew: { ...base.crew, rank: (i % 3) as 0 }, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },

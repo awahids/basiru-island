@@ -2,7 +2,7 @@ import type { Sprite as PixiSprite } from "pixi.js";
 import { hash } from "../art/noise";
 import { asleep } from "./daily";
 import { Walker, type Ground } from "./walker";
-import { ARUNIKA, HARBOR, Mat, QUIET, type Prop } from "./world";
+import { ARUNIKA, HARBOR, Mat, QUIET, RACE, type Prop } from "./world";
 
 const TILE = 16;
 type Spot = { a: number; b: number };
@@ -37,6 +37,8 @@ const WILD: [Animal["kind"], number, number, number, number, boolean][] = [
   ["deer", 5, ARUNIKA.a + 3, ARUNIKA.b + 6, 9, false], ["rabbit", 3, QUIET.a, QUIET.b + 3, 7, false], ["rabbit", 3, HARBOR.a - 6, HARBOR.b + 3, 7, false], ["deer", 4, 225, 76, 9, false], ["rabbit", 3, 238, 60, 8, false],
 ];
 
+/** The course on Baramaya and the run-up to it. Only the team goes there. */
+const onCourse = (a: number, b: number, half = 2.6): boolean => Math.abs(b / TILE - RACE.b) < half && a / TILE > RACE.a0 - 4 && a / TILE < RACE.a1 + 4;
 /** Its number in the list above. */
 const FAWN = 13;
 
@@ -99,6 +101,8 @@ export class Herd {
         // The hunter wins in the end, and the animal is simply gone.
         if ((b.chased += dt) > (b.kind === "deer" ? 11 : 7)) { if (seen) e.caught(w); b.here = false; b.chased = 0; now--; this.pause = 30; continue; }
       } else b.chased = Math.max(0, b.chased - dt);
+      // Whoever stands there from before, or lives there, waits beside it.
+      if (b.kind === "buffalo" && onCourse(w.a, w.b)) { const up = w.b < RACE.b * TILE ? -1 : 1; for (let k = 4; k < 9 && onCourse(w.a, w.b); k += 0.6) { const q = (RACE.b + up * k) * TILE; if (this.ground.at(w.a, q) !== null && e.mat(w.a, q) !== Mat.Water && !this.ground.blocked(w.a, q, 6)) { w.b = q; w.settle(); } } if (!onCourse(w.a, w.b)) b.home = { ...b.home, b: w.b }; }
       if (seen) this.live(b, dt, e, hunter);
     }
   }
@@ -110,7 +114,7 @@ export class Herd {
     if (go) {
       const x = w.a + Math.cos(b.heading) * 14, y = w.b + Math.sin(b.heading) * 14, m = e.mat(x, y);
       // Not into the rice, nor into the water. A frightened one turns; a calm one stops to graze.
-      if (m === Mat.Water || (m === Mat.Paddy && (b.mood === "walk" || b.kind === "buffalo") && e.mat(w.a, w.b) !== Mat.Paddy) || this.ground.at(x, y) === null) { if (b.mood === "run") b.heading += 1.3; else { b.mood = "graze"; b.left = 2 + Math.random() * 3; } }
+      if (m === Mat.Water || (b.kind === "buffalo" && onCourse(x, y, 3.8)) || (m === Mat.Paddy && (b.mood === "walk" || b.kind === "buffalo") && e.mat(w.a, w.b) !== Mat.Paddy) || this.ground.at(x, y) === null) { if (b.mood === "run") b.heading += 1.3; else { b.mood = "graze"; b.left = 2 + Math.random() * 3; } }
     }
     w.pace = PACE[b.kind][b.mood === "run" ? "run" : "walk"];
     w.update(dt, go ? { a: Math.cos(b.heading), b: Math.sin(b.heading) } : null);

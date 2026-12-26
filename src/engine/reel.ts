@@ -1,9 +1,10 @@
 import { L } from "../lang";
 import { STEPS, type AshStep } from "./ash";
-import { FOUR, type FourStep } from "./four";
-import { NODE_IDS, type NodeId } from "./rule";
+import type { Season } from "../art/palette";
+import { FOUR, FOUR_SEASON, type FourBeat, type FourStep } from "./four";
+import { NODE_IDS, NODES, type NodeId } from "./rule";
 import type { Story } from "./story";
-import { over, type YearBeat } from "./years";
+import { over, SETTING, YEARS, type YearBeat } from "./years";
 import type { SceneId } from "./tale";
 
 /** Moments of the story that can be watched once more, in the order they happen. `since`: from here on it has been seen. */
@@ -41,3 +42,12 @@ export const retold = (s: Story): Story => ({
   rule: { ...s.rule, on: true, picks: { inn: "terms", storm: "house", boats: "limit", list: "self", theft: "watch", night: "change", ...s.rule.picks }, later: [] },
   ash: { ...s.ash, picks: { udin: "cart", noon: "half", ...s.ash.picks } }, four: { ...s.four, picks: { teacher: "isamu", dark: "truth", ...s.four.picks } }, years: { ...s.years, picks: { told: "self", beach: "share", water: "turns", jars: "half", next: "haru", line: "eat", ...s.years.picks } },
 });
+/** The season a scene plays in, for when it is watched again in another one. Null: it does not matter. */
+export function seasonOf(id: SceneId): Season | null {
+  const [part, beat] = id.split(":"), last = <T extends string>(all: readonly T[], of: (t: T) => Season | undefined): Season | null => all.slice(0, all.indexOf(beat as T) + 1).map(of).filter(Boolean).at(-1) ?? null;
+  if (part === "rule") return last(NODE_IDS, (n) => NODES[n].season);
+  if (part === "four") return last(FOUR, (f) => FOUR_SEASON[(f === "quiet" ? "cloud" : f) as FourBeat]);
+  if (part === "year") return last(YEARS, (y) => SETTING[y as YearBeat]?.season);
+  if (part !== "ash") return null;
+  return ["exodus", "winter", "song"].includes(beat) ? "winter" : ["thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night"].includes(beat) ? "spring" : null;
+}

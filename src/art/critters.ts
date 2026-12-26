@@ -176,15 +176,15 @@ export function smokeSprite(frame: number): Sprite {
 }
 /** 0, 1 rain streaks; 2, 3 snowflakes; 4 crumbs. */
 export function dropSprite(kind: number): Sprite {
-  const { water, snow, wood, stone } = R;
+  const { water, snow, wood, plaster } = R;
   return [
     art(["   a", "   a", "  a ", "  a ", " b  ", " b  ", "b   "], { a: water[5], b: water[4] }, 0, 6),
     art(["  a", "  a", " b ", " b ", "b  "], { a: water[4], b: water[3] }, 0, 4),
     art(["aa", "ab"], { a: snow[4], b: snow[3] }, 1, 1),
     art(["a"], { a: snow[4] }, 0, 0),
     art(["a b", " a "], { a: wood[4], b: wood[3] }, 1, 1),
-    art(["ab", "a "], { a: stone[3], b: stone[2] }, 1, 1),
-    art(["a"], { a: stone[2] }, 0, 0),
+    art(["ab", "a "], { a: plaster[3], b: plaster[2] }, 1, 1),
+    art(["a"], { a: plaster[2] }, 0, 0),
   ][kind];
 }
 /** 0..2 rain splash, 3..6 widening ring on water. */

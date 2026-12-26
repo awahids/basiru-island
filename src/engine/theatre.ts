@@ -2,7 +2,7 @@ import { Container, Sprite as PixiSprite } from "pixi.js";
 import { buffaloSprite, DIRECTIONS } from "../art/critters";
 import { beastSprite, GRAZE } from "../art/daily";
 import { TILE } from "../art/iso";
-import { moonSprite, moteSprite, plumeSprite } from "../art/props";
+import { moonSprite, moteSprite, plumeSprite, WALL, wallSprite } from "../art/props";
 import { def, type ItemId } from "../art/registry";
 import { boatSprite } from "../art/works";
 import type { Atlas, AtlasEntry } from "./atlas";
@@ -42,6 +42,9 @@ export class Theatre {
   private lights: { sprite: PixiSprite; m: number[]; t: number }[] = [];
   private plume: PixiSprite | null = null;
   private moon: PixiSprite | null = null;
+  /** The billows of the wall, each with its place behind the front, and how far the front has come. */
+  private wall: { sprite: PixiSprite; x: number; y: number }[] = [];
+  private front = 0;
   private next = FIRST;
   private beat = 0;
 
@@ -91,6 +94,12 @@ export class Theatre {
     for (const l of this.lights) l.sprite.destroy();
     this.lights = (shot?.motes ?? []).map((m, i) => ({ sprite: h.objects.addChild(new PixiSprite({ zIndex: 9e5 })), m: m.map((v, k) => (k % 3 === 2 ? v : v * TILE)), t: -i * 0.22 }));
     if (shot?.plume) this.plume ??= h.objects.addChild(new PixiSprite()); else { this.plume?.destroy(); this.plume = null; }
+    for (const w of this.wall.splice(0)) w.sprite.destroy();
+    if (shot?.wall) {
+      this.front = 0;
+      // Close enough that nothing shows between them, and wide enough for the widest screen.
+      for (let j = -12; j < 13; j++) for (let i = 0; i < 16; i++) { const k = Math.abs(i * 7 + j * 13) % 5; this.wall.push({ sprite: h.objects.addChild(new PixiSprite({ texture: h.atlas.get(`wall:${k}`, () => wallSprite(k)).texture, zIndex: 8e5 + ((i * 5 + j * 11) % 9) })), x: i * WALL.wide * 0.5 + ((j * 37) % 23) + Math.sin(j * 1.3) * 16, y: j * WALL.tall * 0.42 }); }
+    }
     this.moon?.destroy(); this.moon = null;
     if (shot?.moon) { const [a, b, z] = shot.moon, e = h.atlas.get("moon", moonSprite, { tint: 4 }); this.moon = h.objects.addChild(new PixiSprite({ texture: e.texture, zIndex: 9e5, x: Math.round((a - b) * TILE) - e.ax, y: Math.round(((a + b) / 2) * TILE - z) - e.ay })); }
     this.step(0, true);
@@ -125,7 +134,7 @@ export class Theatre {
         if ((v.wake -= dt) <= 0) { v.wake = 0.34; h.life.splash(v.a - v.b - (da - db) / (d || 1) * 24, (v.a + v.b) / 2 - ((da + db) / 2 / (d || 1)) * 24); }
       } else if (spec.dive && beat % 5 === 0) h.life.splash(v.a - v.b + Math.sin(beat) * 20, (v.a + v.b) / 2 + 4);
       const turn = spec.small ? v.dir % 4 < 2 && v.dir % 2 === 0 ? v.dir / 2 : Math.abs(Math.cos((v.dir * Math.PI) / 4)) > 0.7 ? 0 : 1 : 0;
-      const e = spec.small ? h.atlas.get(`jukung:${turn}`, () => def("jukung").draw({ variant: 1, frame: 0, facing: turn, lit: false, winter: false })) : h.atlas.get(`boat:${v.dir}`, () => boatSprite(v.dir, DIRECTIONS));
+      const e = spec.small ? h.atlas.get(`jukung:${turn}`, () => def("jukung").draw({ variant: 1, frame: 0, facing: turn, lit: false, winter: false })) : h.atlas.get(spec.load ? `cargo:${v.dir}:food` : `boat:${v.dir}`, () => boatSprite(v.dir, DIRECTIONS, spec.load ? "food" : undefined));
       v.sprite.texture = v.low ? h.crop(e, `boat:${v.dir}`, Math.round(v.low * 1.6)) : e.texture;
       v.sprite.position.set(Math.round(v.a - v.b) - e.ax, Math.round((v.a + v.b) / 2) + Math.round(wave) - e.ay);
       v.sprite.zIndex = v.a + v.b;
@@ -139,6 +148,12 @@ export class Theatre {
       l.sprite.texture = e.texture;
       l.sprite.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2 - (h.height(a, b) ?? 0) - z) - e.ay);
       l.sprite.visible = l.t > 0;
+    }
+    if (this.wall.length) {
+      // It comes in from the right and stops just before the one who watches it.
+      this.front = still ? 1 : Math.min(1, this.front + dt / 7);
+      const [a, b] = this.shot.at, X = (a - b) * TILE, Y = ((a + b) / 2) * TILE, ease = 1 - (1 - this.front) ** 2;
+      for (const [k, w] of this.wall.entries()) w.sprite.position.set(Math.round(X + 390 - 260 * ease + w.x + (still ? 0 : Math.sin(beat * 0.07 + k) * 3)) - WALL.wide / 2, Math.round(Y + w.y + (still ? 0 : Math.cos(beat * 0.06 + k * 2) * 2)) - WALL.tall / 2);
     }
     if (this.plume) {
       const v = h.world.hills.find((q) => q.crater)!, a = v.a * TILE, b = v.b * TILE, f = still ? 0 : (beat >> 2) % 8, e = h.atlas.get(`plume:${f}`, () => plumeSprite(f));

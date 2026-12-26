@@ -83,6 +83,19 @@ export function plumeSprite(frame: number): Sprite {
   }
   return { bmp, ax: W / 2, ay: H - 2 };
 }
+/** One billow of the wall of ash that comes over the sea. Many of them make the wall. */
+export const WALL = { wide: 104, tall: 96 };
+export function wallSprite(frame: number): Sprite {
+  const { wide: W, tall: H } = WALL, bmp = new Bitmap(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const u = (x - W / 2) / (W / 2), v = (y - H / 2) / (H / 2), n = fbm((x + frame * 57) / 17, (y + frame * 31) / 15, 171);
+    if (Math.hypot(u, v) + (n - 0.5) * 0.8 > 0.86) continue;
+    // Lit from the top left, and black underneath.
+    const l = 0.42 - u * 0.24 - v * 0.34 + (n - 0.5) * 1.1 + (fbm((x + frame * 9) / 6, y / 6, 173) - 0.5) * 0.5;
+    bmp.set(x, y, stone[Math.max(0, Math.min(3, Math.floor(l * 4)))]);
+  }
+  return { bmp, ax: W / 2, ay: H / 2 };
+}
 /** One of the small lights of the lantern, seen up close. */
 export function moteSprite(frame: number): Sprite {
   const bmp = new Bitmap(7, 7);

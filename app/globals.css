@@ -306,6 +306,9 @@ button.aim.matter { color: #f7c878; }
 .crew.port .pick button[aria-pressed="true"] { background: #c43a30; color: #fff5e0; }
 .port dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; margin: 8px 0 10px; }
 .port dd { margin: 0; text-align: right; }
+/* Always in reach, however long the list above it is. */
+.port .send { position: sticky; bottom: -12px; z-index: 1; margin: 0 -8px; padding: 8px 8px 12px; background: linear-gradient(transparent, #1d3029 10px); }
+.port .send .go { flex: 1; }
 
 /* --- levels --- */
 .purse.level { position: relative; }

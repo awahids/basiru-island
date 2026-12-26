@@ -490,7 +490,7 @@ export const ID: Record<string, string> = {
   "Goods harbour": "Pelabuhan barang", "Send goods": "Kirim barang", "Sailor": "Pelaut", "Cargo boat": "Perahu barang",
   "Takes goods from the harbour to one island at a time. The freight is the wage": "Mengantar barang dari pelabuhan, satu pulau sekali jalan. Upahnya dari ongkos kirim",
   "Send goods to the other islands": "Kirim barang ke pulau lain",
-  "{n} of {all} sailors here": "{n} dari {all} pelaut di sini",
+  "no sailor yet": "belum ada pelaut", "{n} of {all} sailors here": "{n} dari {all} pelaut di sini",
   "Loading in the harbour": "Memuat barang di pelabuhan", "On the way there": "Berlayar ke sana", "Unloading": "Membongkar muatan", "On the way home": "Berlayar pulang",
   "Home in {time}": "Pulang dalam {time}", "The first is home in {time}": "Yang pertama pulang dalam {time}",
   "{s} s": "{s} dtk", "{m} min {s} s": "{m} mnt {s} dtk", "{n} hours": "{n} jam", "{time} by sea": "{time} lewat laut",
