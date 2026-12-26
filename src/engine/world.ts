@@ -1,4 +1,5 @@
-import type { ItemId } from "../art/registry";
+import { TILE } from "../art/iso";
+import { def, footprintOf, type ItemId } from "../art/registry";
 import { fbm, hash, noise } from "../art/noise";
 
 export const enum Mat { Water, Sand, Grass, Path, Plaza, Paddy, Rock, Snow, Savanna, Mud }
@@ -548,8 +549,19 @@ function archipelago(old: World): World {
   next = 9 * LATER;
   for (const [id, p] of props) if (["bush", "rocks", "flowers", "cedar"].includes(p.item) && Math.abs(p.a - MUSALA_AT.a - 1) < 4 && Math.abs(p.b - MUSALA_AT.b) < 3) props.delete(id);
   add("musala", MUSALA_AT.a, MUSALA_AT.b, 0, 1); add("fox", MUSALA_AT.a + 2.6, MUSALA_AT.b - 2.2, 0, 1);
+  // The road goes round the farmhouse by the market, and no house stands on a road or in a field.
+  for (let a = 52; a < 63; a++) for (const b of [72, 73]) if (b === 72 || a < 58) w.mat[b * w.size + a] = Mat.Path;
+  for (const p of props.values()) if (isHouse(p.item)) {
+    const f = footprintOf(p.item, p.facing), under: number[] = [];
+    let ground: number = Mat.Grass;
+    for (let j = Math.floor(p.b + (f.b0 - 5) / TILE); j <= Math.floor(p.b + (f.b1 + 5) / TILE); j++) for (let i = Math.floor(p.a + (f.a0 - 5) / TILE); i <= Math.floor(p.a + (f.a1 + 5) / TILE); i++) { const m = w.mat[j * w.size + i]; if (OPEN.has(m)) under.push(j * w.size + i); else if (m === Mat.Savanna) ground = m; }
+    for (const k of under) w.mat[k] = ground;
+  }
   return w;
 }
+/** Ground that stays open: no house on a road or in a rice field. Gates may stand over a road. */
+export const OPEN: ReadonlySet<number> = new Set([Mat.Path, Mat.Paddy]);
+export const isHouse = (item: ItemId): boolean => { const { category } = def(item); return category === "Public" || (category === "Houses" && item !== "torii" && item !== "gapura"); };
 /** The musala of the first island, beside the path across from the market. */
 export const MUSALA_AT = { a: 42.8, b: 66.2 };
 /** The other lantern of the story. */

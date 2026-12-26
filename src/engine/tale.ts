@@ -2,6 +2,7 @@ import { t as tr } from "../lang";
 import { rulePages, type RuleScene } from "./rule";
 import { ashAim, ashOn, ashPages, ashScene, type AshScene } from "./ash";
 import { fourAim, fourPages, fourScene, past, type FourScene } from "./four";
+import { yearAim, yearPages, yearScene, type YearScene } from "./years";
 import { BOAT_PRICE, type PersonId, type Story } from "./story";
 
 /** The main story. Four people each hold one side of a question; the player's answer becomes a long-term aim. */
@@ -37,6 +38,8 @@ export function talkScene(s: Story, id: PersonId): SceneId | null {
   if (ash && !ash.startsWith("hello:")) return ash;
   const four = fourScene(s, id);
   if (four || ash) return four ?? ash;
+  const year = yearScene(s, id);
+  if (year) return year;
   if (id === "yuki" && t.step === 1) return "welcome";
   if (lightReady(s, id)) return `light:${id}`;
   if (id === "kenji" && !s.boat) return "boat";
@@ -70,10 +73,10 @@ export const objective = (t: Tale): string =>
     : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 /** What the whole story asks for now, whichever part it is in. */
-export const goal = (s: Story): string => { const a = ashOn(s) ? ashAim(s.ash) : fourAim(s); return a ? tr(a.text, a.vars) : objective(s.tale); };
+export const goal = (s: Story): string => { const a = ashOn(s) ? ashAim(s.ash) : fourAim(s); if (a) return tr(a.text, a.vars); const y = yearAim(s); return y ? tr(y) : objective(s.tale); };
 
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene | FourScene;
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene | FourScene | YearScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -138,9 +141,9 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
-type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene>;
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "years">): Page[] =>
+  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s.rule) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene>;
 function written(id: TaleScene, t: Tale): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }
@@ -148,7 +151,7 @@ function written(id: TaleScene, t: Tale): Page[] {
     case "rank:1": return said("yuki",
       "Kenji repainted the board at the pier this morning. It used to say hamlet. Now it says village, and the paint is still wet.",
       "Word gets around. A weaver called Laila has taken the room beside the storehouse. She brought a loom and no furniture.",
-      "There's space for four more hands now. And the old men want a berugak: a floor, a roof, and nothing to do. You'll find it under Build.");
+      "There's space for more hands now, if you build them houses. And the old men want a berugak: a floor, a roof, and nothing to do. You'll find it under Build.");
     case "rank:2": return said("kenji",
       "Two ships this morning, and neither of them was lost. They asked for the harbour. I said, you're standing in it.",
       "A man called Daeng came off the second one with a ledger under his arm. He says a port without a harbour master is only a beach with opinions.",

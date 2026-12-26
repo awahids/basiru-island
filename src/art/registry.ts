@@ -2,8 +2,8 @@ import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lant
 import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
-import { bookSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, sacksSolids, TABLE, tableSolids, troughSolids, umbrellaSolids, wreckSolids } from "./props";
-import { FARMHOUSE, farmhouseSolids, KURA, kuraSolids } from "./house";
+import { bookSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
+import { FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
@@ -25,6 +25,8 @@ export type SpriteDef = {
   scatter?: number;
   /** A public work: designs are the building stages, and the last one is the finished building. */
   work?: true;
+  /** Comes with the story and is never offered in Build. */
+  gift?: true;
   /** Must be bought once with coins before it can be placed. */
   price?: number;
   /** What the island must have become before it can be placed: 1 a village, 2 a harbour town. */
@@ -69,6 +71,7 @@ const work = (name: string, f: Footprint, tall: number, done: (lit: boolean) => 
 const JETTY_BOX: Footprint = { a0: -JETTY_WIDE, a1: 80 + JETTY_WIDE, b0: -JETTY_WIDE, b1: 244 + JETTY_WIDE + 8 };
 const drawJetty = (): Sprite => render(jettySolids(), 330, 210, 270, 24);
 const crate = (a: number, b: number, h: number): Solid => box(a - 4, a + 4, b - 4, b + 4, 0, h, (p, q, z, f) => (Math.abs((f === "left" ? p - a : q - b)) > 3 || z > h - 1.2 || z < 1 ? R.wood[f === "top" ? 4 : 3] : R.wood[f === "left" ? 2 : 1]));
+const log = (a: number, b: number, z: number): Solid => box(a, a + 30, b, b + 3.4, z, z + 3.6, (x, _y, _z, f) => (f === "right" ? R.wood[4] : f === "top" ? R.bark[3] : R.bark[Math.floor(x / 5) % 3 ? 2 : 1]));
 const paving = (r: number): Solid => box(-r, r, -r, r, 0, 0.8, (a, b) => (Math.hypot(a, b) > r ? 0 : Math.floor(a / 6 + 50) % 2 === Math.floor(b / 6 + 50) % 2 ? R.stone[3] : R.stone[2]));
 const F = SHRINE.frontage / 2, D = SHRINE.depth / 2;
 
@@ -101,6 +104,8 @@ export const REGISTRY = {
   market: work("Market hall", slab(MARKET.F * 2, MARKET.D * 2, 3), MARKET.tall, marketSolids, [{ a: 0, b: 19, z: 18, r: 56 }, { a: -21, b: 19, z: 18, r: 30 }]),
   school: work("School", slab(FARMHOUSE.frontage + 12, FARMHOUSE.depth, 14), 62, (lit) => [...farmhouseSolids(0, lit), ...flagSolids(-31, 28)], [{ a: 9, b: 22, z: 12, r: 44 }]),
   lighthouse: work("Lighthouse", round(LIGHTHOUSE.r), LIGHTHOUSE.tall, lighthouseSolids, [{ a: 0, b: 0, z: 74, r: 110 }]),
+  /** Goro's inn on the first island: staked out, half up, then as it was agreed. It comes with the story; nobody else builds one. */
+  inn: built("Goro's inn", "Houses", slab(INN.frontage + 4, INN.depth + 6, 6), INN.tall, (v, lit) => (v < 2 ? [...siteSolids(INN.frontage / 2, INN.depth / 2, v, 52), ...[0, 1, 2, 3].map((k) => log(-14 + (k % 2) * 3, 27 + (k % 2) * 1.5, k > 1 ? 4 : 0))] : innSolids(v - 2, lit)), { variants: 4, gift: true, lights: [{ a: -20, b: 28, z: 18, r: 56 }, { a: 20, b: 28, z: 18, r: 56 }, { a: 0, b: 28, z: 40, r: 46 }] }),
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
   musala: built("Musala", "Houses", slab(MUSALA.F * 2, MUSALA.D * 2, 6), MUSALA.tall, (_v, lit) => musalaSolids(lit), { lights: [{ a: 0, b: 21, z: 18, r: 74 }, { a: -12, b: 21, z: 18, r: 50 }] }),
   warung: built("Eating house", "Houses", slab(WARUNG.F * 2, WARUNG.D * 2), 44, (_v, lit) => warungSolids(lit), { lights: [{ a: 0, b: 0, z: 16, r: 60 }], smoke: { a: -10, b: -12, z: 38 }, solid: [{ a0: -21, a1: 21, b0: -WARUNG.D, b1: 1 }, { a0: -25, a1: -3, b0: 1, b1: 9 }, { a0: 3, a1: 25, b0: 1, b1: 9 }] }),
@@ -137,6 +142,9 @@ export const REGISTRY = {
   cart: built("Seed cart", "Story", slab(48, 18), 44, () => cartSolids(), { solid: [] }),
   trough: built("Rice trough", "Story", slab(42, 10), 40, () => troughSolids(), { solid: [] }),
   wreck: built("Driftwood", "Story", round(9), 22, (v) => wreckSolids(v), { variants: 2, solid: [] }),
+  rope: built("Rope", "Story", slab(40, 6), 20, () => ropeSolids(), { solid: [] }),
+  tent: built("Tent", "Story", slab(30, 26), 36, (_v, lit) => tentSolids(lit), { solid: [], lights: [{ a: 16, b: 0, z: 6, r: 26 }] }),
+  wash: built("Washing line", "Story", slab(44, 4), 30, (v) => washSolids(v), { variants: 2, solid: [] }),
   ribbon: built("Ribbon", "Story", round(5), 24, () => ribbonSolids(), { facings: 1, solid: [] }),
   book: built("The old book", "Story", round(7), 22, () => bookSolids(), { solid: [] }),
   umbrella: built("Umbrella", "Story", round(8), 30, () => umbrellaSolids(), { facings: 1, solid: [], shades: undefined }),

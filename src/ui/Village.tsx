@@ -6,6 +6,7 @@ import { villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, type FishId } from "../art/fish";
 import { BOAT_PRICE, hint, KEEPERS, needText, PEOPLE, PERSON_IDS, requestOf, sale, type PersonId } from "../engine/story";
 import { answers, ashOn } from "../engine/ash";
+import { leads, yearAim, yearAnswers, yearOf } from "../engine/years";
 import { REEL, retold } from "../engine/reel";
 import { fourAim, fourAnswers, past } from "../engine/four";
 import { aim, goal, isHere, objective, REASONS, scene, SIDES } from "../engine/tale";
@@ -105,19 +106,20 @@ export function Aim({ onClick }: { onClick: () => void }) {
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act || !story.tale.step) return null;
   const who = act.matter()?.who;
-  const a = ashOn(story) || fourAim(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
+  const a = ashOn(story) || fourAim(story) || yearAim(story) || (story.tale.chapter && story.tale.chapter < 8) ? null : aim(story, act.placed());
   return <>{who && <p className="glass aim matter" role="status">{t("A matter waits: talk to {name}", { name: t(PEOPLE[who].name) })}</p>}<button className="glass aim" onClick={onClick} aria-label={`${t("Journal")}: ${goal(story)}`}>{goal(story)}{a && <b> {a.have}/{a.need}</b>}</button></>;
 }
 function Journal() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), { tale } = story, a = act && aim(story, act.placed());
   return (
     <>
-      <h2>{t("Journal")}</h2>
+      <h2>{t("Journal")} <small>{t("Year {n}", { n: yearOf(story) })}</small></h2>
       <p>{tale.reason ? <>{t("I get up in the morning")} <b>{t(REASONS[tale.reason].say).replace(/^./, (c) => c.toLowerCase())}</b>. {a ? t("{have}/{need} {unit} since then.", { ...a, unit: t(REASONS[tale.reason].unit) }) : t("Sayo would be proud. The days are yours now.")}</> : <>{objective(tale)}. {tale.step === 2 && t("Do each person two favours.")}{tale.step === 3 && t("It stands by the shrine, and waits for evening.")}</>}</p>
       {tale.reason && tale.chapter < 8 && <p>{objective(tale)}. {tale.chapter === 2 && !story.boat && t("It costs {n} coins.", { n: BOAT_PRICE })}</p>}
-      {(ashOn(story) || fourAim(story)) && <p className="matter">{goal(story)}.</p>}
+      {(ashOn(story) || fourAim(story) || yearAim(story)) && <p className="matter">{goal(story)}.</p>}
       {story.ash.at !== "calm" && !!answers(story).length && <><h2>{t("The ash year")}</h2><ul className="voices">{answers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
       {!!fourAnswers(story).length && <><h2>{t("Four seasons")}</h2><ul className="voices">{fourAnswers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
+      {!!yearAnswers(story).length && <><h2>{t("The years after")}</h2><ul className="voices">{yearAnswers(story).map((a) => <li key={a}>{t(a)}</li>)}</ul></>}
       <ul className="lights">{KEEPERS.map((id) => <li key={id} data-on={tale.lights.includes(id)}><i aria-hidden="true" />{t(tale.lights.includes(id) ? SIDES[id]! : PEOPLE[id].name)}</li>)}</ul>
       <div className="chips"><button onClick={() => act?.read("letter")}>{t("Read the first letter")}</button>{tale.reason && <button onClick={() => act?.read("lit")}>{t("The second")}</button>}{tale.chapter > 1 && <button onClick={() => act?.read("view")}>{t("The notebook")}</button>}{story.ash.at === "done" && <button onClick={() => act?.read("ash:after")}>{t("Her last letter")}</button>}{past(story.four, "done") && <button onClick={() => act?.read("four:eid")}>{t("The day of the feast")}</button>}</div>
     </>
@@ -188,11 +190,11 @@ export function Council() {
   const made = NODE_IDS.filter((id) => rule.picks[id]);
   return (
     <section className="glass panel bag council" id="council" aria-label={t("The island council")}>
-      <h2>{t("The island council")} <small>{t("Year {n}", { n: rule.term })}</small></h2>
+      <h2>{t("The island council")} <small>{t("Year {n}", { n: yearOf(story) })}</small></h2>
       <ul className="meters">{METERS.map((m) => <li key={m} data-level={level(rule[m])}><Icon name={METER_ICONS[m]} /><span>{t(METER_NAMES[m])}</span><i><b style={{ width: `${rule[m]}%` }} /></i><output>{rule[m]}</output></li>)}</ul>
       {rule.end
-        ? <><p>{t({ again: "The seal is yours for another year.", lost: "Ren leads the island now. You mend what breaks.", rich: "You still lead. The island is rich, and quieter than it was.", council: "Seven houses share the seal. They argue every week, and it works." }[rule.end])}{rule.end !== "council" && <> {t("{yes} of {all} votes", { yes: rule.votes, all: PEOPLE_COUNT })}.</>}</p>
-          <div className="row2"><button onClick={act?.lead}>{t(rule.end === "lost" || rule.end === "council" ? "Stand again next year" : "Lead for another year")}</button></div></>
+        ? <><p>{leads(story) ? t(leads(story)!) : <>{t({ again: "The seal is yours for another year.", lost: "Ren leads the island now. You mend what breaks.", rich: "You still lead. The island is rich, and quieter than it was.", council: "Seven houses share the seal. They argue every week, and it works." }[rule.end])}{rule.end !== "council" && <> {t("{yes} of {all} votes", { yes: rule.votes, all: PEOPLE_COUNT })}.</>}</>}</p>
+          <p>{t("No year comes twice. What happens next comes with the story: see the journal.")}</p></>
         : <><p>{t("If they voted today: {n}%", { n: support(rule) })}</p>
           <p className="matter">{!matter ? t("The island is quiet for now.") : matter.who ? t("A matter waits: talk to {name}", { name: t(PEOPLE[matter.who].name) }) : t("Something is in the air. Stay on the home island.")}</p>
           <div className="chips"><button onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>

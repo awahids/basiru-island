@@ -1,4 +1,4 @@
-import { box, gableRoof, type Solid } from "./iso";
+import { box, decal, gableRoof, type Solid } from "./iso";
 import { cell } from "./noise";
 import { R } from "./palette";
 import { tileCourses } from "./shrine";
@@ -96,5 +96,56 @@ export function kuraSolids(variant: number, lit: boolean): Solid[] {
     box(-F + 1, F - 1, -D + 1, D - 1, 4, top, wall), gable, cover,
     box(-F - 3, F + 3, -2.5, 2.5, top + 16, top + 20, (a, _b, z, f) =>
       f === "top" ? roof[4] : f === "right" ? plaster[2] : z > top + 18.5 ? roof[3] : roof[mod(Math.floor(a), 6) ? 1 : 0]),
+  ];
+}
+
+/** Goro's inn. Design 0 is the big one, white and red under tiles; design 1 the one built on terms, all timber under thatch. */
+export const INN = { frontage: 88, depth: 46, low: 21, high: 18, tall: 96 };
+export function innSolids(design: number, lit: boolean): Solid[] {
+  const { stone, wood, plaster, roof, paper, bark, lacquer, maple } = R, plain = design === 1, F = INN.frontage / 2, D = INN.depth / 2, floor = 6, z1 = floor + INN.low, F2 = F - 9, D2 = D - 6, z2 = z1 + 4, top = z2 + INN.high;
+  const screens = (u: number, h: number, left: boolean): number => (Math.floor(u) % 5 === 4 || Math.floor(h) % 6 === 5 ? wood[lit ? 2 : left ? 1 : 0] : lit ? paper[left ? 2 : 1] : plaster[left ? 4 : 2]);
+  const skin = (u: number, h: number, left: boolean): number => (plain ? wood[mod(Math.floor(u), 5) === 0 ? (left ? 1 : 0) : left ? 2 : 1] : plaster[left ? 3 : 1]);
+  const post = (left: boolean) => (plain ? bark[left ? 1 : 0] : lacquer[left ? 2 : 1]);
+  const ground: Solid["paint"] = (a, b, z, f) => {
+    const h = z - floor, left = f === "left", u = left ? a + F : b + D;
+    if (f === "top") return wood[3];
+    if (mod(u, 14.6) < 1.8 || h < 1.5 || h > INN.low - 2.5) return post(left);
+    // The way in, under a short curtain.
+    if (left && Math.abs(a) < 8) return h > 11 ? (mod(Math.floor(a + 8), 5) === 4 ? wood[0] : maple[h > 16 ? 3 : 2]) : lit ? paper[1] : bark[0];
+    if (h < 5) return wood[left ? 2 : 1];
+    return left || (b > -14 && b < 14) ? screens(u, h, left) : skin(u, h, left);
+  };
+  const upper: Solid["paint"] = (a, b, z, f) => {
+    const h = z - z2, left = f === "left", u = left ? a + F2 : b + D2;
+    if (mod(u, 11.7) < 1.6 || h > INN.high - 2.5) return post(left);
+    if (h < 6) return skin(u, h, left);
+    return mod(Math.floor(u / 11.7), 2) || !left ? (Math.abs(left ? 0 : b) < 9 ? screens(u, h, left) : skin(u, h, left)) : screens(u, h, left);
+  };
+  const cap = (halfA: number, halfB: number, eave: number, rise: number, flare: number, straw: boolean) => gableRoof({
+    halfA, halfB, rc: 0, eave, rise, flare, tiles: straw ? thatch : tileCourses, edge: straw ? [wood[1], wood[4]] : [roof[0], roof[3]], barge: straw ? [wood[1], wood[2]] : [lacquer[1], lacquer[2]],
+    fringe: (a) => (straw ? wood[mod(Math.floor(a), 3) ? 2 : 1] : mod(Math.floor(a), 4) < 2 ? wood[3] : bark[0]),
+  });
+  const skirt = cap(F + 6, D + 7, z1, 13, plain ? 0 : 0.4, false), roofs = cap(F2 + 6, D2 + 7, top, plain ? 25 : 21, plain ? 0 : 0.8, plain), ridge = top + (plain ? 25 : 21);
+  const gable = (at: number, half: number, z0: number, cover: { top(a: number, b: number): number }): Solid => ({
+    hit(A, B) { const z = at - A, b = B + z; return z >= z0 - 2 && z < cover.top(at, b) - 1 && Math.abs(b) < half ? { z, face: "right" } : null; },
+    paint: (_a, b) => (Math.abs(b) < 1 || Math.abs(Math.abs(b) - 9) < 0.8 ? post(false) : plain ? wood[1] : plaster[1]),
+  });
+  const lantern = (a: number, b: number, z: number): Solid => box(a - 1.8, a + 1.8, b - 1.8, b + 1.8, z, z + 6, (_a, _b, q, f) => (q > z + 5 || q < z + 1 ? bark[0] : f === "top" ? maple[4] : lit ? paper[f === "left" ? 2 : 1] : maple[f === "left" ? 3 : 2]));
+  return [
+    box(-F, F, -D, D, 0, 3, (a, b, _z, f) => (f === "top" ? stone[3] : mod(Math.floor(f === "left" ? a : b), 9) === 0 ? stone[0] : stone[f === "left" ? 2 : 1])),
+    { ...box(-F + 1, F - 1, -D + 1, D + 3, 3, floor, (a, _b, _z, f) => (f === "top" ? wood[mod(Math.floor(a), 6) ? 3 : 2] : wood[f === "left" ? 2 : 1])), dry: true },
+    box(-9, 9, D + 3, D + 8, 0, 2.5, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 2 : 1]),
+    box(-F + 2, F - 2, -D + 2, D - 4, floor, z1 + 1, ground),
+    ...[-F + 4, -29, -14, 14, 29, F - 4].map((a) => box(a - 1, a + 1, D + 0.5, D + 2.5, floor, z1 + 1, (_a, _b, _z, f) => post(f === "left"))),
+    gable(F - 2, D - 2, z1, skirt), skirt,
+    box(-F2, F2, -D2, D2, z2, top + 1, upper),
+    // The balcony all along the front.
+    box(-F2 - 1, F2 + 1, D2, D2 + 5, z2 + 1.5, z2 + 3, (_a, _b, _z, f) => wood[f === "top" ? 3 : f === "left" ? 2 : 1]),
+    decal("b", D2 + 5, (a, z) => (Math.abs(a) > F2 + 1 || z < z2 + 3 || z > z2 + 8.5 ? 0 : z > z2 + 7.3 || mod(Math.floor(a + 100), 6) < 1.4 ? post(true) : 0)),
+    gable(F2 - 1, D2, top, roofs), roofs,
+    box(-F2 - 5, F2 + 5, -2.6, 2.6, ridge - 1, ridge + 3, (a, _b, z, f) => (plain ? (f === "top" ? wood[4] : wood[f === "left" ? 2 : 1]) : f === "top" ? roof[4] : f === "right" ? roof[1] : z > ridge + 1.5 ? roof[3] : roof[mod(Math.floor(a), 6) ? 1 : 0])),
+    // Lamps under the eaves, and the board with the name.
+    ...(plain ? [-21, 21] : [-36, -21, -11, 11, 21, 36]).map((a) => lantern(a, D + 4, z1 - 8)),
+    box(-11, 11, D + 6, D + 7.5, z1 + 0.5, z1 + 7, (a, _b, z, f) => (f === "top" ? wood[4] : f === "right" ? wood[1] : Math.abs(a) > 10 || z < z1 + 1.5 || z > z1 + 6 ? bark[0] : mod(Math.floor(a + 20), 4) < 2 && Math.abs(z - z1 - 3.7) < 1.4 ? plaster[4] : bark[1])),
   ];
 }

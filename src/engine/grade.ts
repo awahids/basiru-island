@@ -1,4 +1,4 @@
-import { ASH_MAP, PALETTE, PALETTE_SIZE, SEASON_MAPS, step, type Season } from "../art/palette";
+import { ASH_MAP, DROUGHT_MAP, PALETTE, PALETTE_SIZE, SEASON_MAPS, step, type Season } from "../art/palette";
 
 export type TimeOfDay = "dawn" | "noon" | "dusk" | "night";
 export type Grade = {
@@ -40,8 +40,8 @@ export function mixGrade(a: Grade, b: Grade, t: number): Grade {
 
 export const PALETTE_ROWS = 9;
 /** Rebuild the lookup rows. The screen can only ever show these colors, whatever the hour. */
-export function writePalette(out: Uint8Array, g: Grade, season: Season, ash = false): void {
-  const map = ash ? ASH_MAP : SEASON_MAPS[season], tint = SEASON_TINT[season];
+export function writePalette(out: Uint8Array, g: Grade, season: Season, land: "ash" | "dry" | null = null): void {
+  const map = land === "ash" ? ASH_MAP : land === "dry" ? DROUGHT_MAP : SEASON_MAPS[season], tint = SEASON_TINT[season];
   const put = (row: number, i: number, rgb: number[]) => {
     const o = (row * PALETTE_SIZE + i) * 4;
     for (let k = 0; k < 3; k++) out[o + k] = Math.max(0, Math.min(255, Math.round(rgb[k] * 255)));

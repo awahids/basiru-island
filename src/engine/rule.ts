@@ -36,7 +36,7 @@ type Node = {
   pages: (r: Rule) => Page[];
   choices?: (r: Rule) => Choice[];
 };
-export const NODE_IDS = ["seal", "budget", "tax", "share", "inn", "storm", "dawn", "shelter", "loan", "boats", "list", "beach", "theft", "night", "hall", "rival", "whom", "count"] as const;
+export const NODE_IDS = ["seal", "budget", "tax", "share", "inn", "storm", "dawn", "shelter", "loan", "boats", "list", "beach", "opening", "theft", "night", "hall", "rival", "whom", "count"] as const;
 export type NodeId = (typeof NODE_IDS)[number];
 
 const p = (from: Page["from"], en: string, id: string): Page => ({ from, text: L(en, id) });
@@ -203,6 +203,22 @@ export const NODES: Record<NodeId, Node> = {
       p("aoi", "The seventh was my brother, Riku. He said, don't look so serious, it's only the next island. Then he gave me his hammer.", "Yang ketujuh adikku, Riku. Dia bilang, jangan serius begitu, cuma pulau sebelah. Lalu dia memberiku palunya."),
     ],
   },
+  opening: {
+    who: null, season: "autumn", hour: 17.6, wait: 40, when: (r) => r.picks.inn === "yes" || r.picks.inn === "terms",
+    pages: (r) => [
+      r.picks.inn === "yes"
+        ? p(null, "Nobody fells ninety-four trees quietly. But now it stands where the cedars meet the beach: two floors, six lamps, and red posts that you can see from the pier.", "Tidak ada yang bisa menebang sembilan puluh empat pohon diam-diam. Tapi sekarang bangunannya berdiri di tepi hutan cedar: dua lantai, enam lampu, dan tiang merah yang kelihatan dari dermaga.")
+        : p(null, "It's smaller than on Goro's drawing. No red, no gold, only timber from the trees that were felled, and a roof of our own straw. By the door hangs a book on a string.", "Lebih kecil dari gambar Goro. Tanpa merah, tanpa emas, hanya kayu dari pohon yang ditebang, dan atap jerami kita sendiri. Di dekat pintu ada buku yang digantung dengan tali."),
+      r.picks.inn === "yes"
+        ? p("goro", "Twenty rooms, hot water, and a view I'd charge for if I knew how. ...I do know how.", "Dua puluh kamar, air panas, dan pemandangan yang akan kutagih kalau aku tahu caranya. ...Aku tahu caranya.")
+        : p("goro", "That's the ledger. Open. On a string. Anyone may read it, and they do, aloud, at breakfast. I've never been so honest in my life. It's exhausting.", "Itu pembukuannya. Terbuka. Digantung. Siapa saja boleh baca, dan memang dibaca, keras-keras, waktu sarapan. Seumur hidup belum pernah aku sejujur ini. Capek sekali."),
+      p("kenji", "My nephew carries the guests' suitcases. He's dropped two. He says good evening to everybody, and also to the posts.", "Keponakanku membawakan koper tamu. Sudah dua yang jatuh. Dia mengucapkan selamat malam kepada semua orang, juga kepada tiang."),
+      r.picks.inn === "yes"
+        ? p("haru", "I've counted again. Ninety-four stumps. Then I counted the lamps. Six. I don't know why I did that.", "Kuhitung lagi. Sembilan puluh empat tunggul. Lalu kuhitung lampunya. Enam. Aku tidak tahu kenapa kulakukan itu.")
+        : p("haru", "Two for every one, that's a hundred and eighty-eight. I've given them all names. One is called Goro. It's the crooked one.", "Dua untuk tiap satu, jadi seratus delapan puluh delapan. Semuanya sudah kuberi nama. Ada yang namanya Goro. Yang bengkok."),
+      p(null, "It gets dark, and somebody lights the lamps. From the pier you can no longer tell where the village ends.", "Hari mulai gelap, dan seseorang menyalakan lampu. Dari dermaga tidak kelihatan lagi di mana kampung berakhir."),
+    ],
+  },
   theft: {
     who: "mika", season: "autumn", wait: 60,
     pages: (r) => [
@@ -302,6 +318,14 @@ export const NODES: Record<NodeId, Node> = {
     },
   },
 };
+
+/** Where Goro builds, on the island as it is at first, and how far he is: 0 staked out, 1 half up, 2 open, 3 open on the island's terms. Null if there is no inn. */
+export const INN_AT = { a: 56, b: 101, facing: 0 };
+export function innOf(r: Rule): 0 | 1 | 2 | 3 | null {
+  const { inn } = r.picks, at = r.node ? NODE_IDS.indexOf(r.node) : NODE_IDS.length;
+  if (inn !== "yes" && inn !== "terms") return null;
+  return at >= NODE_IDS.indexOf("opening") ? (inn === "terms" ? 3 : 2) : at >= NODE_IDS.indexOf("loan") ? 1 : 0;
+}
 
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 const moved = (r: Rule, d: Change): Rule => { const out = { ...r }; for (const m of METERS) out[m] = clamp(r[m] + (d[m] ?? 0)); return out; };

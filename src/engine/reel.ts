@@ -3,6 +3,7 @@ import { STEPS, type AshStep } from "./ash";
 import { FOUR, type FourStep } from "./four";
 import { NODE_IDS, type NodeId } from "./rule";
 import type { Story } from "./story";
+import { over, type YearBeat } from "./years";
 import type { SceneId } from "./tale";
 
 /** Moments of the story that can be watched once more, in the order they happen. `since`: from here on it has been seen. */
@@ -11,6 +12,7 @@ const tale = (id: SceneId, name: string, seen: Moment["seen"]): Moment => ({ id,
 const rule = (id: NodeId, name: string): Moment => ({ id: `rule:${id}`, name, seen: ({ rule: r, ash }) => ash.at !== "calm" || !!r.end || (r.on && (r.node ? NODE_IDS.indexOf(r.node) > NODE_IDS.indexOf(id) : true)) });
 const ash = (id: string, name: string, after: AshStep): Moment => ({ id: `ash:${id}` as SceneId, name, seen: (s) => STEPS.indexOf(s.ash.at) >= STEPS.indexOf(after) });
 const four = (id: string, name: string, after: FourStep): Moment => ({ id: `four:${id}` as SceneId, name, seen: (s) => FOUR.indexOf(s.four.at) >= FOUR.indexOf(after) });
+const year = (id: YearBeat, name: string): Moment => ({ id: `year:${id}`, name, seen: (s) => over(s.years, id) });
 export const REEL: { part: string; moments: Moment[] }[] = [
   { part: L("Grandmother", "Nenek"), moments: [
     tale("letter", L("The first letter", "Surat pertama"), () => true), tale("welcome", L("Yuki at the shrine", "Yuki di kuil"), (s) => s.tale.step > 1),
@@ -20,7 +22,7 @@ export const REEL: { part: string; moments: Moment[] }[] = [
   { part: L("The year as leader", "Tahun memimpin"), moments: [
     rule("seal", L("The seal", "Stempel pulau")), rule("budget", L("Three are waiting", "Tiga orang menunggu")), rule("tax", L("Seven fishermen", "Tujuh nelayan")), rule("inn", L("Ribbons on the trees", "Pita di pohon")),
     rule("storm", L("The night of the flood", "Malam banjir")), rule("dawn", L("The morning after", "Pagi sesudahnya")), rule("shelter", L("The drum in the dark", "Bedug dalam gelap")), rule("loan", L("Mud, and a pen", "Lumpur dan sebuah pena")), rule("boats", L("Two boats, lashed together", "Dua perahu diikat jadi satu")), rule("beach", L("On the sand", "Di atas pasir")),
-    rule("theft", L("Twelve sacks", "Dua belas karung")), rule("night", L("Midnight at the store", "Tengah malam di gudang")), rule("hall", L("Before everyone", "Di depan semua orang")), rule("rival", L("The song of your year", "Lagu tentang tahunmu")), rule("count", L("Forty-one votes", "Empat puluh satu suara"))] },
+    rule("opening", L("Lamps by the cedars", "Lampu di tepi hutan")), rule("theft", L("Twelve sacks", "Dua belas karung")), rule("night", L("Midnight at the store", "Tengah malam di gudang")), rule("hall", L("Before everyone", "Di depan semua orang")), rule("rival", L("The song of your year", "Lagu tentang tahunmu")), rule("count", L("Forty-one votes", "Empat puluh satu suara"))] },
   { part: L("The ash year", "Tahun Abu"), moments: [
     ash("signal", L("Three times dark", "Tiga kali padam"), "salim"), ash("smoke", L("The second sunrise", "Matahari terbit kedua"), "rahman"), ash("noon", L("Dark at noon", "Gelap di tengah hari"), "load"), ash("board", L("The loaded boat", "Perahu bermuatan"), "isamu"), ash("shore", L("The grey shore", "Pantai kelabu"), "palace"),
     ash("udin", L("Udin on the mountain road", "Udin di jalan gunung"), "barn"), ash("kin", L("Two of the same", "Dua yang serupa"), "feed"), ash("exodus", L("Nineteen boats", "Sembilan belas perahu"), "feed"), ash("winter", L("One pot for all", "Satu panci untuk semua"), "spring"), ash("song", L("The other half of the song", "Separuh lagu yang lain"), "spring"),
@@ -28,10 +30,14 @@ export const REEL: { part: string; moments: Moment[] }[] = [
   { part: L("Four seasons", "Empat Musim"), moments: [
     four("cloud", L("Samsu under the bench", "Samsu di bawah bangku"), "naya"), four("night", L("A lesson in the dark", "Pelajaran dalam gelap"), "after"), four("deer", L("The last deer", "Rusa terakhir"), "law"), four("edge", L("Seven deer", "Tujuh rusa"), "rice"),
     four("aunt", L("Drums or tea", "Rebana atau teh"), "yes"), four("wed", L("The wedding", "Pernikahan"), "moon"), four("hilal", L("The new moon", "Bulan baru"), "fast"), four("fast", L("Before the first light", "Sebelum fajar"), "table"), four("iftar", L("The long table", "Meja panjang"), "takbir"), four("takbir", L("The last evening", "Malam takbiran"), "eid"), four("eid", L("The feast", "Lebaran"), "done")] },
+  { part: L("The years after", "Tahun-tahun sesudahnya"), moments: [
+    year("guests", L("Forty guests", "Empat puluh tamu")), year("deed", L("The lowest drawer", "Laci paling bawah")), year("meet", L("Whose beach?", "Pantai siapa?")), year("net", L("Forty windows", "Empat puluh jendela")),
+    year("dry", L("No rain", "Tanpa hujan")), year("jars", L("Empty jars", "Gentong kosong")), year("cloths", L("Washing day on the mountain", "Gunung menjemur kain")), year("pray", L("The bare field", "Di tanah lapang")), year("cloud", L("Cloud!", "Awan!")),
+    year("bench", L("Who comes after?", "Siapa sesudah ini?")), year("letter", L("A line of your own", "Satu baris milikmu")), year("hand", L("Across the table", "Ke seberang meja")), year("small", L("Is there room?", "Masih muat?")), year("steps", L("Four steps", "Empat langkah")), year("rod", L("Old Jiro's rod", "Pancing Pak Jiro")), year("wood", L("A wood in the way", "Terhalang hutan")), year("boat", L("A boat in the morning", "Perahu pagi")), year("quiet", L("Nothing happens today", "Hari ini tidak terjadi apa-apa"))] },
 ];
 /** The story a moment is told with: the player's own, with something in the places that are still empty. */
 export const retold = (s: Story): Story => ({
   ...s, tale: { ...s.tale, reason: s.tale.reason ?? "care", word: s.tale.word ?? "patient" },
-  rule: { ...s.rule, on: true, picks: { storm: "house", boats: "limit", list: "self", theft: "watch", night: "change", ...s.rule.picks }, later: [] },
-  ash: { ...s.ash, picks: { udin: "cart", noon: "half", ...s.ash.picks } }, four: { ...s.four, picks: { teacher: "isamu", dark: "truth", ...s.four.picks } },
+  rule: { ...s.rule, on: true, picks: { inn: "terms", storm: "house", boats: "limit", list: "self", theft: "watch", night: "change", ...s.rule.picks }, later: [] },
+  ash: { ...s.ash, picks: { udin: "cart", noon: "half", ...s.ash.picks } }, four: { ...s.four, picks: { teacher: "isamu", dark: "truth", ...s.four.picks } }, years: { ...s.years, picks: { told: "self", beach: "share", water: "turns", jars: "half", next: "haru", line: "eat", ...s.years.picks } },
 });

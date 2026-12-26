@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import type { Bitmap } from "../src/art/bitmap";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../src/art/grass";
 import { PALETTE_SIZE, R, step } from "../src/art/palette";
-import { def, drawShadow, ITEMS } from "../src/art/registry";
+import { def, drawShadow, ITEMS, footprintOf } from "../src/art/registry";
 import { CHUNK, distance, Terrain, type ChunkBake } from "../src/art/terrain";
 import { JETTY_WIDE, jettyAway, lokaSolids } from "../src/art/works";
 import { CELLS, choose, freshBoard, settled, sow, type Board, type Side } from "../src/engine/dakon";
 import { about } from "../src/engine/herd";
 import { duty, pace, postBy, shiftRate } from "../src/engine/daily";
-import { cue, fasting, fourAim, fourAnswers, fourScene, fourTurn, fourWhere, goodFour, type FourScene } from "../src/engine/four";
+import { cue, fasting, fourAim, fourAnswers, fourScene, fourTurn, fourWhere, freshFour, goodFour, type FourScene } from "../src/engine/four";
 import { answers, ashOn, ashScene, both, freshAsh, goodAsh, landing, LOADS, mayBegin, SIXTH, souls, turn, whereIs, type Ash, type AshScene } from "../src/engine/ash";
 import { goals, mayGrow } from "../src/engine/village";
 import { difference, load, save, setTile } from "../src/engine/edits";
@@ -24,9 +24,11 @@ import { REEL } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
+import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearTurn } from "../src/engine/years";
+import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
 import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
-import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
+import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -161,7 +163,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, ...hands }, tools: { ...freshCrew().tools, ...hands } }, purse = coins, low = 100;
     const ends: string[] = [];
     for (let d = 1; d <= days; d++) {
-      const up = WORK_IDS.filter((w) => isDone(c, w)), site: Site = { up, open: WORK_IDS.find((w) => !up.includes(w)) ?? null, season: (["spring", "summer", "autumn", "winter"] as const)[Math.floor(d / 8) % 4] };
+      const up = WORK_IDS.filter((w) => isDone(c, w)), site: Site = { up, open: WORK_IDS.find((w) => !up.includes(w)) ?? null, season: (["spring", "summer", "autumn", "winter"] as const)[Math.floor(d / 8) % 4], rooms: 4 };
       if (c.food > FEAST + 4) { const r = build(c, site.open, FEAST_STEPS); if (r.steps) c = { ...r.crew, food: r.crew.food - FEAST }; }
       const r = workday(c, purse, site), was = up.length;
       c = r.crew; purse = r.coins + extra;
@@ -177,25 +179,25 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   console.log("crew: works done on days", good.ends.join(" "), "coins", good.purse, "forest", Math.round(good.low), "| greedy forest", Math.round(greedy.low), "| with planter", Math.round(mixed.low));
   assert(good.c.skill.fisher > 100 && skillOf(good.c.skill.fisher) === 3 && poor.c.skill.builder === 0, "only days that were worked count");
   // No tool, no work; and a tool that cannot be mended is gone, while a stocked store keeps it going.
-  const site: Site = { up: [], open: null, season: "spring" }, cut = (tools: number, wood: number, days: number) => { let c: Crew = { ...freshCrew(), food: 40, hands: { ...freshCrew().hands, woodcutter: 2 }, tools: { ...freshCrew().tools, woodcutter: tools } }; const notes = new Set<string>(); for (let d = 0; d < days; d++) { const r = workday({ ...c, food: 40, wood, stone: wood }, 999, site); c = r.crew; r.notes.forEach((n) => notes.add(n)); } return { c, notes }; };
+  const site: Site = { up: [], open: null, season: "spring", rooms: 40 }, cut = (tools: number, wood: number, days: number) => { let c: Crew = { ...freshCrew(), food: 40, hands: { ...freshCrew().hands, woodcutter: 2 }, tools: { ...freshCrew().tools, woodcutter: tools } }; const notes = new Set<string>(); for (let d = 0; d < days; d++) { const r = workday({ ...c, food: 40, wood, stone: wood }, 999, site); c = r.crew; r.notes.forEach((n) => notes.add(n)); } return { c, notes }; };
   assert(cut(0, 9, 3).c.skill.woodcutter === 0 && cut(0, 9, 3).notes.has("tools") && cut(1, 9, 3).c.skill.woodcutter === 3 && cut(2, 9, 60).c.tools.woodcutter === 2);
   // A felled tree is a stump, then a sapling, then a tree, and is forgotten by the save.
   assert.deepEqual([0, SPROUT, GROWN - 1, GROWN].map((d) => guiseOf({ cut: { 7: 5 }, day: 5 + d }, 7, "cedar")), ["stump", "sapling", "sapling", null]);
   assert.equal(guiseOf({ cut: { 7: 5 }, day: 5 }, 7, "rocks"), "rubble"); assert.equal(guiseOf({ cut: {}, day: 0 }, 7, "cedar"), null);
   assert.deepEqual(workday({ ...freshCrew(), day: 20, cut: { 1: 20, 2: 20 - GROWN + 1 } }, 0, site).crew.cut, { 1: 20 });
   // Everything that can be built fits into the small store, and only works of the player's hands cost something.
-  for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || w + s > 0), i); }
+  for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || i === "inn" || w + s > 0), i); }
   assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
 }
 
 // The hamlet grows once it has earned it, step by step, and every rank makes room for four more.
 {
-  const s = freshStory(), site = (n: number): Site => ({ up: WORK_IDS.slice(0, n), open: null, season: "spring" }), helped = (n: number) => ({ ...s, people: { ...s.people, yuki: { ...s.people.yuki, stage: n } } });
+  const s = freshStory(), site = (n: number): Site => ({ up: WORK_IDS.slice(0, n), open: null, season: "spring", rooms: 40 }), helped = (n: number) => ({ ...s, people: { ...s.people, yuki: { ...s.people.yuki, stage: n } } });
   assert(!mayGrow(goals(helped(7), site(2))) && !mayGrow(goals(helped(8), site(1))) && mayGrow(goals(helped(8), site(2))) && !mayGrow(goals({ ...helped(8), rule: { ...s.rule, food: 0, purse: 0 } }, site(2))));
   const village = { ...helped(24), crew: { ...s.crew, rank: 1 as const } };
   assert(!mayGrow(goals(village, site(5))) && mayGrow(goals({ ...village, rule: { ...s.rule, joy: 70 } }, site(5))));
   assert.equal(goals({ ...s, crew: { ...s.crew, rank: 2 } }, site(6)), null);
-  assert.deepEqual([0, 1, 2].map((rank) => beds(site(2), { ...s.crew, rank: rank as 0 | 1 | 2 })), [8, 12, 16]);
+  assert.deepEqual([0, 1, 2].map((rank) => beds(site(2), { ...s.crew, rank: rank as 0 | 1 | 2 })), [8, 16, 24]); assert.equal(beds({ ...site(2), rooms: 6 }, s.crew), 6);
   // A story from before all this: nobody is lost, and what was built still counts.
   const { rank: _r, skill: _s, tools: _t, wear: _w, kit: _i, day: _y, cut: _c, ...crew } = { ...s.crew, hands: { ...s.crew.hands, fisher: 3 } }, { laila: _l, daeng: _d, ...people } = s.people, { dakon: _k, ...did } = s.did;
   store.set("pixel-island-story", JSON.stringify({ ...s, coins: 41, crew, people, did }));
@@ -218,7 +220,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert(Math.abs(worked / real - 1) < 0.01, "the clock must not change what a day earns"); assert(shiftRate(23, false) === 0 && shiftRate(12, true) === 0 && shiftRate(10, false) === 1);
   const seen = new Set([0, 1, 2].flatMap((k) => Array.from({ length: 96 }, (_, i) => duty("hand", i / 4, k)))); for (const d of ["work", "eat", "shop", "pray", "play", "home"] as const) assert(seen.has(d), d);
   // One hunter can go on forever, five empty the woods and then rest; a save from before hunting loads.
-  const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n }, tools: { ...freshCrew().tools, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring" }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
+  const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n }, tools: { ...freshCrew().tools, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring", rooms: 40 }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
   assert(hunt(1).low > 60 && !hunt(1).scarce); assert(hunt(5).low < 20 && hunt(5).scarce); assert(about(80, 13) === 13 && about(15, 13) < 4 && about(0, 13) === 1);
   const s = freshStory(), { hunter: _h, ...hands } = { ...s.crew.hands, fisher: 2 }, { hunter: _j, ...skill } = s.crew.skill, { game: _g, ...crew } = { ...s.crew, hands, skill }; store.set("pixel-island-story", JSON.stringify({ ...s, coins: 55, crew })); const now = loadStory(); assert(now.coins === 55 && now.crew.hands.hunter === 0 && now.crew.hands.fisher === 2 && now.crew.game === 80);
   const w = seededWorld(); for (const item of ["warung", "playground", "shrine", "musala"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);
@@ -357,7 +359,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const tales = ["letter", "welcome", "light:haru", "light:jiro", "light:yuki", "light:mika", "cold", "dim", "question", "lit", "postcard", "sit", "rank:1", "rank:2", "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"];
   const ashes = ["signal", "salim", "smoke", "book", "stones", "noon", "board", "isamu", "shore", "count", "udin", "kin", "exodus", "winter", "song", "thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night", "after", "stay", "home"];
   const fours = ["cloud", "naya", "ask", "night", "after", "rows", "deer", "law", "edge", "rice", "groom", "aunt", "yes", "dish", "wed", "moon", "hilal", "fast", "iftar", "takbir", "eid"];
-  const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`)] as SceneId[];
+  const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`), ...YEARS.slice(0, -1).map((y) => `year:${y}`)] as SceneId[];
   const known = new Set(ids), pictures = new Set<string>(); let pages = 0;
   for (const { moments } of REEL) for (const m of moments) assert(known.has(m.id), `reel: ${m.id}`);
   const some = (list: string[], i: number) => list[i % list.length];
@@ -365,6 +367,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     const s: Story = { ...base, crew: { ...base.crew, rank: (i % 3) as 0 }, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },
       rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), loan: some(["borrow", "refuse", "doors", "none"], i + (i / 4 | 0)), rival: some(["beach", "flood"], i + (i / 3 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
       ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
+      years: { ...base.years, picks: { told: some(["self", "me", "wait"], i), beach: some(["back", "share", "keep"], i + (i / 3 | 0)), water: some(["rice", "wells", "turns"], i), jars: some(["half", "them", "stay"], i + (i / 3 | 0)), next: some(["haru", "naya", "third", "none"], i), line: some(["eat", "open", "bench"], i) } },
       four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
     for (const id of ids) for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, k) => {
       assert(q.text.length > 1 && q.text.length < 300 && !/[{}]|undefined/.test(q.text), `${lang} ${id} ${k} ${q.text.length}: ${q.text}`);
@@ -382,11 +385,45 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   }
   console.log(`stage: ${ids.length} scenes, ${pictures.size} pictures, ${pages} pages looked at`);
 }
+// The years after: every way to the end, each scene once, and the calendar never goes back.
+{
+  let ways = 0;
+  const words2 = new Set<string>();
+  for (const end of ["again", "lost", "rich", "council"] as const) for (const inn of ["yes", "no", "terms"]) for (const boats of ["all", "refuse"]) for (let k = 0; k < 4; k++) {
+    let s: Story = { ...freshStory(), rule: { ...freshRule(), on: true, node: null, end, picks: { inn, boats } }, four: { ...freshFour(), at: "done" }, ash: { ...freshAsh(), at: "done", back: true }, tale: { ...freshTale(), step: 4, reason: "care", chapter: 8 } }, year = 0;
+    const told = new Set<string>();
+    for (let c = yearCue(s); c; c = yearCue(s)) {
+      const id = `year:${c.scene}` as const; assert(!told.has(id), `${id} is told twice`); told.add(id);
+      assert(yearOf(s) >= year); year = yearOf(s);
+      if ("talk" in c.by) { assert.equal(talkScene(s, c.by.talk), id); assert(isHere(s, c.by.talk), `${c.by.talk} is not here for ${id}`); } if ("bring" in c.by) assert.equal(talkScene(s, c.by.to), id);
+      if (!("wait" in c.by || "spring" in c.by)) { setLang("id"); assert(goal(s) && !missing.size, `no aim for ${id}`); }
+      for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, i) => { assert(q.text.length > 1 && q.text.length < 300 && !/[{}]|undefined/.test(q.text) && (q.choices ?? []).every((o) => o.text.length < 95), `${lang} ${id} ${i} ${q.text.length}`); assert(stage(id, i, s, list), `no picture: ${id} ${i}`); if (lang === "id") words2.add(q.text); }); }
+      const ch = scene(id, s).at(-1)!.choices; if (ch) assert.equal(yearTurn(s.years, id), s.years);
+      s = { ...s, years: yearTurn(s.years, id, ch?.[k % ch.length].id) }; assert(goodYears(s.years));
+    }
+    assert(s.years.at === "end" && told.size === YEARS.length - 1 && yearOf(s) === 12 && leads(s) && yearAnswers(s).length === 6); ways++;
+  }
+  // Someone in a second year of leading has it behind them, and an old story goes on where it stood.
+  const { years: _y, from: _f, ...old } = { ...freshStory(), coins: 9, rule: { ...freshRule(2), picks: { tax: "all" } } }; store.set("pixel-island-story", JSON.stringify(old)); const now = loadStory(); assert(now.coins === 9 && now.rule.end === "again" && now.rule.node === null && now.years.at === "guests");
+  console.log(`years after: ${ways} ways to the end, ${YEARS.length - 1} scenes, ${[...words2].join(" ").split(/\s+/).length} Indonesian words`);
+}
 // Numbers in words, and the people counted right for every island.
 {
   setLang("id"); assert.deepEqual([41, 47, 52, 54, 104, 110, 111, 115, 117].map(words), ["empat puluh satu", "empat puluh tujuh", "lima puluh dua", "lima puluh empat", "seratus empat", "seratus sepuluh", "seratus sebelas", "seratus lima belas", "seratus tujuh belas"]);
   setLang("en"); assert.deepEqual([41, 52, 104, 117].map(words), ["forty-one", "fifty-two", "a hundred and four", "a hundred and seventeen"]);
   const s = freshStory(); assert.equal(souls(s), 41); assert.equal(both({ rule: { ...s.rule, picks: { boats: "all" } }, crew: { ...s.crew, rank: 2 } }), 117);
+}
+// The store knows where things came from, and nobody earns by buying and selling.
+{
+  let s = freshStory(); assert.deepEqual(origins(s, "wood"), [0, 6, 0]);
+  s = settle({ ...s, crew: { ...s.crew, wood: 16 } }, 2); s = settle({ ...s, crew: { ...s.crew, wood: 24 } }, 0); assert.deepEqual(origins(s, "wood"), [8, 6, 10]);
+  s = settle({ ...s, crew: { ...s.crew, wood: 12 } }, 1); assert.deepEqual(origins(s, "wood"), [4, 3, 5]); assert(goodLedger(s.from));
+  for (const g of SHARED) assert(BUY[g] > priceOf(g, { up: ["market"], open: null, season: "spring", rooms: 0 }), g);
+}
+// No house of the first island stands on a road or in a field.
+{
+  const w = seededWorld();
+  for (const p of w.props.values()) if (isHouse(p.item)) { const f = footprintOf(p.item, p.facing); for (let y = f.b0; y <= f.b1; y += 4) for (let x = f.a0; x <= f.a1; x += 4) assert(!OPEN.has(w.mat[Math.floor(p.b + y / 16) * w.size + Math.floor(p.a + x / 16)]), `${p.item} ${p.id} stands on a road`); }
 }
 // Keepers go with their building, also when it is turned; and the places written in the engine are the ones the island starts with.
 {

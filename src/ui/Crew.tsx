@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { def } from "../art/registry";
-import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
+import { BUY, origins, SHARED, type Good } from "../engine/stock";
+import { FISH, FISH_IDS, fishSprite } from "../art/fish";
+import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
 import { useStore } from "../store";
 import { Icon, type IconName } from "./icons";
-import { Coin } from "./Village";
+import { Coin, Pixels } from "./Village";
 
 const STORE = { food: ["bowl", "Food"], wood: ["log", "Wood"], stone: ["stone", "Stone"] } as const satisfies Record<string, readonly [IconName, string]>;
 const GOODS = Object.keys(STORE) as (keyof typeof STORE)[];
@@ -32,9 +34,43 @@ function Skill({ days }: { days: number }) {
   return <span className="skill" role="img" aria-label={text} title={text}>{[1, 2, 3].map((k) => <i key={k} data-on={k <= n}>{k === n + 1 && <b style={{ width: `${((days - (SKILL_DAYS[n - 2] ?? 0)) / (SKILL_DAYS[n - 1] - (SKILL_DAYS[n - 2] ?? 0))) * 100}%` }} />}</i>)}</span>;
 }
 
+/** Where the things in a box came from. */
+function From({ good }: { good: Good }) {
+  const story = useStore((s) => s.story), [hands, self, bought] = origins(story, good), parts = [hands && t("{n} from the hands", { n: hands }), self && t("{n} from you", { n: self }), bought && t("{n} bought", { n: bought })].filter(Boolean);
+  return <small>{parts.length ? parts.join(", ") : t("Empty")}</small>;
+}
+/** A box for everything the island keeps. */
+export function StorePanel() {
+  const story = useStore((s) => s.story), { crew, coins, rice, fish } = story, act = useStore((s) => s.act);
+  if (!act) return null;
+  const site = act.site(), cap = room(site);
+  return (
+    <section className="glass panel bag crew" id="store" aria-label={t("Store")}>
+      <h2>{t("Store")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
+      <ul className="boxes">
+        {SHARED.map((g) => <li key={g}>
+          <div><Icon name={STORE[g][0]} /><b>{t(STORE[g][1])}</b><output>{Math.floor(crew[g])}/{cap}</output></div>
+          <i><b style={{ width: `${Math.min(100, (crew[g] / cap) * 100)}%` }} /></i><From good={g} />
+          <div className="chips"><button disabled={coins < BUY[g] || crew[g] + 10 > cap} onClick={() => act.fetch(g)}>{t("Buy 10")} <Coin /> {BUY[g]}</button><button disabled={crew[g] < 10} onClick={() => act.trade(g)}>{t("Sell 10")} <Coin /> {priceOf(g, site)}</button></div>
+        </li>)}
+        <li>
+          <div><Icon name="sickle" /><b>{t("Rice")}</b><output>{rice}</output></div><From good="rice" />
+          <div className="chips"><button disabled={rice < 1 || crew.food >= cap - 1} onClick={act.stock}>{t("5 into the food box")}</button></div>
+        </li>
+        {FISH_IDS.filter((id) => fish[id] > 0).map((id) => <li key={id} className="small"><div><Pixels bmp={() => fishSprite(id).bmp} scale={2} /><b>{t(FISH[id].name)}</b><output>{fish[id]}</output></div><From good={id} /></li>)}
+      </ul>
+      <p>{t("Wood, stone and food are shared: hands work, build and eat from these boxes. Rice and fish are yours, to give away or to sell from your bag.")}</p>
+      {cap < 150 && <p>{t("The shared storehouse, a public work, makes room for 150 of each.")}</p>}
+    </section>
+  );
+}
+export function StorePill({ on, onClick }: { on: boolean; onClick: () => void }) {
+  return <button className="glass purse" aria-label={t("Store")} title={t("Store")} aria-expanded={on} aria-controls="store" aria-pressed={on} onClick={onClick}><Icon name="crate" /></button>;
+}
+
 /** Hired hands, the shared store, and what they build. */
-export function CrewPanel({ close }: { close: () => void }) {
-  const story = useStore((s) => s.story), { crew, coins, rice } = story, act = useStore((s) => s.act), set = useStore((s) => s.set), passing = useStore((s) => s.passing);
+export function CrewPanel({ close, store }: { close: () => void; store: () => void }) {
+  const story = useStore((s) => s.story), { crew, coins } = story, act = useStore((s) => s.act), set = useStore((s) => s.set), passing = useStore((s) => s.passing);
   // Works can be placed or finished while the panel is open.
   const [, again] = useState(0);
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
@@ -45,7 +81,7 @@ export function CrewPanel({ close }: { close: () => void }) {
     <section className="glass panel bag crew" id="crew" aria-label={t("Crew")}>
       <h2>{t(RANKS[crew.rank].name)} <small>{left ? t("Next: {name}", { name: t(RANKS[crew.rank + 1].name) }) : t("Ships come here on purpose")}</small></h2>
       {left && <ul className="meters goals">{left.map((g) => <li key={g.what} data-level={g.have >= g.need ? "high" : "mid"}><span>{t(GOAL[g.what])}</span><i><b style={{ width: `${Math.min(100, (g.have / g.need) * 100)}%` }} /></i><output>{Math.min(g.have, g.need)}/{g.need}</output></li>)}</ul>}
-      {left && <p>{t(crew.rank ? "A harbour town has beds for four more hands, a harbour master, and a town gate to build." : "A village has beds for four more hands, a weaver, and a berugak to build.")}</p>}
+      {left && <p>{t(crew.rank ? "A harbour town has work for 24 hands, a harbour master, and a town gate to build." : "A village has work for 16 hands, a weaver, and a berugak to build.")}</p>}
 
       <h2>{t("Shared store")}</h2>
       <ul className="meters">
@@ -53,10 +89,7 @@ export function CrewPanel({ close }: { close: () => void }) {
         <li data-level={crew.forest < 35 ? "low" : crew.forest < 60 ? "mid" : "high"}><Icon name="tree" /><span>{t("Forest")}</span><i><b style={{ width: `${crew.forest}%` }} /></i><output>{Math.round(crew.forest)}</output></li>
         <li data-level={crew.game < crew.hold ? "low" : crew.game < SHY ? "mid" : "high"}><Icon name="paw" /><span>{t("Wildlife")}</span><i><b style={{ width: `${crew.game}%` }} /></i><output>{Math.round(crew.game)}</output></li>
       </ul>
-      <div className="chips">
-        <button disabled={rice < 1 || crew.food >= cap - 1} onClick={act.stock}>{t("Put in 5 rice")}</button>
-        {GOODS.map((g) => <button key={g} disabled={crew[g] < 10} onClick={() => act.trade(g)}>{t("Sell 10 {thing}", { thing: t(STORE[g][1]).toLowerCase() })} <Coin /> {priceOf(g, site)}</button>)}
-      </div>
+      <div className="chips"><button onClick={store}><Icon name="crate" /> {t("Open the store: buy, sell, and see what came from where")}</button></div>
 
       <h2>{t("Your own tools")}</h2>
       <ul className="works">{(Object.keys(KIT) as KitId[]).map((k) => {
@@ -66,6 +99,7 @@ export function CrewPanel({ close }: { close: () => void }) {
       })}</ul>
 
       <h2>{t("Hands")} <small>{t("{n} of {all} beds", { n, all: beds(site, crew) })}</small></h2>
+      {n >= beds(site, crew) && <p className="matter">{t(site.rooms < MOST[crew.rank] ? "Every bed is taken. Build a beach hut (2 hands), a farmhouse (4) or the workers' lodge (8)" : "There is no more work for now. A bigger place needs more hands")}</p>}
       <ul className="hands">{JOB_IDS.map((j) => <li key={j}>
         <div><b>{t(JOBS[j].name)}</b> <Skill days={crew.skill[j]} /><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small>
           <small className="tool" data-short={crew.tools[j] < crew.hands[j]}>{t("{tool}: {n}, in use {used}", { tool: t(TOOLS[j].name), n: crew.tools[j], used: Math.min(crew.hands[j], crew.tools[j]) })}

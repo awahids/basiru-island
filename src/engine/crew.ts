@@ -17,7 +17,7 @@ export const JOB_IDS = Object.keys(JOBS) as JobId[];
 /** Public works. The player chooses the place; hands and neighbours raise them from wood and stone, step by step. */
 export const WORKS = {
   granary: { wood: 20, stone: 10, steps: 12, gain: "The store holds 150 of each, not 40" },
-  lodge: { wood: 30, stone: 10, steps: 16, gain: "Beds for four more hands" },
+  lodge: { wood: 30, stone: 10, steps: 16, gain: "Room for eight hands" },
   publicWell: { wood: 6, stone: 20, steps: 10, gain: "Farmers bring in half as much again" },
   market: { wood: 32, stone: 16, steps: 16, gain: "The store sells for half as much again" },
   school: { wood: 40, stone: 32, steps: 24, gain: "Everyone gets a quarter more done" },
@@ -92,7 +92,7 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
@@ -110,7 +110,12 @@ export function rateOf(job: JobId, c: Crew, s: Site): number {
 export const isDone = (c: Crew, w: WorkId): boolean => (c.works[w] ?? 0) >= WORKS[w].steps;
 /** 0 staked out, 1 half up, 2 finished. */
 export const stageOf = (c: Crew, w: WorkId): number => (isDone(c, w) ? 2 : (c.works[w] ?? 0) * 2 >= WORKS[w].steps ? 1 : 0);
-export const beds = (s: Site, c: Crew): number => 4 + (s.up.includes("lodge") ? 4 : 0) + c.rank * 4;
+/** How many hands live in a house, by its size. The villagers' own houses do not count; one old house by the musala stands empty from the start. */
+export const ROOMS: Partial<Record<ItemId, number>> = { beachHut: 2, farmhouse: 4, lodge: 8 };
+export const FIRST_HOUSE = 33;
+/** More than this do not find work, however many houses there are: as a hamlet, a village, a harbour town. */
+export const MOST = [8, 16, 24] as const;
+export const beds = (s: Site, c: Crew): number => Math.min(s.rooms, MOST[c.rank]);
 export const room = (s: Site): number => (s.up.includes("granary") ? 150 : 40);
 export const headcount = (c: Crew): number => JOB_IDS.reduce((n, j) => n + c.hands[j], 0);
 
@@ -161,4 +166,4 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
 export const priceOf = (what: "food" | "wood" | "stone", s: Site): number => Math.floor({ food: 12, wood: 22, stone: 30 }[what] * (s.up.includes("market") ? 1.5 : 1));
 
 const amount = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e6;
-export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 20 && amount(c.skill[j]) && amount(c.tools[j]) && amount(c.wear[j])) && [0, 1, 2].includes(c.kit.axe) && [0, 1, 2].includes(c.kit.pick) && amount(c.day) && Object.values(c.cut).every(amount) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);
+export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 30 && amount(c.skill[j]) && amount(c.tools[j]) && amount(c.wear[j])) && [0, 1, 2].includes(c.kit.axe) && [0, 1, 2].includes(c.kit.pick) && amount(c.day) && Object.values(c.cut).every(amount) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);

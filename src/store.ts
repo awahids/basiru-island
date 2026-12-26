@@ -1,4 +1,5 @@
 import type { JobId, KitId, Site } from "./engine/crew";
+import type { Shared } from "./engine/stock";
 import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
@@ -28,8 +29,8 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** What fish fetches here, compared with home. */
   rate(): number;
   newStory(): void;
-  /** Give from the bag to the island, or lead for another term. */
-  give(what: "food" | "purse"): void; lead(): void;
+  /** Give from the bag to the island. */
+  give(what: "food" | "purse"): void;
   /** The matter before the council: who brings it, null if it comes by itself, or none. */
   matter(): { who: PersonId | null } | null;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
@@ -42,7 +43,11 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** Five bundles from the bag into the shared store. */
   stock(): void;
   /** Ten of something out of the store. */
-  trade(what: "food" | "wood" | "stone"): void;
+  trade(what: Shared): void;
+  /** And ten of something into it, for coins. */
+  fetch(what: Shared): void;
+  /** Who lives in a house for hands, or null if it is not one. */
+  lodgers(id: number): { n: number; of: number } | null;
   /** What stands, and what is being built. */
   site(): Site;
   /** The sounds of the congklak board, and how a game ended. */

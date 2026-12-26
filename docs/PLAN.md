@@ -208,6 +208,21 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Faith is shown by what people do for each other. Verses and sayings are paraphrased and kept short, no prayer is acted out, and no call to prayer is played.
 - Every release that seeds objects starts a new block of a million: player ids count on from the end of the last one.
 
+## The years after (fifth part)
+- `years.ts` holds 27 scenes, one per step: a year of guests (whose beach is it?), a year without rain, a year to hand the island on, then one small scene each spring. Same shape as `four.ts`: `yearCue` says what moves a step on, `yearTurn` what it leaves. No scene comes twice, and `yearOf` only goes forward; once all is told it still counts each spring.
+- Leading for another term is gone: it repeated the same year. Saves that were in a second term have it behind them.
+- `drought` swaps the palette (`DROUGHT_MAP`) from the first dry morning until the cloud.
+- `Shot.dry`, and the props `rope`, `tent` and `wash`, exist only for these scenes.
+
+## Goro's inn
+- `inn` is a gift item: it comes with the story (`innOf`), can be moved but not built or taken down. Staked out after the choice, half up after the flood, open from the scene `opening`. Red and tiled if he got his way, timber and thatch on the island's terms. The plot is cleared for good, and the trees around it are felled and grow back.
+- Saves from before had a farmhouse there; `tendInn(true)` puts the inn in its place on load.
+
+## Houses, roads and the store
+- `ROOMS`: beach hut 2, farmhouse 4, workers' lodge 8. One old house (id 33) is theirs from the start; the villagers' own do not count. `MOST` caps the hands by rank: 8, 16, 24. Hands sleep at their own house (`homeOfHand`). Nobody is sent away if a save has more hands than beds.
+- `isHouse` and `OPEN`: no house on a path or in a paddy. `clearRoads` moves those from older saves to the nearest free ground on load. The seeded road goes round farmhouse 31.
+- `stock.ts`: a box for each good, with how much came from the hands, the player and the market. `tell(story, origin)` settles it, so no other code has to know. `BUY` is always above the best selling price; `npm run check` holds that.
+
 ## The stage: every scene is seen as well as read
 
 - Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.

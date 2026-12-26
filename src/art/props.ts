@@ -1,6 +1,6 @@
 import { egg } from "./critters";
 import { Bitmap } from "./bitmap";
-import { box, type Solid, type Sprite } from "./iso";
+import { box, decal, gableRoof, type Solid, type Sprite } from "./iso";
 import { fbm, hash } from "./noise";
 import { R } from "./palette";
 
@@ -94,4 +94,38 @@ export function moonSprite(): Sprite {
   const bmp = new Bitmap(17, 17);
   for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) if (Math.hypot(x - 8, y - 8) < 7.6 && Math.hypot(x - 10, y - 5.6) > 7.4) bmp.set(x, y, paper[3]);
   return { bmp, ax: 8, ay: 8 };
+}
+
+/** A rope between two posts, and a board that says who may pass. */
+export function ropeSolids(): Solid[] {
+  const { wood, paper, bark } = R, sag = (a: number) => 11 - 3 * (1 - (a / 19) ** 2);
+  return [
+    ...[-19, 19].map((a) => box(a - 1.2, a + 1.2, -1.2, 1.2, 0, 14, (_a, _b, z, f) => (z > 12.6 ? wood[4] : wood[f === "left" ? 3 : 1]))),
+    decal("b", 1.4, (a, z) => (Math.abs(a) < 19 && Math.abs(z - sag(a)) < 0.9 ? (Math.floor(a + 40) % 3 ? paper[2] : wood[3]) : 0)),
+    box(-7, 7, 1.6, 2.6, 1.5, 7.5, (a, _b, z, f) => (f !== "left" ? wood[1] : Math.abs(a) > 6 || z < 2.4 || z > 6.6 ? wood[2] : Math.abs(z - 4.6) < 1 && Math.floor(a + 20) % 3 ? bark[0] : paper[3])),
+  ];
+}
+/** White canvas over a pole, with a small flag. */
+export function tentSolids(lit: boolean): Solid[] {
+  const { plaster, paper, wood, maple, bark } = R, F = 15, D = 13, rise = 22;
+  const cloth = gableRoof({ halfA: F, halfB: D, rc: 0, eave: 1, rise, flare: 0, tiles: (a, run) => (Math.floor(a + 60) % 9 === 0 ? plaster[2] : run < 3 ? plaster[2] : plaster[4]), edge: [plaster[1], plaster[3]], barge: [plaster[1], plaster[2]], fringe: () => plaster[1] });
+  const front: Solid = {
+    hit(A, B) { const z = F - 1 - A, b = B + z; return z >= 0 && z < cloth.top(F - 1, b) - 0.5 && Math.abs(b) < D ? { z, face: "right" } : null; },
+    paint: (_a, b, z) => (Math.abs(b) < 4.5 - z * 0.24 ? (lit ? paper[2] : bark[0]) : plaster[Math.abs(b) < 5.6 - z * 0.24 ? 1 : 2]),
+  };
+  return [front, cloth, box(F - 1.6, F - 0.4, -0.6, 0.6, rise, rise + 10, (_a, _b, _z, f) => wood[f === "left" ? 3 : 1]), decal("a", F - 0.2, (b, z) => (b > 0.6 && b < 7 && z > rise + 5 && z < rise + 10 - (b - 0.6) * 0.3 ? maple[3] : 0))];
+}
+/** Everything that is made of cloth, hung out for the fog. */
+export function washSolids(variant: number): Solid[] {
+  const { wood, plaster, maple, roof, lacquer, water } = R, dyes = [[plaster, maple, roof], [lacquer, plaster, water]][variant % 2];
+  return [
+    ...[-21, 0, 21].map((a) => box(a - 1, a + 1, -1, 1, 0, 25, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 3 : 1])),
+    decal("b", 0.4, (a, z) => {
+      const k = Math.floor((a + 21) / 14), u = a + 21 - k * 14, low = 6 + (k % 2) * 4;
+      if (Math.abs(a) > 21 || z > 23.5) return 0;
+      if (z > 22.4) return wood[4];
+      if (u < 1.4 || u > 12.6 || z < low) return z > low - 3 && Math.floor(a + 60) % 5 === 0 && z < low - 1 ? water[4] : 0;
+      return dyes[k % 3][Math.floor(u + z * 0.2) % 5 === 0 ? 2 : 3];
+    }),
+  ];
 }

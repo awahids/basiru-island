@@ -4,6 +4,7 @@ import { ROAD, SIXTH } from "./ash";
 import { postBy, type Stand } from "./daily";
 import { DAM_AT } from "./dam";
 import { NODES, type NodeId, type Rule } from "./rule";
+import { third, type YearBeat } from "./years";
 import type { PersonId, Story } from "./story";
 import type { SceneId } from "./tale";
 import type { Weather } from "./weather";
@@ -47,6 +48,10 @@ export type Shot = {
   moon?: [number, number, number];
   /** Smoke over the mountain. */
   plume?: true;
+  /** The land is parched. */
+  dry?: true;
+  /** Goro's inn is in the picture, in this shape. */
+  inn?: 2 | 3;
   /** Height of the ground it is played on, if not wherever people happen to stand. */
   level?: number;
   petals?: true; shake?: true; wide?: true;
@@ -54,7 +59,7 @@ export type Shot = {
 };
 type Pages = (Shot | 0)[];
 /** 0 keeps the picture of the page before. */
-type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
+type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four" | "years">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
 
 // --- places and people -------------------------------------------------------------------------------------
 const PLAZA: [number, number] = [50.4, 49.8], HEART: [number, number] = [49, 50], HALL: [number, number] = [62.4, 68.6], STORE: [number, number] = [44.6, 84.6], BEACH: [number, number] = [54, 110.4], PIER: [number, number] = [46.6, 111.4];
@@ -200,6 +205,10 @@ const RULE: Record<NodeId, (c: Ctx) => Pages> = {
       : [
         { at: BEACH, cast: [...row(["aoi", 26, 35, 28, 34, 27], 51.8, 109.6, 0.8, 0, { dir: 1 }), ...row([RIKU, 16, 21, 18, 20], 55.6, 111, 0.8, 0, { dir: 5 }), ["me", 54.4, 108.4, { dir: 2 }]] },
         { at: [54.6, 113.4], hour: 17.8, cast: [["aoi", 54.4, 111.8, { dir: 2 }], ["me", 53, 110, { dir: 1 }]], boats: [{ a: 56, b: 116, to: [66, 127], crew: [RIKU, 16, 21, 18], pace: 13 }], sound: "oar" }],
+  opening: ({ r }) => {
+    const front = { at: [56, 104.6] as [number, number], hour: 17.6, inn: (r.picks.inn === "terms" ? 3 : 2) as 2 | 3 }, at: Shot = { ...front, cast: [["goro", 56, 103.7, { dir: 2 }], ["me", 57.4, 105.4, { dir: 5 }], ["kenji", 53.6, 104.4, { dir: 0 }], ["haru", 59.4, 104.2, { dir: 4 }], [RIKU, 54.6, 106, { dir: 7 }], [17, 58.2, 106.4], [34, 55.8, 107], [26, 57.2, 107.4]] };
+    return [{ ...at, petals: true, sound: "drum" }, at, { ...front, cast: [[RIKU, 55, 106.6, { to: [55.8, 103.8], pace: 9, hold: "sacks" }], ["kenji", 57.6, 105.4, { dir: 4 }], ["me", 58.4, 106.2, { dir: 5 }]] }, { ...front, at: [60.4, 104.6], hour: 18, cast: [["haru", 60.4, 104.4, { dir: 6 }], ["me", 61.4, 105.8, { dir: 5 }]], props: r.picks.inn === "terms" ? [["ribbon", 59.6, 105.4]] : [["stump", 59.4, 105.6], ["stump", 61.4, 103.6], ["stump", 59.6, 103.4]] }, { ...at, hour: 20.4, sound: "catch" }];
+  },
   theft: ({ r }) => [
     { at: STORE, cast: [["mika", 44.6, 84, { dir: 2 }], ["me", 45.8, 85.6, { dir: 5 }]], props: [["sacks", 44.4, 86.4, 0]] },
     { at: HALL, cast: [[blamed(r), 63.6, 69.8, { dir: 5 }], ...crowd([16, 17, 34, 19, 20, 35, 21], [61.6, 67.8], 1.8, { dir: 1 })] },
@@ -410,7 +419,76 @@ const FOUR: Record<string, (c: Ctx) => Pages> = {
       : i === 4 ? { at: [m.a + 3.4, m.b + 0.4], cast: [[SAMSU, m.a + 3.2, m.b, { dir: 0, sit: 4 }], [28, m.a + 3.2, m.b + 0.9, { dir: 0, sit: 4 }]] } : i === from.length - 1 ? guests(m, { petals: true, sound: "drum", props: [["longTable", m.a + 5.4, m.b + 5, 0, 0]] }) : i === 5 ? guests(m) : i === 6 ? { ...two("sayo", m.a + 4.6, m.b + 0.6) } : 0)),
 };
 
-const scriptOf = (id: SceneId): ((c: Ctx) => Pages) | undefined => (id.startsWith("rule:") ? RULE[id.slice(5) as NodeId] : id.startsWith("low:") ? () => [LOW[id.slice(4)]] : id.startsWith("ash:") ? BEATS[id.slice(4)] : id.startsWith("hello:") ? BEATS[id] : id.startsWith("four:") ? FOUR[id.slice(5)] : TALE[id]);
+// --- the years after ----------------------------------------------------------------------------------------
+/** Guests: people of the islands in their good clothes. The one with the white gloves comes first. */
+const GLOVES = 20, GUESTS: Who[] = [GLOVES, 34, 35, 16, 19, 21, 17, 26];
+const PEAK_AT: [number, number] = [65, 13.6], EATING: [number, number] = HALL;
+const ropes = (b = 109.2): NonNullable<Shot["props"]> => [["rope", 51.4, b], ["rope", 53.9, b], ["rope", 56.4, b]];
+const tents: NonNullable<Shot["props"]> = [["tent", 52, 106.6], ["tent", 55, 106.2], ["tent", 58, 106.6], ["tent", 53.6, 104.2], ["tent", 56.8, 104]];
+/** Everyone at the eating house. */
+const evening = (front: Actor[], more: Partial<Shot> = {}): Shot => ({ at: EATING, hour: 18.6, props: [["longTable", 62.4, 68.8]], cast: [...front, ...row([17, 34, 19, 26], 60.4, 67.2, 1.3, 0, { dir: 2, sit: 4 }), ...row([35, 20, 28], 60.8, 70.6, 1.3, 0, { dir: 6, sit: 4 })], ...more });
+const DRY: Partial<Shot> = { hour: 13.4, sky: "clear", dry: true };
+const FIVE: Record<YearBeat, (c: Ctx) => Pages> = {
+  guests: ({ r }) => {
+    const has = r.picks.inn === "yes" || r.picks.inn === "terms", arrive: Shot = { at: [48, 112], wide: true, hour: 10, boats: [{ a: 46.5, b: 117, dir: 6 }, { a: 58, b: 126, to: [52, 118], pace: 14, crew: [34, 35] }], cast: GUESTS.map((w, i): Actor => [w, 46.5, 112.8 - i * 0.7, { to: [47 + (i % 3) * 0.7, 107 - i * 0.6], pace: 10, ...(i % 3 === 1 ? { hold: "umbrella" as const } : {}) }]), sound: "oar" };
+    return [has ? arrive : { at: [55, 107.4], hour: 10, props: tents, cast: [...row([GLOVES, 34, 35, 16], 52.4, 108.2, 1.5, 0.2, { dir: 2 }), ["goro", 57.4, 108.6, { dir: 4 }]] },
+      { at: [46.4, 108.8], cast: [["kenji", 45.4, 108.6, { dir: 0 }], ["me", 47.2, 109, { dir: 4 }], [RIKU, 47.4, 107, { dir: 2, hold: "sacks" }]] },
+      { at: FIELD, hour: 11, cast: [["mika", 59.4, 90.2, { dir: 0 }], [GLOVES, 61, 90.8, { dir: 4, hold: "umbrella" }], ["me", 60, 92, { dir: 6 }]] },
+      { at: [54, 109], hour: 18.8, props: [...ropes(), ...(has ? [] : tents)], cast: [["jiro", 53.4, 110.8, { dir: 6 }]] }];
+  },
+  rope: () => { const by: Shot = { at: [54, 110], hour: 10, props: [...ropes(), ["bench", 52.6, 111.6]], cast: [["jiro", 53.4, 110.6, { dir: 0 }], ["me", 55, 110.8, { dir: 4 }]] }; return [by, { ...by, memory: true, cast: [[GLOVES, 54, 108, { to: [57, 108.2], pace: 6, hold: "wreck" }], ["jiro", 53.4, 110.6, { dir: 7 }]] }, { ...by, cast: [["jiro", 52.2, 111, { dir: 2, sit: 4 }], ["me", 53.4, 111, { dir: 2, sit: 4 }]] }]; },
+  deed: () => { const desk: Shot = two("goro", 72.8, 160.4, { hour: 16, props: [["longTable", 73, 161.4], ["book", 73.4, 161]] }); return [desk, { at: FAR, hour: 21, memory: true, boats: [{ a: 110, b: 158, to: [103, 160], crew: ["sayo"], pace: 10, lamp: true }], cast: [["goro", 99, 160, { dir: 0, lamp: true }]], sound: "oar" }, desk, 0]; },
+  sold: () => { const seat = two("sayo", 50.6, 49.4, { hour: 16.4 }); return [seat, { at: [48, 119], hour: 22.6, memory: true, boats: [{ a: 47, b: 117.6, to: [56, 128], crew: ["sayo"], pace: 11, lamp: true, small: true }], sound: "oar" }, { at: BEACH, hour: 6.4, memory: true, cast: [["sayo", 50.6, 110, { to: [57.6, 110.6], pace: 7 }]] }, seat]; },
+  meet: ({ s }) => [
+    evening(s.years.picks.told === "me" ? [["me", 62.4, 66.4, { dir: 2 }], ["jiro", 64.6, 69.6, { dir: 4 }], ["sayo", 64.8, 68.2, { dir: 4, sit: 4 }]] : [["sayo", 62.4, 66.4, { dir: 2 }], ["me", 63.6, 66.4, { dir: 2 }], ["jiro", 64.8, 69.4, { dir: 4 }]]),
+    evening([["mika", 62.4, 66.4, { dir: 2 }], ["me", 65, 68.6, { dir: 4 }], ["sayo", 64.8, 70, { dir: 4, sit: 4 }]]), evening([["haru", 62.4, 66.4, { dir: 2 }], ["me", 65, 68.6, { dir: 4 }], ["mika", 64.8, 70, { dir: 4, sit: 4 }]]), evening([["kenji", 62.4, 66.4, { dir: 2 }], ["me", 65, 68.6, { dir: 4 }], ["mika", 64.8, 70, { dir: 4, sit: 4 }]]),
+    evening([["me", 62.4, 66.2, { dir: 2 }], ["jiro", 65, 69.4, { dir: 5 }], ["mika", 59, 68.6, { dir: 0 }], ["haru", 65, 67.6, { dir: 4 }]])],
+  racks: ({ s }) => {
+    const pick = s.years.picks.beach;
+    if (pick === "back") return [{ at: PIER, hour: 9, props: [["sacks", 45.6, 108.4, 2]], cast: [["mika", 47.2, 107, { to: [46.8, 110.4], pace: 7, hold: "sacks" }], ["jiro", 45, 109.8, { dir: 0 }], ["me", 48.4, 109, { dir: 4 }]] }, { at: [50.6, 49.4], hour: 17, props: [["book", 50.4, 50.2]], cast: [["goro", 49.6, 49.6, { dir: 0 }], ["sayo", 51.4, 49.2, { dir: 4 }], ["me", 50.8, 51, { dir: 6 }]] }];
+    if (pick === "keep") return [{ at: [54, 108.6], props: [["gapura", 54, 107.6], ["rope", 51, 107.6], ["rope", 57, 107.6]], cast: [["kenji", 53, 109.4, { dir: 0 }], ["me", 55.2, 109.6, { dir: 4 }]] }, { at: [54, 108.6], hour: 18.6, props: [["gapura", 54, 107.6], ["rope", 51, 107.6], ["rope", 57, 107.6]], cast: [["jiro", 54, 106, { to: [54, 110.4], pace: 6, hold: "wreck" }]], sound: "place" }];
+    return [{ at: BEACH, hour: 9, props: [["fence", 52, 110.4], ["fence", 55, 110.8]], cast: [["jiro", 53.4, 111, { dir: 0 }], ["me", 54.8, 109.4, { dir: 3 }], ["kenji", 56.6, 110.2, { dir: 4 }]] }, { at: BEACH, hour: 12, props: [["fence", 57, 111]], cast: [["jiro", 50, 110, { to: [56, 110.6], pace: 24, hold: "wreck" }], [GLOVES, 50.2, 111.2, { to: [56, 111.8], pace: 22, hold: "wreck" }]] }];
+  },
+  net: ({ s }) => {
+    const sea = (h: number, n: number): Shot => ({ at: [54, 111], hour: h, cast: [["jiro", 54.4, 112.6, { dir: 6, sit: 3 }], ...GUESTS.slice(0, n).map((w, i): Actor => [w, 51 + i * 0.95, 110.8 - (i % 2) * 0.5, { dir: 2 }])], props: n ? [["rope", 52.6, 111.8], ["rope", 55.2, 111.8]] : [["wreck", 55.6, 112.2, 1]] });
+    const eat: Shot = { at: [54, 109.6], hour: 7, props: [["campfire", 54, 110], ["longTable", 54, 108]], cast: [...crowd([...GUESTS, "jiro", "mika", 28, 25], [54, 110], 2.6, { sit: 4 }), ["me", 56.8, 111.2, { dir: 5 }]] };
+    return [sea(5, 0), { ...sea(5.4, 8), sound: "splash" }, { ...sea(5.6, 8), shake: true, sound: "splash" }, { ...eat, cast: [["goro", 53, 109, { dir: 1 }], ["me", 55, 109.4, { dir: 4 }], ...row(GUESTS.slice(0, 5), 51.6, 111, 1.2, 0, { dir: 2 })] }, { at: [57, 110], hour: 6.6, cast: [["sayo", 53.6, 110, { to: [57, 110.4], pace: 7 }], ["me", 58.4, 109.6, { dir: 4 }], ...(s.years.picks.told === "wait" ? [["jiro", 59, 111, { dir: 4 }] as Actor] : [])] }, { ...eat, petals: true, sound: "catch" }];
+  },
+  dry: () => [{ at: [74, 53.4], ...DRY, cast: [["haru", 73.4, 53.6, { dir: 0, sit: 3 }], [27, 74.8, 54.6, { dir: 5 }]] }, { at: FIELD, ...DRY, cast: [["mika", 59.4, 90.2, { dir: 0 }], ["me", 61, 91.2, { dir: 4 }]] }, { at: POND, ...DRY, cast: [["jiro", 61, 55.8, { dir: 7 }], ["me", 62.4, 54.6, { dir: 3 }]] }, { at: [50.6, 50], hour: 18.8, dry: true, cast: [["me", 50.4, 48.8, { dir: 2 }], ...row([17, 34, 19, 26, 35], 48.8, 51.4, 0.9, 0.2, { dir: 6 })], props: [["fox", 48.4, 52.4], ["fox", 52.8, 52.4]] }],
+  sluice: () => [{ at: [66, 91], ...DRY, cast: [["mika", 65.4, 90.4, { dir: 1 }], ["me", 66.8, 91.6, { dir: 5 }]], props: [["wreck", 66.4, 89.4, 0]] }, 0, 0],
+  jars: () => {
+    const quay: Shot = { at: [47.6, 113], ...DRY, wide: true, boats: [{ a: 46.5, b: 117, dir: 6, small: true }, { a: 51, b: 117.4, dir: 6, small: true }, { a: 42, b: 117.4, dir: 6, small: true }, { a: 48.6, b: 121.4, dir: 6, small: true }, { a: 44, b: 122, dir: 6, small: true }, { a: 53.4, b: 121.8, dir: 6, small: true }], cast: [["siti", 46.5, 112.4, { dir: 6 }], ["udin", 46.5, 114, { dir: 6 }]] };
+    const meet: Shot = { at: [47, 107.8], ...DRY, props: [["fox", 45.4, 109], ["fox", 46.2, 109.6], ["fox", 48.8, 109.4], ["fox", 49.6, 108.6]], cast: [["siti", 46.8, 108.4, { dir: 6 }], ["me", 47.4, 106.4, { dir: 2 }], ["mika", 48.8, 106.6, { dir: 3 }], ...row([22, 35, 34, 16, 21, 26], 44.6, 110.4, 1.05, 0, { dir: 6 })] };
+    return [quay, meet, 0, { ...meet, cast: [["mika", 47.8, 107.2, { dir: 2, hold: "fox" }], ["siti", 46.8, 108.4, { dir: 6 }], ["me", 46, 106.4, { dir: 1 }], ...row([22, 35, 34, 16, 21, 26], 44.6, 110.4, 1.05, 0, { dir: 6 })] }, meet];
+  },
+  cistern: () => { const pit: Shot = { at: [66, 82], ...DRY, props: [["dam", 68.4, 80.6, 1], ["rubble", 64.2, 83.6], ["rubble", 67.6, 84]] }; return [{ ...pit, cast: [["kenji", 65.4, 82, { dir: 0 }], ["me", 66.8, 82.8, { dir: 4 }]] }, { ...pit, cast: [...crowd([22, 35, 17, 34, "udin", 19, 26, "haru", 20, 16], [66, 82], 2.6), ["kenji", 66, 82, { dir: 1, sit: 6 }]], sound: "place" }, { ...pit, cast: [["naya", 65, 81.6, { dir: 1 }], ...row([25, 26, 27, 28, SAMSU], 64.6, 83.4, 0.9, 0.15, { dir: 6 })] }]; },
+  cloths: () => { const top: Shot = { at: PEAK_AT, hour: 21, dry: true, props: [["wash", 63.4, 14.8, 0], ["wash", 66.6, 14.6, 1], ["wash", 65, 16.6, 1]] }; return [{ at: PEAK_AT, hour: 20, dry: true, cast: [["naya", 64.4, 14, { dir: 0, lamp: true }], ["me", 65.8, 14.8, { dir: 4 }]] }, { ...top, cast: [["haru", 62.4, 15.8, { dir: 7, lamp: true }], ["kenji", 67.8, 15.8, { dir: 5, lamp: true }], ["naya", 65, 15, { dir: 2 }]] }, { ...top, hour: 5.8, props: [...top.props!, ["fox", 62.4, 16], ["fox", 64.6, 15.8], ["fox", 67.4, 15.8]], cast: [["me", 65.4, 15.6, { dir: 5 }]], sound: "splash" }, { at: PEAK_AT, hour: 6.4, dry: true, cast: [[SAMSU, 65, 13.6, { dir: 2, sit: 4 }], ["me", 66.2, 14.4, { dir: 4 }]] }]; },
+  pray: () => { const rows: Actor[] = [["hamid", 60, 87.8, { dir: 6 }], ...row(["kenji", 17, "udin", 34, 19], 58, 89.6, 1.05, 0, { dir: 6 }), ...row([35, "haru", 16, "naya", 26, 28], 57.6, 91, 1.05, 0, { dir: 6 }), ...row(["siti", 22, SAMSU, 27, "mika"], 58, 92.4, 1.05, 0, { dir: 6 }), ["buffalo", 60.6, 94.4, { dir: 6 }]], field: Shot = { at: FIELD, hour: 8.5, sky: "clear", dry: true, cast: rows }; return [field, 0, { at: [73.4, 56], hour: 9, dry: true, cast: [["yuki", 72.4, 56.4, { to: [74.6, 55], pace: 5 }]] }, { at: [57.4, 85.6], hour: 10, dry: true, props: [["fox", 57.2, 85.4], ["fox", 58.4, 85.6]], cast: crowd(["hamid", 17, 34, "siti", 22, "haru", "udin"], [57.4, 85.8], 2) }]; },
+  cloud: ({ s, r }) => {
+    const wet: Partial<Shot> = { sky: "rain", hour: 14 }, pick = s.years.picks.jars;
+    return [{ at: [62, 60], hour: 13.6, sky: "clear", dry: true, cast: [[SAMSU, 65.4, 57, { to: [59.6, 63], pace: 34 }]], sound: "drum" }, { at: [57.4, 85.6], ...wet, dry: true, props: [["fox", 56.4, 85.2], ["fox", 57.6, 85.8], ["fox", 58.8, 85.4]], cast: [["me", 57.6, 87, { dir: 6 }], ["haru", 59.6, 86.6, { dir: 5 }]], sound: "splash" }, { at: [66, 82], ...wet, props: [["well", 66, 81.4], ["dam", 68.4, 80.6, 1]], cast: [["kenji", 65.2, 83, { dir: 7 }], ["me", 67, 83.4, { dir: 5 }]] },
+      { at: FIELD, ...wet, cast: [["mika", 59.4, 90.2, { dir: 0 }], ["me", 61, 91.2, { dir: 4 }], ["buffalo", 62.8, 92.4, { dir: 4 }]] }, pick === "stay" ? { at: [50.6, 49.6], ...wet, cast: [["siti", 50, 50, { dir: 0 }], ["me", 51.4, 49.2, { dir: 4 }], ...row([25, 28, 27], 49, 51.4, 0.9, 0, { dir: 6 })] } : { at: [47, 108], ...wet, props: [["fox", 48.4, 108.6]], cast: [["siti", 46.6, 108.4, { dir: 0 }], ["me", 47.8, 107.4, { dir: 3 }]], boats: [{ a: 46.5, b: 116.6, dir: 6, small: true }] },
+      { at: FIELD, ...wet, petals: true, cast: [[SAMSU, 60, 90.8, { dir: 2 }], ...crowd(["haru", "mika", "kenji", 17, 34, 22, "siti", "udin", 26, 19, "naya", r.end ? "ren" : 35], [60, 90.8], 3)], sound: "catch" }];
+  },
+  bench: () => [{ at: [50.6, 49.6], hour: 16.6, petals: true, cast: [["sayo", 50, 49.8, { dir: 2, sit: 4 }], ["me", 51.2, 49.4, { dir: 2, sit: 4 }]] }, 0, { at: [47, 112.6], hour: 6.2, memory: true, cast: [["yuki", 46.5, 112, { dir: 2 }]], boats: [{ a: 46.5, b: 118, to: [50, 131], crew: ["sayo"], pace: 14 }] }, { at: [50.6, 49.6], hour: 17.2, cast: [["sayo", 50, 49.8, { dir: 0, sit: 4 }], ["me", 51.2, 49.4, { dir: 4, sit: 4 }]] }],
+  haru: () => [two("haru", 57, 73.6), { at: STORE, hour: 23.2, memory: true, cast: [["haru", 44.2, 84.4, { to: [45.6, 83.6], pace: 7, hold: "sacks" }]], props: [["sacks", 44.6, 85.6, 1]] }, two("haru", 57, 73.6)],
+  naya: ({ m }) => [two("naya", m.a + 4.4, m.b + 0.6), { at: [m.a + 4, m.b], cast: [["naya", m.a + 3.2, m.b, { dir: 0 }], ...row([25, 26, 27, 28, SAMSU], m.a + 5, m.b - 1.8, 0, 0.9, { dir: 4, sit: 4 })] }, two("naya", m.a + 4.4, m.b + 0.6)],
+  third: ({ s }) => (third(s) === "aoi" ? [{ at: [54, 113.4], hour: 21, memory: true, boats: [{ a: 58, b: 127, to: [54, 117], pace: 12, crew: ["aoi", 28, 26, 35] }] }, two("aoi", 50.6, 104.6, { hour: 18.6 }), 0] : [two("kenji", 44.6, 109), { at: PIER, hour: 7, memory: true, cast: [["kenji", 46.4, 112.6, { dir: 2 }]], boats: [{ a: 47, b: 118, to: [54, 130], crew: [RIKU], pace: 14 }] }, two("kenji", 44.6, 109)]),
+  choose: () => [two("sayo", 50.6, 49.4, { hour: 17.6 }), 0, 0, { ...two("sayo", 50.6, 49.4), hour: 18.4 }],
+  letter: () => [{ at: [50.6, 49.6], hour: 21.4, props: [["longTable", 50.8, 50.4], ["book", 50.6, 50.2], ["paperLantern", 52.6, 49.4]], cast: [["me", 50.6, 49, { dir: 2, sit: 2 }]] }, { at: [47.2, 114.6], hour: 6.2, memory: true, cast: [["yuki", 46.5, 112.8, { dir: 2 }]], boats: [{ a: 50, b: 131, to: [46.5, 118], pace: 14 }] }, { at: [50.6, 49.6], hour: 21.8, props: [["longTable", 50.8, 50.4], ["book", 50.6, 50.2], ["paperLantern", 52.6, 49.4]], cast: [["me", 50.6, 49, { dir: 2, sit: 2, lamp: true }]] }],
+  hand: ({ s, from }) => {
+    const next: Who = s.years.picks.next === "naya" ? "naya" : s.years.picks.next === "third" ? third(s) : "haru", hall = (front: Actor[], more: Partial<Shot> = {}): Shot => evening([...front, ["mika", 59, 68.4, { dir: 0 }], ["jiro", 65.4, 70, { dir: 4, sit: 4 }], ["sayo", 65.4, 68, { dir: 4, sit: 4 }]], more), n = from.length;
+    return from.map((_f, i): Shot | 0 => (i === 0 ? hall([[SAMSU, 62.6, 66.4, { dir: 2 }], ["me", 63.8, 66.6, { dir: 4 }]]) : i < n - 5 ? hall([[next, 62.4, 66.2, { dir: 2 }]], i === n - 6 ? { petals: true, sound: "drum" } : {}) : i === n - 5 ? hall([["me", 61.8, 66.4, { dir: 0 }], [next, 63, 66.2, { dir: 4 }]], { sound: "place" }) : i === n - 4 ? hall([[next, 62.4, 66.2, { dir: 2, hold: "book" }], ["me", 60.8, 66.2, { dir: 0 }]]) : i === n - 3 ? hall([["ren", 62.4, 66.2, { dir: 2 }], [next, 63.8, 66.4, { dir: 4 }]], { motes: [[62.4, 66.2, 14, 64, 63, 44], [62.4, 66.2, 14, 60, 64, 40]] }) : i === n - 2 ? { at: [64.6, 72], hour: 20.4, cast: [["sayo", 64, 72.2, { dir: 0 }], ["me", 65.4, 71.6, { dir: 4 }]] } : { at: HEART, hour: 21, cast: [["me", 49.9, 50, { dir: 3 }]], petals: true, sound: "catch" }));
+  },
+  small: ({ m }) => { const by: Shot = { at: [m.a + 4.4, m.b + 0.6], hour: 10, props: [["bench", m.a + 4.4, m.b + 0.4]] }; return [{ ...by, cast: [[SAMSU, m.a + 5.4, m.b + 1.4, { dir: 5, sit: 3 }], [28, m.a + 4.2, m.b + 0.9, { dir: 1, sit: 7 }]] }, 0, { ...by, cast: [["naya", m.a + 3.2, m.b - 1, { dir: 1 }], ["me", m.a + 3.2, m.b + 1.8, { dir: 0 }], [SAMSU, m.a + 5.2, m.b + 1.2, { dir: 5, sit: 6 }]] }]; },
+  steps: ({ m }) => { const room: Shot = { at: [m.a + 5, m.b + 0.4], hour: 16, cast: [["naya", m.a + 5, m.b - 1.6, { dir: 2 }], ["udin", m.a + 5, m.b + 2.4, { dir: 6 }], [28, m.a + 5, m.b - 1, { to: [m.a + 5, m.b + 0.6], pace: 3 }], ["sayo", m.a + 7, m.b + 0.2, { dir: 4 }]] }; return [room, { ...room, cast: [["naya", m.a + 5, m.b - 1.6, { dir: 2 }], ["udin", m.a + 5, m.b + 2.4, { dir: 6 }], [28, m.a + 5, m.b + 0.4, { dir: 1, sit: 6 }], ["sayo", m.a + 7, m.b + 0.2, { dir: 4 }]] }, 0]; },
+  rod: () => [{ at: POND, hour: 8, cast: [["jiro", 61, 55.8, { dir: 0 }], ["me", 62.4, 54.8, { dir: 4 }]] }, { at: PIER, hour: 9, cast: [["jiro", 46, 111, { dir: 2, sit: 4 }], [27, 47, 112.4, { dir: 2 }], [26, 46.6, 113.4, { dir: 2 }]] }, { at: [50.6, 49.6], hour: 18.6, cast: [["jiro", 50, 50.4, { dir: 7 }], ["me", 51.2, 49.2, { dir: 3 }]] }],
+  wood: () => [{ at: [60.6, 104.6], hour: 10, cast: [["haru", 60.4, 104.2, { dir: 0 }], ["me", 61.6, 105.2, { dir: 4 }]] }, { at: [40, 60], hour: 17.6, cast: [["stag", 38.6, 59, { dir: 1 }], ["deer", 39.8, 58.4, { dir: 1 }], ["fawn", 40.4, 59.2, { dir: 1 }], ["deer", 37.8, 60.4, { dir: 0 }], ["me", 42.4, 61.8, { dir: 5 }]] }],
+  boat: () => [{ at: [47, 112.6], hour: 8.4, boats: [{ a: 54, b: 128, to: [46.5, 117], pace: 20 }], cast: [["me", 47, 109.4, { dir: 2 }], [35, 46.5, 113.4, { to: [46.6, 110.8], pace: 6, hold: "book" }]], sound: "oar" }, { at: [47, 109], hour: 8.6, cast: [["yuki", 45.4, 108.6, { dir: 0 }], ["me", 47, 108.6, { dir: 4 }], [35, 46.6, 110.6, { dir: 6 }]] }, { at: [47, 109], hour: 9, petals: true, cast: [["me", 47, 108.6, { dir: 2 }], [35, 46.6, 110.4, { dir: 6 }], ["yuki", 45.4, 107.8, { to: [46.4, 104], pace: 6 }]] }],
+  quiet: () => [{ at: BEACH, hour: 10, cast: [["me", 54, 110.2, { dir: 2, sit: 4 }]] }, { at: FIELD, hour: 11, cast: [["mika", 59.4, 90.2, { dir: 0 }], ["kenji", 61.2, 91, { dir: 4 }], ["buffalo", 62.8, 92.6, { dir: 3 }]] }, { at: BEACH, hour: 17, cast: [["sayo", 53.4, 110.4, { dir: 2, sit: 4 }], ["me", 54.8, 110.2, { dir: 2, sit: 4 }]] }, { at: [54, 112], hour: 18.6, wide: true, petals: true, cast: [["sayo", 53.4, 110.4, { dir: 2, sit: 4 }], ["me", 54.8, 110.2, { dir: 2, sit: 4 }]] }],
+};
+
+const scriptOf = (id: SceneId): ((c: Ctx) => Pages) | undefined => (id.startsWith("rule:") ? RULE[id.slice(5) as NodeId] : id.startsWith("low:") ? () => [LOW[id.slice(4)]] : id.startsWith("ash:") ? BEATS[id.slice(4)] : id.startsWith("hello:") ? BEATS[id] : id.startsWith("four:") ? FOUR[id.slice(5)] : id.startsWith("year:") ? FIVE[id.slice(5) as YearBeat] : TALE[id]);
 /** The picture for a page, on the island as it was at first; the engine moves it along with its building. `from` and `echo`: who speaks on each page, and the consequences told first. */
 export function stage(id: SceneId, page: number, s: Ctx["s"], pages: readonly { from: string | null }[]): Shot | null {
   const m = MUSALA_AT;
