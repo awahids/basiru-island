@@ -30,7 +30,7 @@ const server = createServer(async (q, r) => {
   const end = (code: number, body?: unknown) => { r.writeHead(code, { "content-type": "application/json", "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*", "access-control-expose-headers": "*" }); r.end(body === undefined ? "" : JSON.stringify(body)); };
   let text = ""; for await (const c of q) text += c;
   if (q.method === "OPTIONS") return end(204);
-  if (at === "/test") { Object.assign(state, JSON.parse(text)); return end(200, state); }
+  if (at === "/test") { const { free, ...rest } = JSON.parse(text); if (free) await pg.query("update public.basiru_saves set free = true where user_id = $1", [WHO[free as keyof typeof WHO]]); Object.assign(state, rest); return end(200, state); }
   if (state.down) return r.destroy();
   if (at === "/auth/v1/authorize") { r.writeHead(302, { location: `${p.get("redirect_to")}?${state.refuse ? "error=access_denied&error_description=no" : `code=${WHO[state.who]}`}` }); return r.end(); }
   if (at === "/auth/v1/token") { const b = JSON.parse(text); return end(200, session(b.auth_code ?? b.refresh_token)); }
@@ -40,7 +40,7 @@ const server = createServer(async (q, r) => {
   const eq = (k: string) => p.get(k)?.replace("eq.", "");
   try {
     let rows: unknown[] = [];
-    if (q.method === "GET") rows = await as(uid, "select data, rev, updated_at from public.basiru_saves where user_id = $1", [eq("user_id")]);
+    if (q.method === "GET") rows = await as(uid, "select data, rev, updated_at, free from public.basiru_saves where user_id = $1", [eq("user_id")]);
     if (q.method === "POST") { await as(uid, "insert into public.basiru_saves (data) values ($1)", [JSON.parse(text).data]); if (state.mute) return r.destroy(); return end(201); }
     if (q.method === "PATCH") { const b = JSON.parse(text); rows = await as(uid, "update public.basiru_saves set data = $1, rev = $2 where user_id = $3 and rev = $4 returning rev", [b.data, b.rev, eq("user_id"), eq("rev")]); if (state.mute) return r.destroy(); }
     end(200, rows);
@@ -104,6 +104,13 @@ else {
   // The login ends by itself: the island waits for the same person.
   for (const k of [...third.kept.keys()]) if (k.startsWith("sb-")) third.kept.delete(k);
   third.play(65); g = await third.open(); assert.equal(g.how, "back"); g = await third.login(g.c, "ani"); assert.equal(g.how, "play"); assert.equal(await g.c.send(), "saved"); assert.equal(third.coins(), 65);
+
+  // An account marked free is so on every device, also without a connection, and nobody else is.
+  assert(!g.c.free()); await pg.query("update public.basiru_saves set free = true where user_id = $1", [WHO.ani]);
+  g = await third.open(); assert(g.c.free()); third.play(66); assert.equal(await g.c.send(), "saved"); assert.equal((await stored("ani")).rev > 1, true);
+  state.down = true; g = await third.open(); assert.equal(g.how, "play"); assert(g.c.free(), "offline too"); state.down = false;
+  again = await phone.open(); assert(!again.c.free(), "budi is not");
+  third.use(); assert(await g.c.logout()); g = await third.open(); assert(!g.c.free(), "a guest is not");
 
   // The table itself: nobody reads or writes someone else's row, and guests nothing at all.
   assert.equal((await as(WHO.budi, "select * from public.basiru_saves where user_id = $1", [WHO.ani])).length, 0);

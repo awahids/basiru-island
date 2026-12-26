@@ -36,8 +36,9 @@ import { calm, change, crisis, decide, freshRule, INN_AT, innOf, NODES, relieve,
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { AWAY, beds, BLOWS, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, priceOf, room, ROOMS, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
+import { AWAY, BLOWS, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
 import { drought, SETTING, YEAR_GAIN, yearCue, yearsMay, yearTurn, type Goods, type YearBeat, type YearScene } from "./years";
+import { free } from "../cloud";
 import { BUY, settle, type Origin, type Shared } from "./stock";
 import { FALLS, HARBOR, hillAt, isHouse, Mat, MUSALA_AT, OPEN, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
@@ -355,6 +356,7 @@ export class Engine {
     for (const id of PERSON_IDS) this.bringHome(id);
     this.herd = new Herd(this.ground, () => { const { sprite, shade } = this.makeBody(); return { sprite, shade }; });
     this.herd.sync([...this.world.props.values()]);
+    if (free()) this.tell(this.story);
     this.catchUp();
     this.showWorks(true);
     this.showCuts();
@@ -709,7 +711,7 @@ export class Engine {
 
   private get story(): Story { return this.store.getState().story; }
   /** `origin`: who brought what is new in the store. */
-  private tell(next: Story, origin: Origin = 1): void { const story = settle(next, origin); this.store.setState({ story }); saveStory(story); }
+  private tell(next: Story, origin: Origin = 1): void { const story = settle(free() ? { ...next, coins: RICH } : next, origin); this.store.setState({ story }); saveStory(story); }
   private toast(text: string): void {
     clearTimeout(this.toastTimer);
     this.store.setState({ toast: { text, key: performance.now() } });
@@ -1461,7 +1463,7 @@ export class Engine {
     for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
     // Little grows in the year of the ash.
     const rooms = this.houses().reduce((n, h) => n + h.of, 0);
-    return { up, open, rooms, season: gloom(this.story.ash) ? "winter" : this.store.getState().season };
+    return { up, open, rooms, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season };
   }
   /** Houses for hands on the first island, oldest first, and how many live in each. */
   private houses(): { prop: Prop; of: number; n: number }[] {
@@ -1473,8 +1475,8 @@ export class Engine {
   private homeOfHand(k: number): Prop | undefined { for (const h of this.houses()) { if (k < h.of) return h.prop; k -= h.of; } return undefined; }
   private hire(job: JobId, n: 1 | -1): void {
     const { story } = this, { crew } = story;
-    if (n < 0 ? !crew.hands[job] : headcount(crew) >= beds(this.site(), crew) || story.coins < FEE || crew.tools[job] <= crew.hands[job]) { this.sound.play("blocked"); return; }
-    this.tell({ ...story, coins: story.coins - (n > 0 ? FEE : 0), crew: { ...crew, at: Date.now(), hands: { ...crew.hands, [job]: crew.hands[job] + n } } });
+    if (n < 0 ? !crew.hands[job] : !mayHire(job, crew, story.coins, this.site())) { this.sound.play("blocked"); return; }
+    this.tell({ ...story, coins: story.coins - (n > 0 ? FEE : 0), crew: { ...crew, at: Date.now(), hands: { ...crew.hands, [job]: crew.hands[job] + n }, tools: { ...crew.tools, [job]: Math.max(crew.tools[job], free() ? crew.hands[job] + n : 0) } } });
     this.sound.play(n > 0 ? "coin" : "pick");
   }
   /** Take wood and stone from the store, or say what is missing. */
@@ -1722,9 +1724,9 @@ export class Engine {
     const { crew } = this.story, { hour, passing, scene: now } = this.store.getState(), dark = gloom(this.story.ash) === 1, fast = fasting(this.story.four);
     if (!now && (this.shift += dt * shiftRate(hour, passing)) >= DAY) { this.shift = 0; this.endDay(); }
     for (const job of JOB_IDS) {
-      const mine = this.hands.filter((h) => h.job === job);
-      for (let k = mine.length; k < crew.hands[job]; k++) this.hands.push({ ...this.makeFolk(this.hands.length, HUB), job });
-      for (const h of mine.slice(crew.hands[job])) { this.dropFolk(h); this.hands.splice(this.hands.indexOf(h), 1); }
+      const mine = this.hands.filter((h) => h.job === job), seen = Math.min(crew.hands[job], SEEN);
+      for (let k = mine.length; k < seen; k++) this.hands.push({ ...this.makeFolk(this.hands.length, HUB), job });
+      for (const h of mine.slice(seen)) { this.dropFolk(h); this.hands.splice(this.hands.indexOf(h), 1); }
     }
     // Samsu's family stayed after the ash year.
     while (this.kids.length < KIDS + (fourMay(this.story) ? 1 : 0)) this.kids.push(this.makeFolk(this.kids.length, HUB));

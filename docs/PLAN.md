@@ -223,6 +223,11 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `isHouse` and `OPEN`: no house on a path or in a paddy. `clearRoads` moves those from older saves to the nearest free ground on load. The seeded road goes round farmhouse 31.
 - `stock.ts`: a box for each good, with how much came from the hands, the player and the market. `tell(story, origin)` settles it, so no other code has to know. `BUY` is always above the best selling price; `npm run check` holds that.
 
+## Accounts without limits
+- `basiru_saves.free`, set by hand in SQL, never in the code: `update basiru_saves set free = true where user_id = ...`. `cloud.free()` reads it at login and keeps it for play without a connection. The save itself is not touched, so it survives starting the story over.
+- The purse then always holds `RICH`, and `mayHire` has no limit but `CROWD` (999 for each job, the most a save may hold). A hired hand brings a tool. Food is still eaten and tools still wear. `SEEN` (24 for each job) are drawn; the rest count, but are not seen.
+- A save the game does not understand is put aside under `pixel-island-story-refused` before a new story begins.
+
 ## The stage: every scene is seen as well as read
 
 - Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.

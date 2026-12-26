@@ -73,7 +73,7 @@ export const ID: Record<string, string> = {
   "5 into the food box": "Pindahkan 5 ke kotak pangan",
   "Wood, stone and food are shared: hands work, build and eat from these boxes. Rice and fish are yours, to give away or to sell from your bag.": "Kayu, batu, dan pangan milik bersama: pekerja membangun dan makan dari kotak ini. Padi dan ikan milikmu, untuk diberikan atau dijual dari tas.",
   "The shared storehouse, a public work, makes room for 150 of each.": "Gudang bersama, salah satu fasilitas umum, membuat tiap kotak muat 150.",
-  "Open the store: buy, sell, and see what came from where": "Buka gudang: beli, jual, dan lihat asal barang",
+  "Open the store: buy and sell": "Buka gudang: beli dan jual",
   "{n}/{of} hands": "{n}/{of} pekerja",
   "No houses on roads or in rice fields": "Rumah tidak boleh di atas jalan atau sawah",
   "Houses may no longer stand on roads or in rice fields. Moved to the nearest free ground: {n}": "Rumah tidak boleh lagi berdiri di atas jalan atau sawah. Yang dipindah ke tanah kosong terdekat: {n}",

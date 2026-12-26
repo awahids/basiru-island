@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { def } from "../art/registry";
 import { BUY, origins, SHARED, type Good } from "../engine/stock";
 import { FISH, FISH_IDS, fishSprite } from "../art/fish";
-import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
+import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
@@ -89,7 +89,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
         <li data-level={crew.forest < 35 ? "low" : crew.forest < 60 ? "mid" : "high"}><Icon name="tree" /><span>{t("Forest")}</span><i><b style={{ width: `${crew.forest}%` }} /></i><output>{Math.round(crew.forest)}</output></li>
         <li data-level={crew.game < crew.hold ? "low" : crew.game < SHY ? "mid" : "high"}><Icon name="paw" /><span>{t("Wildlife")}</span><i><b style={{ width: `${crew.game}%` }} /></i><output>{Math.round(crew.game)}</output></li>
       </ul>
-      <div className="chips"><button onClick={store}><Icon name="crate" /> {t("Open the store: buy, sell, and see what came from where")}</button></div>
+      <div className="chips"><button onClick={store}><Icon name="crate" /> {t("Open the store: buy and sell")}</button></div>
 
       <h2>{t("Your own tools")}</h2>
       <ul className="works">{(Object.keys(KIT) as KitId[]).map((k) => {
@@ -98,7 +98,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
           {has < 2 && <button onClick={() => act.forge(k)}>{t(has ? "Iron head" : "Make")} {has ? <><Coin /> {IRON} <Cost wood={KIT[k].wood} stone={0} /></> : <Cost wood={KIT[k].wood} stone={KIT[k].stone} />}</button>}</li>;
       })}</ul>
 
-      <h2>{t("Hands")} <small>{t("{n} of {all} beds", { n, all: beds(site, crew) })}</small></h2>
+      <h2>{t("Hands")} <small>{t("{n} of {all} beds", { n, all: site.free ? "∞" : beds(site, crew) })}</small></h2>
       {n >= beds(site, crew) && <p className="matter">{t(site.rooms < MOST[crew.rank] ? "Every bed is taken. Build a beach hut (2 hands), a farmhouse (4) or the workers' lodge (8)" : "There is no more work for now. A bigger place needs more hands")}</p>}
       <ul className="hands">{JOB_IDS.map((j) => <li key={j}>
         <div><b>{t(JOBS[j].name)}</b> <Skill days={crew.skill[j]} /><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small>
@@ -106,7 +106,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
             {crew.tools[j] <= crew.hands[j] && <button onClick={() => act.make(j)}>{t("Make")} <Cost wood={TOOLS[j].wood} stone={TOOLS[j].stone} /></button>}</small></div>
         <button aria-label={t("Let one {job} go", { job: t(JOBS[j].name) })} disabled={!crew.hands[j]} onClick={() => act.hire(j, -1)}><Icon name="minus" /></button>
         <output>{crew.hands[j]}</output>
-        <button aria-label={t("Hire one {job}", { job: t(JOBS[j].name) })} disabled={n >= beds(site, crew) || coins < FEE || crew.tools[j] <= crew.hands[j]} onClick={() => act.hire(j, 1)}><Icon name="plus" /></button>
+        <button aria-label={t("Hire one {job}", { job: t(JOBS[j].name) })} disabled={!mayHire(j, crew, coins, site)} onClick={() => act.hire(j, 1)}><Icon name="plus" /></button>
       </li>)}</ul>
       <p>{t("Hiring costs {fee} coins. A day lasts a minute: each hand who works eats 1 food and earns {wage} coins. Whoever has nothing to do rests for free. The marks show skill: it grows with every day of work and stays on the island.", { fee: FEE, wage: WAGE })}</p>
       <p>{t("Every hand needs a tool first. It is mended from the store after {days} days of work. If there is no wood and stone for long, it breaks.", { days: LASTS })}</p>

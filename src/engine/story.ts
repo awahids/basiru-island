@@ -283,6 +283,9 @@ export function loadStory(): Story {
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
       && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash) && goodFour(s.four) && goodLedger(s.from) && goodYears(s.years);
-    return ok ? s : freshStory();
+    if (ok) return s;
+    // A save that is not understood is put aside, not lost.
+    if (s) localStorage.setItem(`${KEY}-refused`, JSON.stringify(s));
+    return freshStory();
   } catch { return freshStory(); }
 }

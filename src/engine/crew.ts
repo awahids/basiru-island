@@ -83,7 +83,7 @@ export type Crew = {
   tools: Record<JobId, number>; wear: Record<JobId, number>;
   /** The player's own. */
   kit: Record<KitId, 0 | 1 | 2>;
-  /** Working days since the beginning, and the day on which a tree was felled or a rock broken, by the id of the object. */
+  /** Working days since the beginning, and the day on which a tree was felled or a rock broken, by the id of the object. Planters make a stump older, so that day can lie before the first. */
   day: number; cut: Record<number, number>;
 };
 /** Below this the animals are hard to find, and below SPARE nobody hunts at all. */
@@ -92,7 +92,7 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
@@ -115,7 +115,12 @@ export const ROOMS: Partial<Record<ItemId, number>> = { beachHut: 2, farmhouse: 
 export const FIRST_HOUSE = 33;
 /** More than this do not find work, however many houses there are: as a hamlet, a village, a harbour town. */
 export const MOST = [8, 16, 24] as const;
-export const beds = (s: Site, c: Crew): number => Math.min(s.rooms, MOST[c.rank]);
+/** Of one job, on an account without limits: how many there can be, and how many of them are drawn. */
+export const CROWD = 999, SEEN = 24;
+/** What the purse of such an account always holds. */
+export const RICH = 999_999;
+export const beds = (s: Site, c: Crew): number => (s.free ? Infinity : Math.min(s.rooms, MOST[c.rank]));
+export const mayHire = (j: JobId, c: Crew, coins: number, s: Site): boolean => headcount(c) < beds(s, c) && coins >= FEE && c.hands[j] < CROWD && (!!s.free || c.tools[j] > c.hands[j]);
 export const room = (s: Site): number => (s.up.includes("granary") ? 150 : 40);
 export const headcount = (c: Crew): number => JOB_IDS.reduce((n, j) => n + c.hands[j], 0);
 
@@ -166,4 +171,4 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
 export const priceOf = (what: "food" | "wood" | "stone", s: Site): number => Math.floor({ food: 12, wood: 22, stone: 30 }[what] * (s.up.includes("market") ? 1.5 : 1));
 
 const amount = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e6;
-export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 30 && amount(c.skill[j]) && amount(c.tools[j]) && amount(c.wear[j])) && [0, 1, 2].includes(c.kit.axe) && [0, 1, 2].includes(c.kit.pick) && amount(c.day) && Object.values(c.cut).every(amount) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);
+export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] <= CROWD && amount(c.skill[j]) && amount(c.tools[j]) && amount(c.wear[j])) && [0, 1, 2].includes(c.kit.axe) && [0, 1, 2].includes(c.kit.pick) && amount(c.day) && Object.values(c.cut).every(Number.isFinite) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);

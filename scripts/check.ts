@@ -26,7 +26,7 @@ import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearTurn } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
-import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
+import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN } from "../src/engine/world";
 
@@ -194,6 +194,10 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 {
   const s = freshStory(), site = (n: number): Site => ({ up: WORK_IDS.slice(0, n), open: null, season: "spring", rooms: 40 }), helped = (n: number) => ({ ...s, people: { ...s.people, yuki: { ...s.people.yuki, stage: n } } });
   assert(!mayGrow(goals(helped(7), site(2))) && !mayGrow(goals(helped(8), site(1))) && mayGrow(goals(helped(8), site(2))) && !mayGrow(goals({ ...helped(8), rule: { ...s.rule, food: 0, purse: 0 } }, site(2))));
+  { const c = { ...freshCrew(), hands: { ...freshCrew().hands, fisher: 100 } }, closed: Site = { up: [], open: null, season: "spring", rooms: 4 };
+    assert(!mayHire("fisher", c, RICH, closed) && mayHire("fisher", c, RICH, { ...closed, free: true }) && !mayHire("fisher", { ...c, hands: { ...c.hands, fisher: CROWD } }, RICH, { ...closed, free: true }));
+    assert(goodCrew({ ...c, day: 2, cut: { 421: -2 } }), "a planter in the first days does not spoil the save");
+    assert(goodCrew({ ...c, hands: { ...c.hands, fisher: CROWD } }) && !goodCrew({ ...c, hands: { ...c.hands, fisher: CROWD + 1 } })); }
   const village = { ...helped(24), crew: { ...s.crew, rank: 1 as const } };
   assert(!mayGrow(goals(village, site(5))) && mayGrow(goals({ ...village, rule: { ...s.rule, joy: 70 } }, site(5))));
   assert.equal(goals({ ...s, crew: { ...s.crew, rank: 2 } }, site(6)), null);

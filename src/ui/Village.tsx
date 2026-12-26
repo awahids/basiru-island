@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { free } from "../cloud";
 import type { Bitmap } from "../art/bitmap";
 import { trim } from "../art/bitmap";
 import { villagerSprite } from "../art/critters";
@@ -167,7 +168,7 @@ export function Bag() {
 
 export function Purse({ on, onClick }: { on: boolean; onClick: () => void }) {
   const coins = useStore((s) => s.story.coins);
-  return <button className="glass purse" aria-label={t("Bag, {n} coins", { n: coins })} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Icon name="bag" /><Coin />{coins}</button>;
+  return <button className="glass purse" aria-label={t("Bag, {n} coins", { n: coins })} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Icon name="bag" /><Coin />{free() ? "∞" : coins}</button>;
 }
 const METER_ICONS: Record<Meter, IconName> = { food: "bowl", purse: "coin", joy: "smile", nature: "tree" };
 const level = (v: number) => (v < 30 ? "low" : v < 60 ? "mid" : "high");

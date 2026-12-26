@@ -8,9 +8,9 @@ export const GUEST_SECONDS = 30 * 60;
 
 const PARTS = ["pixel-island", "pixel-island-story", "pixel-island-sky"] as const, ACCOUNT = "pixel-island-account", CLOCK = "pixel-island-guest";
 export type Save = Partial<Record<(typeof PARTS)[number], string>>;
-type Row = { data: Save; rev: number; updated_at: string };
+type Row = { data: Save; rev: number; updated_at: string; free: boolean };
 /** Whose island lies in this browser. `rev` and `sum` are the last save both sides agree on, `sent` the last one that went out. `left`: they logged out. */
-type Account = { id: string; email: string; rev: number; sum: string; sent?: string; left?: true };
+type Account = { id: string; email: string; rev: number; sum: string; sent?: string; left?: true; free?: boolean };
 
 const get = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k: string, v: string | null | undefined): void => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* not kept */ } };
@@ -44,7 +44,10 @@ export const guestLeft = (): number => Math.max(0, GUEST_SECONDS - spent);
 export const guestTick = (seconds: number): number => { spent += seconds; put(CLOCK, String(Math.round(spent))); return guestLeft(); };
 
 // --- account ---------------------------------------------------------------------------------------------
-let db: SupabaseClient | null = null, user: User | null = null, clash: Row | null = null;
+let db: SupabaseClient | null = null, user: User | null = null, clash: Row | null = null, gift = !!account()?.free;
+/** Coins without end and as many hands as they like: the `free` mark on the account.
+    ponytail: players can set it on their own row, just as they can edit their own save. Grant columns one by one if that ever matters. */
+export const free = (): boolean => !!user && gift;
 async function client(): Promise<SupabaseClient> {
   if (db) return db;
   // The one-file build has no settings, so the library drops out of it.
@@ -59,11 +62,12 @@ async function client(): Promise<SupabaseClient> {
   throw new Error("no accounts here");
 }
 async function pull(): Promise<Row | null> {
-  const { data, error } = await db!.from("basiru_saves").select("data, rev, updated_at").eq("user_id", user!.id).maybeSingle<Row>();
+  const { data, error } = await db!.from("basiru_saves").select("data, rev, updated_at, free").eq("user_id", user!.id).maybeSingle<Row>();
   if (error) throw new Error(error.message);
+  gift = !!data?.free;
   return data;
 }
-const settle = (rev: number, s: Save): void => remember({ id: user!.id, email: user!.email ?? "", rev, sum: sumOf(s) });
+const settle = (rev: number, s: Save): void => remember({ id: user!.id, email: user!.email ?? "", rev, sum: sumOf(s), free: gift });
 function take(row: Row): void { lay(row.data); settle(row.rev, row.data); }
 
 /** Google sent the player back without a login. */
@@ -86,7 +90,7 @@ export async function open(): Promise<Opening> {
     if (mine && mine.id !== user.id) { if (row) take(row); else { lay({}); await first({}); } return "play"; }
     // A new account starts with whatever the guest did.
     if (!row) { await first(now); return "play"; }
-    if (mine?.rev === row.rev) return "play";
+    if (mine?.rev === row.rev) { remember({ ...mine, free: gift }); return "play"; }
     // The last save arrived, only its answer did not.
     if (mine?.sent && mine.sent === sumOf(row.data)) { settle(row.rev, row.data); return "play"; }
     if (barely(now) || sumOf(now) === mine?.sum || sumOf(now) === sumOf(row.data)) { take(row); return "play"; }
