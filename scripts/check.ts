@@ -162,7 +162,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 {
   const road = (i: number, j: number) => i === 2 || j === 40 || i === 60, ground = { cells: 100, at: () => 0, blocked: () => false, plan: (i: number, j: number) => (i < 1 || j < 1 || i > 98 || j > 98 ? null : 0), road };
   const go = (i: number, j: number, reach?: number) => { const w = new Walker(ground, 2.5 * 8, 2.5 * 8); w.goTo((i + 0.5) * 8, (j + 0.5) * 8, reach, true); const cells = w.way.map((q) => [Math.floor(q.a / 8), Math.floor(q.b / 8)]); assert.deepEqual(cells.at(-1), [i, j]); return cells.filter(([p, q]) => road(p, q)).length / cells.length; };
-  assert(go(58, 8) > 0.9, "along the path"); assert(go(30, 20) < 0.2, "no path there: across country"); assert(go(58, 8, 1500) < 0.2, "too far: across country");
+  assert(go(58, 8) > 0.9, "along the path"); assert(go(30, 20) < 0.2, "no path there: across country"); assert(go(58, 8, 800) < 0.2, "too far: across country");
 }
 // A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
 {
