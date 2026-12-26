@@ -8,9 +8,13 @@ export type Ground = {
   blocked(a: number, b: number, r: number): boolean;
   /** Quick look for planning, by half-tile cell: height or null. */
   plan(i: number, j: number): number | null;
+  /** Whether a cell that can be walked on is part of a path: paths, squares, bridges and stairs. */
+  road?(i: number, j: number): boolean;
   cells: number;
 };
 const CELL = 8, BODY = 2.6, STEP = 5.5;
+/** A step beside the path counts as this many on it, so people only leave it to get to and from it. A path this many cells from where they are going leads there. */
+const OFF = 6, LEADS = 11;
 
 /** A villager who walks where they are steered, or along a planned way. */
 export class Walker {
@@ -79,9 +83,9 @@ export class Walker {
     }
   }
 
-  /** Plan a way to a spot (A* over half-tile cells), or to the closest reachable place. */
-  goTo(a: number, b: number, reach = 26000): boolean {
-    const n = this.ground.cells, key = (i: number, j: number) => j * n + i, plan = new Map<number, number | null>();
+  /** Plan a way to a spot (A* over half-tile cells), or to the closest reachable place. With `keep` they stay on the paths, if one leads there; otherwise they go as they like. */
+  goTo(a: number, b: number, reach = 26000, keep = false): boolean {
+    const { ground } = this, n = ground.cells, key = (i: number, j: number) => j * n + i, plan = new Map<number, number | null>();
     const height = (i: number, j: number) => {
       if (i < 0 || j < 0 || i >= n || j >= n) return null;
       const k = key(i, j);
@@ -91,6 +95,9 @@ export class Walker {
     };
     const gi = Math.floor(a / CELL), gj = Math.floor(b / CELL), si = Math.floor(this.a / CELL), sj = Math.floor(this.b / CELL);
     plan.set(key(si, sj), this.h);
+    const road = (i: number, j: number) => height(i, j) !== null && ground.road!(i, j);
+    let paths = false;
+    if (keep && ground.road) for (let q = -LEADS; q <= LEADS && !paths; q++) for (let p = -LEADS; p <= LEADS && !paths; p++) paths = p * p + q * q <= LEADS * LEADS && road(gi + p, gj + q);
     const far = (i: number, j: number) => Math.hypot(i - gi, j - gj);
     const cost = new Map<number, number>([[key(si, sj), 0]]), came = new Map<number, number>(), done = new Set<number>();
     const heap: [number, number][] = [[far(si, sj), key(si, sj)]];
@@ -114,11 +121,13 @@ export class Walker {
         if (hh === null || done.has(m) || Math.abs(hh - h) > 10) continue;
         // No cutting corners.
         if (di && dj && [height(x, j), height(i, y)].some((s) => s === null || Math.abs(s - h) > 10)) continue;
-        let g = cost.get(k)! + (di && dj ? 1.42 : 1);
+        let g = cost.get(k)! + (di && dj ? 1.42 : 1) * (paths && !road(x, y) ? OFF : 1);
         for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const s = height(x + p, y + q); if (s === null || Math.abs(s - hh) > 10) g += 0.35; }
         if (g < (cost.get(m) ?? 1e9)) { cost.set(m, g); came.set(m, k); push([g + far(x, y), m]); }
       }
     }
+    // Too far to look for a way along the paths: then across country.
+    if (paths && bestFar >= 0.5 && done.size >= reach) return this.goTo(a, b, reach);
     const way: { a: number; b: number }[] = [];
     for (let k: number | undefined = best; k !== undefined && k !== key(si, sj); k = came.get(k)) way.push({ a: ((k % n) + 0.5) * CELL, b: (Math.floor(k / n) + 0.5) * CELL });
     way.reverse();

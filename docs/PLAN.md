@@ -228,6 +228,11 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The purse then always holds `RICH`, and `mayHire` has no limit but `CROWD` (999 for each job, the most a save may hold). A hired hand brings a tool. Food is still eaten and tools still wear. `SEEN` (24 for each job) are drawn; the rest count, but are not seen.
 - A save the game does not understand is put aside under `pixel-island-story-refused` before a new story begins.
 
+## Ways and homes
+- `Walker.goTo(..., keep)`: everybody but the player keeps to paths, squares, bridges and stairs (`Ground.road`) if one comes within `LEADS` of where they are going; a step beside it counts `OFF` times. If none does, or the way is too long to look for, they go as they like. Paths the player paints count at once.
+- Hands sleep only in the houses for hands, never at the villagers'. With more hands than beds (accounts without limits) the houses fill a second time, so all take their share: the label says 28/8.
+- `Ground.plan` is remembered for two seconds, because dozens set out together when a day ends.
+
 ## The stage: every scene is seen as well as read
 
 - Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.

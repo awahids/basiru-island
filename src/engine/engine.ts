@@ -575,22 +575,34 @@ export class Engine {
       }
       return false;
     };
+    const known = new Map<number, number | null>();
+    let stale = 0;
+    const survey = (i: number, j: number): number | null => {
+      const a = (i + 0.5) * (TILE / 2), b = (j + 0.5) * (TILE / 2), k = (j >> 1) * n + (i >> 1);
+      if (blocked(a, b, 3)) return null;
+      const over = deck(a, b);
+      if (over !== null) return over;
+      for (const s of this.world.stairs) {
+        const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
+        if (side < hw + 8 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
+      }
+      return this.world.mat[k] ? this.world.level[k] * LEVEL + Math.round(hillAt(this.world.hills, a, b)) : null;
+    };
     return {
       cells: n * 2, blocked,
+      // Where there is water and still ground to walk on, it is a bridge.
+      road: (i, j) => { const m = this.world.mat[(j >> 1) * n + (i >> 1)]; return m === Mat.Path || m === Mat.Plaza || m === Mat.Water || this.world.stairs.some((s) => { const da = i / 2 - s.a, db = j / 2 - s.b, [along, side] = s.turn ? [da, db] : [db, da]; return Math.abs(side) < s.width && along > -1 && along < s.steps / 4 + 1; }); },
       at: (a, b) => {
         if (a < 8 || b < 8 || a > span - 8 || b > span - 8) return null;
         return deck(a, b) ?? (this.terrain.mat(a, b) === Mat.Water ? null : this.terrain.height(a, b));
       },
+      // When a day ends dozens set out within moments, over the same ground.
       plan: (i, j) => {
-        const a = (i + 0.5) * (TILE / 2), b = (j + 0.5) * (TILE / 2), k = (j >> 1) * n + (i >> 1);
-        if (blocked(a, b, 3)) return null;
-        const over = deck(a, b);
-        if (over !== null) return over;
-        for (const s of this.world.stairs) {
-          const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
-          if (side < hw + 8 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
-        }
-        return this.world.mat[k] ? this.world.level[k] * LEVEL + Math.round(hillAt(this.world.hills, a, b)) : null;
+        if (performance.now() > stale) { known.clear(); stale = performance.now() + 2000; }
+        const k = j * n * 2 + i;
+        let h = known.get(k);
+        if (h === undefined) known.set(k, (h = survey(i, j)));
+        return h;
       },
     };
   }
@@ -1468,11 +1480,16 @@ export class Engine {
   /** Houses for hands on the first island, oldest first, and how many live in each. */
   private houses(): { prop: Prop; of: number; n: number }[] {
     let left = headcount(this.story.crew);
-    return [...this.world.props.values()].filter((p) => ROOMS[p.item] && p.a < 118 && p.b < 118 && (p.id === FIRST_HOUSE || !this.seed.props.has(p.id)) && (!isWork(p.item) || isDone(this.story.crew, p.item)))
-      .sort((p, q) => p.id - q.id).map((prop) => { const of = ROOMS[prop.item]!, n = Math.min(left, of); left -= n; return { prop, of, n }; });
+    // An account without limits can have more hands than beds. Then every house takes in its share.
+    const all = [...this.world.props.values()].filter((p) => ROOMS[p.item] && p.a < 118 && p.b < 118 && (p.id === FIRST_HOUSE || !this.seed.props.has(p.id)) && (!isWork(p.item) || isDone(this.story.crew, p.item)))
+      .sort((p, q) => p.id - q.id).map((prop) => ({ prop, of: ROOMS[prop.item]!, n: 0 }));
+    const beds = all.reduce((n, h) => n + h.of, 0), full = Math.floor(left / beds);
+    left %= beds;
+    for (const h of all) { const n = Math.min(left, h.of); left -= n; h.n = full * h.of + n; }
+    return all;
   }
-  /** The house of the hand with this number. Whoever has none sleeps at a neighbour's. */
-  private homeOfHand(k: number): Prop | undefined { for (const h of this.houses()) { if (k < h.of) return h.prop; k -= h.of; } return undefined; }
+  /** The house of the hand with this number. With more hands than beds the houses fill a second time, and so on. */
+  private homeOfHand(k: number): Prop | undefined { const all = this.houses(); k %= all.reduce((n, h) => n + h.of, 0); return all.find((h) => (k -= h.of) < 0)?.prop; }
   private hire(job: JobId, n: 1 | -1): void {
     const { story } = this, { crew } = story;
     if (n < 0 ? !crew.hands[job] : !mayHire(job, crew, story.coins, this.site())) { this.sound.play("blocked"); return; }
@@ -1704,7 +1721,7 @@ export class Engine {
   private inView(a: number, b: number, m: number): boolean { const x = a - b, y = (a + b) / 2, v = this.viewRect; return x > v.x - m && x < v.x + v.w + m && y > v.y - m && y < v.y + v.h + m + 20; }
   /** Send somebody somewhere. If nobody can see them set out or arrive, they are simply there. */
   private send(w: Walker, to: Spot, reach = 9000): void {
-    if (this.inView(w.a, w.b, 40) || this.inView(to.a, to.b, 40)) { w.goTo(to.a, to.b, reach); return; }
+    if (this.inView(w.a, w.b, 40) || this.inView(to.a, to.b, 40)) { w.goTo(to.a, to.b, reach, true); return; }
     Object.assign(w, { a: to.a, b: to.b, way: [] });
     w.settle();
   }
