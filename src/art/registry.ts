@@ -1,4 +1,4 @@
-import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, TORII, toriiSolids } from "./decor";
+import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lanternSolids, paperLanternSolids, rockShades, rockSprite, rubbleSolids, stumpSolids, TORII, toriiSolids } from "./decor";
 import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
@@ -142,6 +142,10 @@ export const REGISTRY = {
   umbrella: built("Umbrella", "Story", round(8), 30, () => umbrellaSolids(), { facings: 1, solid: [], shades: undefined }),
   /** The top of the mountain. Not offered in Build, and nobody can move it. */
   crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),
+  // What stands in for a tree or a rock that was cut, until it is whole again. Never an object of its own.
+  stump: built("Stump", "Story", round(6), 10, () => stumpSolids(), { facings: 1 }),
+  sapling: { ...tree, name: "Sapling", category: "Story", footprint: round(5), frames: 1, variants: 1, draw: (o) => cedarSprite(o, true) },
+  rubble: built("Rubble", "Story", round(8), 8, () => rubbleSolids(), { facings: 1 }),
   paperLantern: built("Paper lantern", "Lights", round(4), 38, (_v, lit) => paperLanternSolids(lit), { lights: [{ a: 7, b: 0, z: 20, r: 44 }] }),
 } satisfies Record<string, SpriteDef>;
 

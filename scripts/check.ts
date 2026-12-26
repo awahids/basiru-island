@@ -24,7 +24,7 @@ import { REEL } from "../src/engine/reel";
 import { stage } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
-import { beds, build, FEAST, FEAST_STEPS, freshCrew, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
+import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START } from "../src/engine/world";
 
@@ -158,7 +158,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 // A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
 {
   const run = (hands: Partial<Crew["hands"]>, coins: number, days: number, extra = 0) => {
-    let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, ...hands } }, purse = coins, low = 100;
+    let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, ...hands }, tools: { ...freshCrew().tools, ...hands } }, purse = coins, low = 100;
     const ends: string[] = [];
     for (let d = 1; d <= days; d++) {
       const up = WORK_IDS.filter((w) => isDone(c, w)), site: Site = { up, open: WORK_IDS.find((w) => !up.includes(w)) ?? null, season: (["spring", "summer", "autumn", "winter"] as const)[Math.floor(d / 8) % 4] };
@@ -176,6 +176,15 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const good = run({ fisher: 1, woodcutter: 1, mason: 1, builder: 1 }, 60, 120, 5), greedy = run({ fisher: 1, woodcutter: 3 }, 400, 120), poor = run({ builder: 4 }, 0, 20), mixed = run({ fisher: 1, woodcutter: 2, planter: 1 }, 200, 120, 2);
   console.log("crew: works done on days", good.ends.join(" "), "coins", good.purse, "forest", Math.round(good.low), "| greedy forest", Math.round(greedy.low), "| with planter", Math.round(mixed.low));
   assert(good.c.skill.fisher > 100 && skillOf(good.c.skill.fisher) === 3 && poor.c.skill.builder === 0, "only days that were worked count");
+  // No tool, no work; and a tool that cannot be mended is gone, while a stocked store keeps it going.
+  const site: Site = { up: [], open: null, season: "spring" }, cut = (tools: number, wood: number, days: number) => { let c: Crew = { ...freshCrew(), food: 40, hands: { ...freshCrew().hands, woodcutter: 2 }, tools: { ...freshCrew().tools, woodcutter: tools } }; const notes = new Set<string>(); for (let d = 0; d < days; d++) { const r = workday({ ...c, food: 40, wood, stone: wood }, 999, site); c = r.crew; r.notes.forEach((n) => notes.add(n)); } return { c, notes }; };
+  assert(cut(0, 9, 3).c.skill.woodcutter === 0 && cut(0, 9, 3).notes.has("tools") && cut(1, 9, 3).c.skill.woodcutter === 3 && cut(2, 9, 60).c.tools.woodcutter === 2);
+  // A felled tree is a stump, then a sapling, then a tree, and is forgotten by the save.
+  assert.deepEqual([0, SPROUT, GROWN - 1, GROWN].map((d) => guiseOf({ cut: { 7: 5 }, day: 5 + d }, 7, "cedar")), ["stump", "sapling", "sapling", null]);
+  assert.equal(guiseOf({ cut: { 7: 5 }, day: 5 }, 7, "rocks"), "rubble"); assert.equal(guiseOf({ cut: {}, day: 0 }, 7, "cedar"), null);
+  assert.deepEqual(workday({ ...freshCrew(), day: 20, cut: { 1: 20, 2: 20 - GROWN + 1 } }, 0, site).crew.cut, { 1: 20 });
+  // Everything that can be built fits into the small store, and only works of the player's hands cost something.
+  for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || w + s > 0), i); }
   assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
 }
 
@@ -188,10 +197,10 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert.equal(goals({ ...s, crew: { ...s.crew, rank: 2 } }, site(6)), null);
   assert.deepEqual([0, 1, 2].map((rank) => beds(site(2), { ...s.crew, rank: rank as 0 | 1 | 2 })), [8, 12, 16]);
   // A story from before all this: nobody is lost, and what was built still counts.
-  const { rank: _r, skill: _s, ...crew } = { ...s.crew, hands: { ...s.crew.hands, fisher: 3 } }, { laila: _l, daeng: _d, ...people } = s.people, { dakon: _k, ...did } = s.did;
+  const { rank: _r, skill: _s, tools: _t, wear: _w, kit: _i, day: _y, cut: _c, ...crew } = { ...s.crew, hands: { ...s.crew.hands, fisher: 3 } }, { laila: _l, daeng: _d, ...people } = s.people, { dakon: _k, ...did } = s.did;
   store.set("pixel-island-story", JSON.stringify({ ...s, coins: 41, crew, people, did }));
   const now = loadStory();
-  assert(now.coins === 41 && now.crew.hands.fisher === 3 && now.crew.rank === 0 && now.crew.skill.fisher === 0 && now.did.dakon === 0 && !isHere(now, "laila") && isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "laila") && !isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "daeng"));
+  assert(now.coins === 41 && now.crew.hands.fisher === 3 && now.crew.tools.fisher === 3 && now.crew.rank === 0 && now.crew.skill.fisher === 0 && now.did.dakon === 0 && !isHere(now, "laila") && isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "laila") && !isHere({ ...now, crew: { ...now.crew, rank: 1 } }, "daeng"));
 }
 
 // Things a player puts close together all come back.
@@ -209,7 +218,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert(Math.abs(worked / real - 1) < 0.01, "the clock must not change what a day earns"); assert(shiftRate(23, false) === 0 && shiftRate(12, true) === 0 && shiftRate(10, false) === 1);
   const seen = new Set([0, 1, 2].flatMap((k) => Array.from({ length: 96 }, (_, i) => duty("hand", i / 4, k)))); for (const d of ["work", "eat", "shop", "pray", "play", "home"] as const) assert(seen.has(d), d);
   // One hunter can go on forever, five empty the woods and then rest; a save from before hunting loads.
-  const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring" }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
+  const hunt = (n: number) => { let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, hunter: n }, tools: { ...freshCrew().tools, hunter: n } }, low = 100; const notes = new Set<string>(); for (let d = 0; d < 200; d++) { const r = workday({ ...c, food: 5 }, 999, { up: [], open: null, season: "spring" }); c = r.crew; low = Math.min(low, c.game); r.notes.forEach((q) => notes.add(q)); } return { low, scarce: notes.has("scarce") }; };
   assert(hunt(1).low > 60 && !hunt(1).scarce); assert(hunt(5).low < 20 && hunt(5).scarce); assert(about(80, 13) === 13 && about(15, 13) < 4 && about(0, 13) === 1);
   const s = freshStory(), { hunter: _h, ...hands } = { ...s.crew.hands, fisher: 2 }, { hunter: _j, ...skill } = s.crew.skill, { game: _g, ...crew } = { ...s.crew, hands, skill }; store.set("pixel-island-story", JSON.stringify({ ...s, coins: 55, crew })); const now = loadStory(); assert(now.coins === 55 && now.crew.hands.hunter === 0 && now.crew.hands.fisher === 2 && now.crew.game === 80);
   const w = seededWorld(); for (const item of ["warung", "playground", "shrine", "musala"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);

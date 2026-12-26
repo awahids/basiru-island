@@ -9,7 +9,8 @@ import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { AccountMenu, GuestPill } from "./Account";
 import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
-import { CrewPanel, CrewPill } from "./Crew";
+import { costOf, isWork, WORKS } from "../engine/crew";
+import { Cost, CrewPanel, CrewPill } from "./Crew";
 import { Dakon } from "./Dakon";
 import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
@@ -82,10 +83,10 @@ function SkyPanel() {
   );
 }
 
-function Card({ name, what, on, onPick, price, wait }: { wait?: string; name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
+function Card({ name, what, on, onPick, price, wait, cost }: { wait?: string; /** Wood and stone each time one is placed. */ cost?: readonly [number, number]; name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), season = useStore((s) => s.season), key = JSON.stringify(what);
   useEffect(() => { drawThumb(ref.current!, JSON.parse(key), season); }, [key, season]);
-  return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <em className="wait">{wait}</em> : name}</button>;
+  return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <em className="wait">{wait}</em> : name}{cost && cost[0] + cost[1] > 0 && <Cost wood={cost[0]} stone={cost[1]} />}</button>;
 }
 function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
   const rank = useStore((s) => s.story.crew.rank), tool = useStore((s) => s.tool), set = useStore((s) => s.set), owned = useStore((s) => s.story.owned), act = useStore((s) => s.act);
@@ -102,7 +103,7 @@ function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
           : ITEMS.filter((i) => def(i).category === (tab as Category)).map((item) => {
             const on = tool.kind === "item" && tool.item === item;
             const price = owned.includes(item) ? undefined : def(item).price, need = def(item).rank ?? 0, wait = rank < need ? t("Needs: {place}", { place: t(RANKS[need].name) }) : undefined;
-            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} wait={wait} onPick={() => (!(price || wait) || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
+            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} wait={wait} cost={isWork(item) ? [WORKS[item].wood, WORKS[item].stone] : costOf(item)} onPick={() => (!(price || wait) || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
           })}
       </div>
     </section>
@@ -121,7 +122,7 @@ function ContextBar() {
   const turns = item && def(item).facings > 1, designs = item && def(item).variants > 1;
   const edit = <>{turns && <Act icon="rotate" k={touch ? undefined : "R"} onClick={act.rotate}>{t("rotate")}</Act>}{designs && <Act icon="design" k={touch ? undefined : "V"} onClick={act.design}>{t(touch ? "design" : "another design")}</Act>}</>;
   const close = <Act icon="close" label={t("Done")} onClick={act.deselect} />;
-  if (tool.kind === "item") return <div className="glass context"><p>{t(`${press}${def(tool.item).scatter ? " or drag" : ""} to place`)}</p>{edit}{close}</div>;
+  if (tool.kind === "item") return <div className="glass context"><p>{t(`${press}${def(tool.item).scatter ? " or drag" : ""} to place`)}</p><Cost wood={costOf(tool.item)[0]} stone={costOf(tool.item)[1]} />{edit}{close}</div>;
   if (tool.kind === "erase") return <div className="glass context"><p>{t(`${press} or drag to take away`)}</p>{close}</div>;
   if (tool.kind === "ground") {
     const least = ["raise", "lower", "flatten", "water"].includes(tool.brush) ? 2 : 1, size = (d: number) => set({ tool: { ...tool, size: Math.max(least, Math.min(6, tool.size + d)) } });

@@ -49,6 +49,16 @@ export function heartSolids(burns: boolean): Solid[] {
   ];
 }
 
+// --- what is left where something was cut ----------------------------------------------------------
+export function stumpSolids(): Solid[] {
+  const { wood, bark } = R;
+  return [box(-4, 4, -4, 4, 0, 5, (a, b, z, f) => (f !== "top" ? (z < 1.5 ? bark[0] : bark[f === "left" ? 2 : 1]) : Math.max(Math.abs(a), Math.abs(b)) > 3 ? bark[2] : Math.hypot(a, b) < 1.2 ? wood[2] : Math.hypot(a, b) < 2.4 ? wood[4] : wood[3])),
+    box(3, 6, -1, 1, 0, 1.6, (_a, _b, _z, f) => bark[f === "top" ? 2 : 0]), box(-1, 1, 3, 6, 0, 1.6, (_a, _b, _z, f) => bark[f === "top" ? 2 : 1])];
+}
+export function rubbleSolids(): Solid[] {
+  return [[-4, 1, 2.4, 3], [2, -3, 1.8, 2], [3, 3, 2.6, 3], [-1, 5, 1.4, 1.6], [6, -1, 1.2, 1.2]].map(([a, b, r, h]) => box(a - r, a + r, b - r, b + r, 0, h, (_a, _b, _z, f) => R.stone[f === "top" ? 4 : f === "left" ? 3 : 1]));
+}
+
 // --- rocks ----------------------------------------------------------------------------------------
 const ROCKS: [number, number, number, number][][] = [
   [[0, -6, 12, 10]],

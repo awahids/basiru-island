@@ -1,4 +1,5 @@
 import type { Season } from "../art/palette";
+import type { ItemId } from "../art/registry";
 
 /** Hired hands. Each works in the open, eats from the shared store and is paid at the end of the day, or rests. */
 export const JOBS = {
@@ -26,6 +27,35 @@ export type WorkId = keyof typeof WORKS;
 export const WORK_IDS = Object.keys(WORKS) as WorkId[];
 export const isWork = (item: string): item is WorkId => item in WORKS;
 
+/** Every job has its tool, made from the shared store. A hand without one rests. */
+export const TOOLS: Record<JobId, { name: string; wood: number; stone: number }> = {
+  fisher: { name: "Rod", wood: 2, stone: 0 }, farmer: { name: "Hoe", wood: 2, stone: 1 }, woodcutter: { name: "Axe", wood: 2, stone: 2 }, mason: { name: "Pickaxe", wood: 2, stone: 2 },
+  planter: { name: "Shovel", wood: 2, stone: 1 }, hunter: { name: "Spear", wood: 3, stone: 1 }, builder: { name: "Hammer", wood: 1, stone: 2 },
+};
+/** Working days before a tool needs mending, and what that takes, once in wood and once in stone. */
+export const LASTS = 25, MEND = 1;
+/** The player's own axe and pickaxe: none, stone, iron. Better ones need fewer blows. */
+export const KIT = { axe: { name: "Axe", wood: 2, stone: 2 }, pick: { name: "Pickaxe", wood: 2, stone: 2 } } as const;
+export type KitId = keyof typeof KIT;
+export const IRON = 60, BLOWS = [0, 6, 3], YIELD = 3;
+
+/** What it takes to build a thing, in wood and stone from the shared store. What is not listed is free: seedlings, flowers and paths. */
+export const COSTS: Partial<Record<ItemId, readonly [wood: number, stone: number]>> = {
+  farmhouse: [12, 4], kura: [10, 6], watermill: [14, 8], shrine: [20, 10], torii: [6, 0], musala: [18, 12], warung: [10, 2], lapak: [4, 0], playground: [6, 2], stall: [8, 1], beachHut: [8, 0], umaLengge: [12, 2], berugak: [8, 2], gapura: [6, 14],
+  bridge: [8, 2], jukung: [8, 0], bench: [2, 0], fence: [1, 0], banner: [1, 0], well: [2, 6], fox: [0, 2], koinobori: [2, 0], stoneLantern: [0, 2], paperLantern: [1, 0], rocks: [0, YIELD],
+};
+export const costOf = (item: ItemId): readonly [number, number] => COSTS[item] ?? [0, 0];
+
+/** Trees that are felled for timber. They come back by themselves: a stump, a sapling, a tree. */
+export const isTimber = (item: string): boolean => item === "cedar" || item === "pine";
+export const SPROUT = 3, GROWN = 8;
+export type Guise = "stump" | "sapling" | "rubble";
+/** What stands where something was cut, or null once it is whole again. */
+export function guiseOf(c: Pick<Crew, "cut" | "day">, id: number, item: string): Guise | null {
+  const age = c.day - (c.cut[id] ?? -99);
+  return age >= GROWN ? null : !isTimber(item) ? "rubble" : age < SPROUT ? "stump" : "sapling";
+}
+
 export const WAGE = 2, FEE = 15, FEAST = 10, FEAST_STEPS = 5, DAY = 60;
 /** Days that count while nobody watches. */
 export const AWAY = 5;
@@ -49,11 +79,17 @@ export type Crew = {
   helped: boolean;
   /** When the last day ended, in ms. */
   at: number;
+  /** Tools on the rack for each job, those in use included, and days worked since one was last mended. */
+  tools: Record<JobId, number>; wear: Record<JobId, number>;
+  /** The player's own. */
+  kit: Record<KitId, 0 | 1 | 2>;
+  /** Working days since the beginning, and the day on which a tree was felled or a rock broken, by the id of the object. */
+  day: number; cut: Record<number, number>;
 };
 /** Below this the animals are hard to find, and below SPARE nobody hunts at all. */
 export const SHY = 40, SPARE = 15;
 const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0, mason: 0, planter: 0, hunter: 0, builder: 0 });
-export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 0, stone: 0, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0 });
+export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
 export type Site = { up: WorkId[]; open: WorkId | null; season: Season };
@@ -86,10 +122,10 @@ export function build(c: Crew, open: WorkId | null, n: number): { crew: Crew; st
   return { crew: { ...c, wood: Math.max(0, c.wood - steps * wood), stone: Math.max(0, c.stone - steps * stone), works: { ...c.works, [open]: done + steps } }, steps };
 }
 
-export type Note = "hungry" | "unpaid" | "bare" | "scarce" | "full" | "done";
+export type Note = "tools" | "hungry" | "unpaid" | "bare" | "scarce" | "full" | "done";
 /** One working day. Whoever has nothing to do, nothing to eat or no pay rests, and costs nothing. */
 export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: number; notes: Note[] } {
-  let crew = { ...c, skill: { ...c.skill }, helped: false }, purse = coins;
+  let crew: Crew = { ...c, skill: { ...c.skill }, tools: { ...c.tools }, wear: { ...c.wear }, cut: Object.fromEntries(Object.entries(c.cut).filter(([, d]) => c.day + 1 - d < GROWN)), day: c.day + 1, helped: false }, purse = coins;
   const cap = room(s), notes = new Set<Note>();
   /** Pay and feed one hand. Those who bring food eat what they bring. */
   const start = (feeds: boolean): boolean => {
@@ -98,7 +134,14 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
     purse -= WAGE; crew.food -= 1;
     return true;
   };
-  const each = (job: JobId, can: () => boolean, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) if (can() && start(job === "fisher" || job === "farmer" || job === "hunter")) { work(); crew.skill[job]++; } };
+  const each = (job: JobId, can: () => boolean, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) {
+    if (i >= c.tools[job]) { notes.add("tools"); break; }
+    if (!can() || !start(job === "fisher" || job === "farmer" || job === "hunter")) continue;
+    work(); crew.skill[job]++;
+    if (++crew.wear[job] < LASTS) continue;
+    // Mended from the store as soon as there is wood and stone; after as long again without, the tool is gone.
+    if (crew.wood >= MEND && crew.stone >= MEND) { crew.wear[job] = 0; crew.wood -= MEND; crew.stone -= MEND; } else if (crew.wear[job] >= LASTS * 2) { crew.wear[job] = 0; crew.tools[job]--; }
+  } };
   const fits = (what: "food" | "wood" | "stone") => () => crew[what] < cap - 0.5 || (notes.add("full"), false);
   const bring = (what: "food" | "wood" | "stone", job: JobId) => { crew[what] = Math.min(cap, crew[what] + rateOf(job, crew, s)); };
   each("fisher", fits("food"), () => bring("food", "fisher"));
@@ -118,4 +161,4 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
 export const priceOf = (what: "food" | "wood" | "stone", s: Site): number => Math.floor({ food: 12, wood: 22, stone: 30 }[what] * (s.up.includes("market") ? 1.5 : 1));
 
 const amount = (v: unknown): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0 && v < 1e6;
-export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 20 && amount(c.skill[j])) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);
+export const goodCrew = (c: Crew): boolean => !!c && JOB_IDS.every((j) => Number.isInteger(c.hands[j]) && c.hands[j] >= 0 && c.hands[j] < 20 && amount(c.skill[j]) && amount(c.tools[j]) && amount(c.wear[j])) && [0, 1, 2].includes(c.kit.axe) && [0, 1, 2].includes(c.kit.pick) && amount(c.day) && Object.values(c.cut).every(amount) && [0, 1, 2].includes(c.rank) && [c.food, c.wood, c.stone, c.forest, c.game, c.hold].every(amount) && c.forest <= 100 && c.game <= 100 && Object.entries(c.works).every(([w, n]) => isWork(w) && amount(n)) && typeof c.helped === "boolean" && Number.isFinite(c.at);

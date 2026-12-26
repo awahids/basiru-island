@@ -155,7 +155,12 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Nobody is ever harmed: whoever has no food, no pay or nothing to do rests for free. Fishers and farmers eat what they bring, so the store can always recover.
 - `workday()` is also the forecast in the panel, so what it says is what happens.
 - Public works are ordinary props with `work: true`; their design is the building stage from `story.crew.works`, never the saved variant. One of each. Removing one keeps the progress; the effect counts only while it stands.
-- The forest is a number, not the drawn trees: hands walk to real trees and rocks but never remove them.
+- The forest is a number, and the drawn trees follow it: each woodcutter fells one real tree a day near the village, two days of stone break one rock, and planters replant stumps. `Crew.cut` holds the day by object id; `guiseOf` says what is drawn (stump, sapling, rubble) until day 8. The object itself stays, so nothing enters undo. Two in three trees always stand.
+- The day also passes without any hands, so that things grow back.
+- Tools: a hand works only with a tool of its job (`TOOLS`). After 25 days one is mended from the store; it breaks after as long again without wood and stone. Hands from older saves bring theirs.
+- The player's own axe and pickaxe (`kit`): none (twigs and pebbles by hand, once a day from each), stone (six blows), iron (three). A felled tree or broken rock gives 3 and takes 1 from the forest.
+- Costs (`COSTS`): everything built takes wood and stone from the shared store; plants, paths and shaping are free. `pay()` charges the difference of an edit, so undo, redo, moving and taking away always balance. Seeded objects are worth nothing, and what was cut is used up.
+- Shaping: lowering the lowest ground makes water, raising water fills it. Bushes, flowers and stumps are dug up in the same stroke. Everything that is refused says why.
 - Basiru is the custom of mutual help in Sumbawa (University of Mataram papers). Calling the neighbours costs food, not coins.
 - With four hands, 5 extra coins a day and a daily basiru all six works stand after about 98 days.
 

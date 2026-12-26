@@ -1,4 +1,4 @@
-import type { JobId, Site } from "./engine/crew";
+import type { JobId, KitId, Site } from "./engine/crew";
 import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
@@ -35,6 +35,8 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */
   /** Take on a hand, or let one go. */
   hire(job: JobId, n: 1 | -1): void;
+  /** Make a tool for a job out of the store, or a better one for yourself. */
+  make(job: JobId): void; forge(kit: KitId): void;
   /** Feed the neighbours, who then build along for a day. */
   feast(): void;
   /** Five bundles from the bag into the shared store. */
@@ -59,7 +61,7 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
 /** For the map. Places in tiles, the view in art pixels. */
 export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "heave" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 

@@ -263,7 +263,7 @@ export function loadStory(): Story {
       s.people = { ...fresh.people, ...s.people };
       s.rule = { ...fresh.rule, ...s.rule };
       s.did = { ...fresh.did, ...s.did };
-      s.crew = { ...fresh.crew, ...s.crew, hands: { ...fresh.crew.hands, ...s.crew?.hands }, skill: { ...fresh.crew.skill, ...s.crew?.skill } };
+      s.crew = { ...fresh.crew, ...s.crew, hands: { ...fresh.crew.hands, ...s.crew?.hands }, skill: { ...fresh.crew.skill, ...s.crew?.skill }, /** Whoever was hired before there were tools brings their own. */ tools: s.crew?.tools ?? { ...fresh.crew.hands, ...s.crew?.hands } };
       s.ash = { ...fresh.ash, ...s.ash };
       s.four = { ...fresh.four, ...s.four };
       s.boat ??= false; s.pier ??= 0;

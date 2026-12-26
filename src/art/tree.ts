@@ -135,10 +135,11 @@ export function pineSprite({ variant, frame, winter }: TreeOptions): Sprite {
 
 // --- cedar: a tall cone of drooping tiers -------------------------------------------------------
 const CEDAR = [{ tall: 98, wide: 21 }, { tall: 84, wide: 19 }, { tall: 108, wide: 22 }];
-export function cedarSprite({ variant, frame, winter }: TreeOptions): Sprite {
-  const { tall, wide } = CEDAR[variant % 3], ax = 28, ay = tall + 6, bmp = new Bitmap(60, tall + 12), seed = variant + 60;
-  limbs(bmp, ax, ay)(0, 1, 0, -12, 7, 6, 0);
-  const leaf = new Bitmap(bmp.w, bmp.h), hem = 9;
+/** `young` is the sapling that comes up beside a stump. */
+export function cedarSprite({ variant, frame, winter }: TreeOptions, young = false): Sprite {
+  const { tall, wide } = young ? { tall: 34, wide: 9 } : CEDAR[variant % 3], ax = 28, ay = tall + 6, bmp = new Bitmap(60, tall + 12), seed = variant + 60;
+  limbs(bmp, ax, ay)(0, 1, 0, young ? -6 : -12, young ? 3 : 7, young ? 2 : 6, 0);
+  const leaf = new Bitmap(bmp.w, bmp.h), hem = young ? 5 : 9;
   for (let py = 0; py < bmp.h; py++)
     for (let px = 0; px < bmp.w; px++) {
       const up = ay - py, X = px - ax + 0.5 - Math.round(frame * (up / tall) ** 1.5 * 0.9);

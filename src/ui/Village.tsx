@@ -33,6 +33,7 @@ const Coin = () => <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering=
 
 const PROMPTS: Record<Exclude<Prompt["id"], "talk">, [IconName, string]> = {
   bell: ["hand", "Beat the drum"], feed: ["hand", "Feed the koi"], fish: ["rod", "Fish"], harvest: ["sickle", "Harvest rice"], lantern: ["hand", "The old lantern"], view: ["hand", "Look around"], board: ["boat", "Take the boat"], land: ["boat", "Go ashore"], pull: ["rod", "Reel in"], bite: ["rod", "Pull now!"], race: ["flag", "Race the buffalo"], up: ["up", "Up"], down: ["down", "Down"], store: ["bag", "Store 5 rice"], help: ["hammer", "Help build"], dakon: ["shell", "Play congklak"], load: ["bag", "Load the boat"], heave: ["hammer", "Lift together"],
+  chop: ["axe", "Fell the tree"], mine: ["pick", "Break the rock"], twigs: ["log", "Gather twigs"], pebbles: ["stone", "Gather pebbles"],
 };
 /** What the villager can do right here. */
 export function Prompts({ touch }: { touch: boolean }) {
