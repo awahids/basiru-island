@@ -19,8 +19,8 @@ type Vessel = { spec: Boat; a: number; b: number; dir: number; goal: Spot | null
 export type Host = {
   world: World; atlas: Atlas; objects: Container; life: Life;
   height(a: number, b: number): number | null;
-  /** The nearest spot where somebody can stand. */
-  free(a: number, b: number): Spot;
+  /** The nearest spot where somebody can stand, on ground of this height if there is any. */
+  free(a: number, b: number, level?: number): Spot;
   body(): Body;
   person(w: { a: number; b: number; h: number; dir: number; frame: number }, body: Body, who: number, sunk: number): void;
   add(p: Prop): void; remove(id: number): void;
@@ -73,7 +73,7 @@ export class Theatre {
     const seen = new Map<string, number>(), left = new Map(before.map((p) => [p.key, p]));
     const name = (who: Who) => { const n = seen.get(String(who)) ?? 0; seen.set(String(who), n + 1); return `${who}:${n}`; };
     const enter = (who: Who, a: number, b: number, act: Act, boat: Vessel | null): Player => {
-      const key = name(who), old = left.get(key), thing = act.hold ? this.make(act.hold, act.look ?? 0) : null, firm = !boat && !act.z && ((act.sit ?? 0) < 5 || h.height(a, b) !== null), at = firm ? h.free(a, b) : { a, b };
+      const key = name(who), old = left.get(key), thing = act.hold ? this.make(act.hold, act.look ?? 0) : null, firm = !boat && !act.z && ((act.sit ?? 0) < 5 || h.height(a, b) !== null), at = firm ? h.free(a, b, shot?.level) : { a, b };
       left.delete(key);
       const goal = act.to ? { a: act.to[0] * TILE, b: act.to[1] * TILE } : null, p: Player = { who, key, ...at, h: 0, dir: act.dir ?? 1, frame: 0, gone: 0, goal, pace: act.pace ?? 16, act, body: old?.body ?? h.body(), thing, boat, afloat: !firm && !act.z && !boat };
       old?.thing?.destroy();

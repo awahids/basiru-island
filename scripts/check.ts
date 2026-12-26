@@ -21,7 +21,7 @@ import { missing, setLang, t as tr, words } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODES, relieve, rulePages, support, verdict, type Rule } from "../src/engine/rule";
 import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, type Page, talkScene } from "../src/engine/tale";
 import { REEL } from "../src/engine/reel";
-import { stage } from "../src/engine/stage";
+import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
@@ -396,6 +396,11 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert.deepEqual(postBy(post, musala, musala), post);
   assert.deepEqual(postBy(post, musala, { a: 60, b: 90, facing: 1 }), { a: 63, b: 91 });
   assert.deepEqual(postBy(post, musala, { a: 60, b: 90, facing: 0 }), { a: 61, b: 93 });
+  // Pictures go along: unmoved they stay as they are, moved they keep their distance, turned twice they are back.
+  const first = { a: 50, b: 40, facing: 0 }, shot: Shot = { at: [52, 44], cast: [["me", 51, 45, { dir: 1, to: [53, 45] }], ["yuki", 53, 43]], props: [["bench", 52, 46, 0, 0]], motes: [[52, 44, 3, 53, 45, 9]] }, turned = { a: 70, b: 80, facing: 1 };
+  assert.deepEqual(relocate(shot, first, { ...first, a: 55 }).at, [57, 44]);
+  const once = relocate(shot, first, turned); assert.deepEqual([once.at, once.cast![0], once.props![0]], [[74, 82], ["me", 75, 81, { dir: 1, to: [75, 83] }], ["bench", 76, 82, 0, 1]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(relocate(once, turned, first))), JSON.parse(JSON.stringify(relocate(shot, first, first))));
 }
 // Both languages are complete: whatever the game can say, and every text the interface asks for.
 {

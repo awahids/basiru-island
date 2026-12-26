@@ -210,6 +210,8 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 
 ## The stage: every scene is seen as well as read
 
+- Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.
+- If the player has built or dug where a scene is played, it steps aside to the nearest ground where the fewest people would stand in a wall or in the water. Scenes with boats, the dam or a wide view stay at the shore and the river; a flood scene follows its house only inside the flood plain.
 - `src/engine/stage.ts` holds one picture for every page of every scene: where the camera looks, who stands or walks there, boats, things, small lights, hour, sky, ash, and how far the river has come. It is data only. `npm run check` walks all scenes with many different answers and fails if a page has no picture or somebody stands in the sea.
 - `src/engine/theatre.ts` plays a picture: its people are extras, the real ones step aside meanwhile. Nothing on the stage is saved. Things on it have ids below -99.
 - `src/engine/flood.ts` is the flood: the way water has to run from the river to every tile of the low fields, with the dam and without it, and one picture of brown water drawn from that. The same picture draws the mud afterwards.

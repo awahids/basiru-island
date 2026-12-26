@@ -17,7 +17,7 @@ import { keep, MIN_ZOOM, recall, rememberSound, type Brush, type Prompt, type St
 import { Atlas, SLICE, source, type AtlasEntry, type Style } from "./atlas";
 import { Chunks } from "./chunks";
 import { ashOn, ashScene, blind, gloom, grey, HEARS, HEAVES, landing, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
-import { asleep, DAY_SECONDS, duty, pace, PLACE, postBy, shiftRate, type Duty } from "./daily";
+import { asleep, DAY_SECONDS, duty, pace, PLACE, postBy, shiftRate, type Duty, type Stand } from "./daily";
 import { PRESENT } from "./dakon";
 import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene } from "./four";
 import { Herd } from "./herd";
@@ -26,7 +26,7 @@ import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
 import { gradeAt, mixGrade, PALETTE_ROWS, writePalette, type Grade } from "./grade";
 import { Flood } from "./flood";
 import { Life } from "./life";
-import { stage, traces, type Shot } from "./stage";
+import { relocate, stage, traces, type Shot } from "./stage";
 import { Theatre } from "./theatre";
 import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
@@ -66,8 +66,11 @@ type Placed = { prop: Prop; /** What is drawn instead while it grows back. */ as
 type Spot = { a: number; b: number };
 /** Somebody without a name: a hired hand or a child. */
 type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; rest: number; tired: number };
-/** The two buildings with a keeper, as they stand at first. */
-const FIRST_SHRINE = { a: 50, b: 45.5, facing: 0 }, FIRST_MUSALA = { ...MUSALA_AT, facing: 1 };
+/** The shrine as it stands at first, and the old lantern beside it. */
+const FIRST_SHRINE = { a: 50, b: 45.5, facing: 0 }, FIRST_LANTERN = { a: 48.5, b: 50.5 };
+/** How near a building must be, in tiles, for a place to belong to it. */
+const BESIDE = 5.05;
+const shifted = (p: Stand, q: Stand) => p.a !== q.a || p.b !== q.b || (p.facing + q.facing) % 2 !== 0;
 /** The middle of the village on the first island. */
 const HUB = { a: 53, b: 82 };
 /** The order in which the clothes of the hired hands are drawn. */
@@ -176,7 +179,8 @@ export class Engine {
   private readonly kids: Folk[] = [];
   /** Where people eat, shop, pray, learn, play and sleep, as things stand now. */
   private places: Partial<Record<Duty, Prop>> = {};
-  private shrine: Prop | null = null;
+  private stands = new Map<number, Prop | null>();
+  private lanternBy = "";
   private herd!: Herd;
   private shift = 0;
   private notes = "";
@@ -219,6 +223,8 @@ export class Engine {
 
   // World state. `seed` never changes; saves hold only the difference.
   private readonly seed = seededWorld();
+  /** The buildings people and scenes belong to, as they stand at first, and where each is now: itself, another of its kind that the player put up instead, or gone. */
+  private readonly anchors = [...this.seed.props.values()].filter((p) => def(p.item).category === "Houses" && !["torii", "lapak", "playground"].includes(p.item) && !(p.item === "beachHut" && p.a > 200));
   private readonly world: World;
   private readonly terrain: Terrain;
   private readonly chunks: Chunks;
@@ -326,7 +332,7 @@ export class Engine {
     this.theatre = new Theatre({
       world: this.world, atlas: this.atlas, objects: this.objects, life: this.life,
       height: (a, b) => this.ground.at(a, b), depth: (a, b) => this.flood.depth(a, b),
-      free: (a, b) => { Object.assign(wanderer, { a, b }); wanderer.settle(); return { a: wanderer.a, b: wanderer.b }; },
+      free: (a, b, level) => { if (level !== undefined) return this.freeOn(a, b, level); Object.assign(wanderer, { a, b }); wanderer.settle(); return { a: wanderer.a, b: wanderer.b }; },
       body: () => this.makeBody(), person: (w, body, who, sunk) => this.drawPerson(w, body, who, sunk), crop: (e, name, rows) => this.cropped(e, name, rows),
       // The barn of the story steps aside for the one in the picture.
       add: (p) => { if (p.item === "sixthBarn" && p.a === SIXTH.a) this.removeProp(SIXTH_BARN); this.addProp(p); },
@@ -343,11 +349,10 @@ export class Engine {
       this.people.push({ id, w, body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), rest: Math.random() * 5, day: "post", due: "post" });
     }
     store.setState({ story: loadStory(), dialog: null, toast: null, prompts: [], scene: null });
-    for (const id of PERSON_IDS) if (this.moved(id)) this.bringHome(id);
+    this.findPlaces();
+    for (const id of PERSON_IDS) this.bringHome(id);
     this.herd = new Herd(this.ground, () => { const { sprite, shade } = this.makeBody(); return { sprite, shade }; });
     this.herd.sync([...this.world.props.values()]);
-    this.findPlaces();
-    for (const id of ["yuki", "hamid", "naya"] as const) this.bringHome(id);
     this.catchUp();
     this.showWorks(true);
     this.showCuts();
@@ -689,26 +694,73 @@ export class Engine {
     return n;
   };
   /** Where the story has put somebody, if it has. */
-  private moved(id: PersonId): Spot | null { return fourWhere(this.party > this.clock ? { four: { at: "eid", picks: {} } } : this.story, id, this.places.pray ?? MUSALA_AT) ?? whereIs(this.story, id); }
+  private moved(id: PersonId): Spot | null { const s = this.party > this.clock ? { four: { at: "eid" as const, picks: {} } } : this.story, at = fourWhere(s, id, MUSALA_AT); return at ? this.nowAt(at, s.four.at === "dish" || s.four.at === "yes" ? undefined : this.musala) : whereIs(this.story, id); }
   private homeOf(id: PersonId): Spot { return this.moved(id) ?? (id === "sayo" && this.story.tale.chapter === 7 ? { a: 149, b: 135.2 } : this.postOf(id)); }
-  /** Where somebody lives and works. The keepers go with their building; without it they stay where it was, Yuki by the old lantern. */
+  /** Where somebody lives and works: beside their building, wherever that is by now. Without it they stay where it was. */
   private postOf(id: PersonId): Spot {
-    const { home } = PEOPLE[id], now = id === "yuki" ? this.shrine : id === "hamid" || id === "naya" ? this.places.pray : null;
-    if (!now) return home;
-    const at = postBy(home, id === "yuki" ? FIRST_SHRINE : FIRST_MUSALA, now), key = `${now.a},${now.b},${now.facing},${id}`;
+    const { home } = PEOPLE[id], first = this.anchorOf(home), now = first && this.stands.get(first.id);
+    if (!first || !now || !shifted(first, now)) return home;
+    const key = `${now.a},${now.b},${now.facing},${id}`;
     let spot = this.posts.get(key);
-    if (!spot) this.posts.set(key, (spot = this.besideOf(now, at)));
+    if (!spot) this.posts.set(key, (spot = this.besideOf(now, postBy(home, first, now))));
     return spot;
   }
   private posts = new Map<string, Spot>();
   /** The free spot nearest to `at` that is on the same level as the building: on a hill, not at the foot of the cliff. */
   private besideOf(prop: Prop, at: Spot): Spot {
-    const level = this.ground.at(prop.a * TILE, prop.b * TILE);
-    for (let r = 0; r < 8; r += 0.5) for (let t = 0; t < 6.28; t += r ? 0.39 : 7) {
-      const a = at.a + Math.cos(t) * r, b = at.b + Math.sin(t) * r;
-      if (this.ground.at(a * TILE, b * TILE) === level && !this.ground.blocked(a * TILE, b * TILE, 6)) return { a, b };
+    const { a, b } = this.freeOn(at.a * TILE, at.b * TILE, this.ground.at(prop.a * TILE, prop.b * TILE) ?? 0, 6);
+    return { a: a / TILE, b: b / TILE };
+  }
+  /** The nearest free ground of one height, in ground units. */
+  private freeOn(a0: number, b0: number, level: number, body = 3): Spot {
+    for (let r = 0; r < 128; r += 6) for (let t = 0; t < 6.28; t += r ? 0.39 : 7) {
+      const a = a0 + Math.cos(t) * r, b = b0 + Math.sin(t) * r;
+      if (this.ground.at(a, b) === level && !this.ground.blocked(a, b, body)) return { a, b };
     }
-    return at;
+    return { a: a0, b: b0 };
+  }
+
+  // --- the story follows the island ---------------------------------------------------------------------
+
+  private get musala(): Prop { return this.anchors.find((p) => p.item === "musala")!; }
+  /** The building a place belongs to, as it stood at first. */
+  private anchorOf({ a, b }: Spot): Prop | null {
+    let best: Prop | null = null, near = BESIDE;
+    for (const p of this.anchors) { const d = Math.hypot(p.a - a, p.b - b); if (d < near) { near = d; best = p; } }
+    return best;
+  }
+  /** Where a place of the story is now. */
+  private nowAt(at: Spot, first = this.anchorOf(at)): Spot { const now = first && this.stands.get(first.id); return first && now ? postBy(at, first, now) : at; }
+  /** A picture of the story on the island as the player has made it: beside its building if that was moved or turned, and on open ground if something else stands there now. */
+  private onSite(shot: Shot): Shot {
+    // Boats, floods and wide views belong to the shore and the river.
+    if (shot.boats || shot.dam || shot.wide) return shot;
+    const at = { a: shot.at[0], b: shot.at[1] }, lamp = Math.hypot(at.a - FIRST_LANTERN.a, at.b - FIRST_LANTERN.b) < 1.2, shrine = this.stands.get(0), home = lamp ? null : this.anchorOf(at);
+    const first: Stand | null = lamp ? { ...FIRST_LANTERN, facing: FIRST_SHRINE.facing } : home, now: Stand | null = lamp ? { ...this.placed.get(HEART)!.prop, facing: shrine?.facing ?? 0 } : (home && this.stands.get(home.id)) ?? null;
+    const went = !!first && !!now && shifted(first, now), from = first ?? { ...at, facing: 0 }, to = went ? now! : from;
+    const out = relocate(shot, from, to);
+    if (shot.flood) return went && out.at[0] > 66 && out.at[0] < 98 && out.at[1] > 60 && out.at[1] < 94 && !this.ground.at(out.at[0] * TILE, out.at[1] * TILE) ? out : shot;
+    const spots = [out.at, ...(out.cast ?? []).filter(([, , , act]) => !act?.z && (act?.sit ?? 0) < 5).map(([, a, b]) => [a, b]), ...(out.props ?? []).map(([, a, b]) => [a, b])] as [number, number][];
+    if (!went && !spots.some(([a, b]) => this.changedAt(a, b))) return shot;
+    // The step aside that leaves the fewest people in a wall, in the water or below the cliff.
+    let best = { bad: Infinity, a: 0, b: 0, level: 0 };
+    for (let r = 0; r <= (went ? 3 : 14); r += went ? 0.5 : 1) for (let i = 0, n = Math.max(1, Math.round(r * 6)); i < n; i++) {
+      const a = Math.cos((i / n) * 6.283) * r, b = Math.sin((i / n) * 6.283) * r, level = this.ground.at((went ? to.a : out.at[0] + a) * TILE, (went ? to.b : out.at[1] + b) * TILE);
+      if (level === null) continue;
+      const bad = spots.reduce((k, [x, y]) => k + +(this.ground.at((x + a) * TILE, (y + b) * TILE) !== level || this.ground.blocked((x + a) * TILE, (y + b) * TILE, 4)), 0) + r * (went ? 0.8 : 0.2);
+      if (bad < best.bad) best = { bad, a, b, level };
+    }
+    return best.bad === Infinity ? out : { ...relocate(shot, from, to, best.a, best.b), level: best.level };
+  }
+  /** Has the player changed what is here: the ground, or something that stands on it? */
+  private changedAt(a: number, b: number): boolean {
+    const k = Math.floor(b) * this.world.size + Math.floor(a), now = tileOf(this.world, k), was = tileOf(this.seed, k);
+    if (now.level !== was.level || !now.mat !== !was.mat) return true;
+    for (const id of this.grid.get(k) ?? []) {
+      const p = this.placed.get(id)!.prop, old = this.seed.props.get(id), f = footprintOf(p.item, p.facing), x = (a - p.a) * TILE, y = (b - p.b) * TILE;
+      if (id >= 0 && def(p.item).solid?.length !== 0 && (!old || old.a !== p.a || old.b !== p.b || old.facing !== p.facing) && x > f.a0 - 4 && x < f.a1 + 4 && y > f.b0 - 4 && y < f.b1 + 4) return true;
+    }
+    return false;
   }
   /** Put someone at home, for example when they come back from a journey. */
   private bringHome(id: PersonId): void { const { w } = this.people.find((p) => p.id === id)!, h = this.homeOf(id); Object.assign(w, { a: h.a * TILE, b: h.b * TILE, way: [] }); w.settle(); }
@@ -830,12 +882,13 @@ export class Engine {
     this.removeProp(HEART); this.removeProp(SECOND_HEART);
     this.standBarn();
     this.addProp({ id: SECOND_HEART, item: "heartLantern", variant: tale.chapter >= 7 ? 1 : 0, facing: 0, ...SECOND });
-    const at = old ?? (() => {
+    // It goes with the shrine.
+    const by = this.nowAt(FIRST_LANTERN, this.anchors.find((p) => p.item === "shrine")), at = old ?? (() => {
       for (let r = 0; r < 12; r += 0.5) for (let i = 0; i < Math.max(1, r * 6); i++) {
-        const t = (i / Math.max(1, r * 6)) * Math.PI * 2, p = { item: "heartLantern" as const, facing: 0, a: 48.5 + Math.round(Math.cos(t) * r * 2) / 2, b: 50.5 + Math.round(Math.sin(t) * r * 2) / 2 };
+        const t = (i / Math.max(1, r * 6)) * Math.PI * 2, p = { item: "heartLantern" as const, facing: 0, a: by.a + Math.round(Math.cos(t) * r * 2) / 2, b: by.b + Math.round(Math.sin(t) * r * 2) / 2 };
         if (this.fits(p)) return p;
       }
-      return { a: 48.5, b: 50.5 };
+      return by;
     })();
     this.addProp({ id: HEART, item: "heartLantern", variant, facing: 0, a: at.a, b: at.b });
   }
@@ -934,8 +987,10 @@ export class Engine {
     const { scene: now } = this.store.getState();
     // Another scene may follow at once: look again with the next frame before going back.
     if (!now) return;
-    const s = now.as ?? this.story, shot = stage(now.id, now.page, s, scene(now.id, s), this.places.pray ?? MUSALA_AT);
-    if (!shot) return;
+    const s = now.as ?? this.story, page = stage(now.id, now.page, s, scene(now.id, s));
+    if (!page) return;
+    this.findPlaces();
+    const shot = this.onSite(page);
     if (!this.before) this.before = { follow: this.follow ?? { x: 0, y: -14 }, x: this.cam.x, y: this.cam.y };
     this.follow = null;
     const old = (this.cut?.shot ?? this.theatre.shot)?.at, far = !old || !this.theatre.shot || Math.hypot(old[0] - shot.at[0], old[1] - shot.at[1]) > 16 || !!this.theatre.shot.memory !== !!shot.memory;
@@ -1188,7 +1243,7 @@ export class Engine {
     if (!c || !this.idle || this.matter()) return;
     if ("wait" in c.by) { if (!s.pier && (this.fourWait -= dt) <= 0 && hour >= c.by.from && hour < c.by.to) this.open(c.scene); return; }
     if (!("go" in c.by)) return;
-    const at = this.places.pray ?? MUSALA_AT, late = hour < c.by.from ? hour + 24 : hour;
+    const at = this.nowAt(MUSALA_AT, this.musala), late = hour < c.by.from ? hour + 24 : hour;
     if (late < c.by.from || late >= c.by.to) return;
     if (c.by.go === "hill" ? s.pier === 3 && w.h >= 72 : !s.pier && Math.hypot(w.a / TILE - at.a, w.b / TILE - at.b) < 6.5) this.open(c.scene);
   }
@@ -1197,7 +1252,7 @@ export class Engine {
     const { set } = this.store.getState(), hour = ({ wed: 9.5, hilal: 18.1, fast: 4.2, iftar: 18, takbir: 19.6, eid: 7.5 } as Record<string, number>)[beat], season = ({ cloud: "spring", rows: "summer", rice: "autumn", moon: "winter", eid: "spring" } as Record<string, Season>)[beat];
     if (hour !== undefined) set({ hour });
     if (season) set({ season });
-    if (beat === "wed" || beat === "eid") { const m = this.places.pray ?? MUSALA_AT; for (let k = 0; k < 3; k++) this.life.shower((m.a + 3 + k) * TILE, m.b * TILE, 30); }
+    if (beat === "wed" || beat === "eid") for (let k = 0; k < 3; k++) { const m = this.nowAt({ a: MUSALA_AT.a + 3 + k, b: MUSALA_AT.b }, this.musala); this.life.shower(m.a * TILE, m.b * TILE, 30); }
     if (beat === "iftar" || beat === "eid") this.sound.play("drum");
     this.show(`four:${beat}`);
   }
@@ -1503,8 +1558,11 @@ export class Engine {
   private findPlaces(): void {
     const near = (p: Prop) => Math.hypot(p.a - HUB.a, p.b - HUB.b), props = [...this.world.props.values()].filter((p) => p.a < 100 && p.b < 118 && near(p) < 60 && (!isWork(p.item) || isDone(this.story.crew, p.item)));
     this.places = {};
-    this.shrine = props.filter((p) => p.item === "shrine").sort((p, q) => Math.hypot(p.a - FIRST_SHRINE.a, p.b - FIRST_SHRINE.b) - Math.hypot(q.a - FIRST_SHRINE.a, q.b - FIRST_SHRINE.b))[0] ?? null;
-    for (const [d, items] of Object.entries(PLACE) as [Duty, readonly ItemId[]][]) for (const item of items) { const best = props.filter((p) => p.item === item).sort((p, q) => near(p) - near(q))[0]; if (best) { this.places[d] = best; break; } }
+    for (const first of this.anchors) this.stands.set(first.id, this.world.props.get(first.id) ?? [...this.world.props.values()].filter((p) => p.item === first.item && !this.seed.props.has(p.id) && Math.hypot(p.a - first.a, p.b - first.b) < 40).sort((p, q) => Math.hypot(p.a - first.a, p.b - first.b) - Math.hypot(q.a - first.a, q.b - first.b))[0] ?? null);
+    const s = this.stands.get(0), by = s ? `${s.a},${s.b},${s.facing}` : this.lanternBy;
+    if (by !== this.lanternBy && this.placed.has(HEART)) { this.removeProp(HEART); this.standLantern(); }
+    this.lanternBy = by;
+    for (const [d, items] of Object.entries(PLACE) as [Duty, readonly ItemId[]][]) for (const item of items) { const best = (item === "musala" && this.stands.get(this.musala.id)) || props.filter((p) => p.item === item).sort((p, q) => near(p) - near(q))[0]; if (best) { this.places[d] = best; break; } }
   }
   /** Where number `k` stands for this, in ground units, or null if there is no such place. */
   private standFor(d: Duty, k: number): Spot | null {

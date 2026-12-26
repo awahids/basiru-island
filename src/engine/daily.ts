@@ -33,7 +33,7 @@ export const PLACE: Partial<Record<Duty, readonly ItemId[]>> = {
 };
 
 /** Keepers stand by their building. Where that is once the player has moved or turned it: `at` is the post beside the building as it stood at first. */
-type Stand = { a: number; b: number; facing: number };
+export type Stand = { a: number; b: number; facing: number };
 export function postBy(at: { a: number; b: number }, first: Stand, now: Stand): { a: number; b: number } {
   const da = at.a - first.a, db = at.b - first.b, turned = (first.facing + now.facing) % 2;
   return { a: now.a + (turned ? db : da), b: now.b + (turned ? da : db) };

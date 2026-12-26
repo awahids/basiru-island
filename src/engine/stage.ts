@@ -1,6 +1,7 @@
 import type { ItemId } from "../art/registry";
 import type { FourPick } from "./four";
 import { ROAD, SIXTH } from "./ash";
+import { postBy, type Stand } from "./daily";
 import { DAM_AT } from "./dam";
 import { NODES, type NodeId, type Rule } from "./rule";
 import type { PersonId, Story } from "./story";
@@ -46,6 +47,8 @@ export type Shot = {
   moon?: [number, number, number];
   /** Smoke over the mountain. */
   plume?: true;
+  /** Height of the ground it is played on, if not wherever people happen to stand. */
+  level?: number;
   petals?: true; shake?: true; wide?: true;
   sound?: "drum" | "splash" | "trough" | "thunder" | "catch" | "place" | "oar";
 };
@@ -408,8 +411,9 @@ const FOUR: Record<string, (c: Ctx) => Pages> = {
 };
 
 const scriptOf = (id: SceneId): ((c: Ctx) => Pages) | undefined => (id.startsWith("rule:") ? RULE[id.slice(5) as NodeId] : id.startsWith("low:") ? () => [LOW[id.slice(4)]] : id.startsWith("ash:") ? BEATS[id.slice(4)] : id.startsWith("hello:") ? BEATS[id] : id.startsWith("four:") ? FOUR[id.slice(5)] : TALE[id]);
-/** The picture for a page. `from` and `echo`: who speaks on each page, and the consequences told first. `m`: where the musala stands. */
-export function stage(id: SceneId, page: number, s: Ctx["s"], pages: readonly { from: string | null }[], m: { a: number; b: number } = MUSALA_AT): Shot | null {
+/** The picture for a page, on the island as it was at first; the engine moves it along with its building. `from` and `echo`: who speaks on each page, and the consequences told first. */
+export function stage(id: SceneId, page: number, s: Ctx["s"], pages: readonly { from: string | null }[]): Shot | null {
+  const m = MUSALA_AT;
   const echo = id.startsWith("rule:") ? s.rule.later.filter((l) => l.at === id.slice(5)) : [];
   if (page < echo.length) { const told = ECHO[echoOf(echo[page].echo)]; if (told) return told; }
   const extra = (p: { from: string | null }) => EXTRA[`${id}:${p.from}`], own = pages.slice(echo.length), mine = extra(own[page - echo.length] ?? { from: null });
@@ -418,6 +422,17 @@ export function stage(id: SceneId, page: number, s: Ctx["s"], pages: readonly { 
   let k = Math.max(0, Math.min(shots.length - 1, own.slice(0, page - echo.length).filter((p) => !extra(p)).length));
   while (k > 0 && !shots[k]) k--;
   return shots[k] || null;
+}
+/** The same picture beside a building that was moved or turned: every place in it keeps its distance to the building, and everybody looks the same way as seen from it. */
+export function relocate(shot: Shot, first: Stand, now: Stand, da = 0, db = 0): Shot {
+  const turned = (first.facing + now.facing) % 2, go = (a: number, b: number): [number, number] => { const p = postBy({ a, b }, first, now); return [p.a + da, p.b + db]; }, way = (d: number) => (turned ? (10 - d) % 8 : d);
+  return {
+    ...shot, at: go(...shot.at),
+    cast: shot.cast?.map(([who, a, b, act]): Actor => [who, ...go(a, b), act && { ...act, ...(act.dir === undefined ? {} : { dir: way(act.dir) }), ...(act.to ? { to: go(...act.to) } : {}) }]),
+    props: shot.props?.map(([item, a, b, look = 0, facing = 0]) => [item, ...go(a, b), look, facing ^ turned]),
+    motes: shot.motes?.map(([a, b, z, c, d, y]) => [...go(a, b), z, ...go(c, d), y]),
+    moon: shot.moon && [...go(shot.moon[0], shot.moon[1]), shot.moon[2]],
+  };
 }
 /** What a story leaves on the island after its scenes: the mud of the flood, the broken dam, the ribbons while the council thinks. */
 export function traces({ rule }: Pick<Story, "rule">): Pick<Shot, "mud" | "props" | "ribbons" | "at"> | null {
