@@ -479,6 +479,15 @@ export const ID: Record<string, string> = {
   "Eating house": "Warung makan",
   "Market table": "Lapak pasar",
   "Playground": "Taman bermain",
+  // --- levels
+  "Level {n}": "Level {n}", "Level of the island": "Level pulau", "Everything is open": "Semuanya sudah terbuka", "{n} of {all} points": "{n} dari {all} poin",
+  "Trees, flowers, lanterns, benches and fences": "Pohon, bunga, lentera, bangku, dan pagar",
+  "Where points come from": "Dari mana poin didapat",
+  "Steps of the story": "Langkah cerita", "Fish caught and rice cut": "Ikan dan padi yang didapat", "Kinds of fish known": "Jenis ikan yang dikenal",
+  "Drum, koi, races, barns and congklak": "Bedug, koi, balapan, lumbung, dan congklak", "Boats that brought goods": "Kiriman ke pulau lain", "Hands' working days": "Hari kerja para pekerja",
+  "Points are counted from what you have done, and a level is never lost. What you already have stays yours, also if it opens later.": "Poin dihitung dari semua yang sudah kamu lakukan, dan level tidak pernah turun. Yang sudah kamu punya tetap milikmu, walaupun baru terbuka di level lebih tinggi.",
+  "Level {n}! Now open: {list}.": "Level {n}! Sekarang terbuka: {list}.", "{name}: opens at level {n}": "{name}: terbuka di level {n}",
+  "Sailors come once the island has grown: level 7": "Pelaut baru datang di level 7",
   // --- the goods harbour
   "Goods harbour": "Pelabuhan barang", "Send goods": "Kirim barang", "Sailor": "Pelaut", "Cargo boat": "Perahu barang",
   "Takes goods from the harbour to one island at a time. The freight is the wage": "Mengantar barang dari pelabuhan, satu pulau sekali jalan. Upahnya dari ongkos kirim",

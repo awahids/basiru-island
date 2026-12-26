@@ -26,9 +26,10 @@ import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearTurn } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
+import { ITEMS_AT, levelFor, needs, STEPS, TOP, total } from "../src/engine/level";
 import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, sailing, stockNow, type Isle } from "../src/engine/trade";
 import { Walker } from "../src/engine/walker";
-import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
+import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, idle, JOB_IDS, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
 import { BARNS, firstWorld, hillAt, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN } from "../src/engine/world";
 
@@ -167,6 +168,19 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 }
 // The western hill can be climbed: no building stands at the foot of its southern stairs.
 { const w = seededWorld(), s = w.stairs.find((q) => q.a === 38.5 && q.b === 73.9)!; assert(s); for (const p of w.props.values()) assert(Math.hypot(p.a - s.a, p.b - s.b - 2) > 1.4 || p.item === "flowers", `${p.item} on the stairs`); }
+// Levels: steps grow, everything opens somewhere, nothing a neighbour asks for is locked, and nobody loses what they had.
+{
+  for (let i = 2; i < STEPS.length; i++) assert(STEPS[i] - STEPS[i - 1] > STEPS[i - 1] - STEPS[i - 2]);
+  for (let n = 2; n <= TOP; n++) assert(Object.values(ITEMS_AT).includes(n), `level ${n} opens something`);
+  const s = freshStory(), at = (level: number): Site => ({ up: [], open: null, season: "spring", rooms: 8, level }), c = { ...s.crew, tools: { ...s.crew.tools, mason: 1, fisher: 1 } };
+  assert.equal(levelFor(total(s)), 1); assert(mayHire("fisher", c, 100, at(1)) && !mayHire("mason", c, 100, at(3)) && mayHire("mason", c, 100, at(4)));
+  for (const id of PERSON_IDS) for (let k = 0; k < 6; k++) { const { need } = requestOf(id, k); if (need.kind === "near") assert.equal(ITEMS_AT[need.item], undefined, need.item); }
+  assert.equal(needs(s, "stall"), 5); assert.equal(needs({ ...s, owned: ["stall"] }, "stall"), 0); assert.equal(needs({ ...s, crew: { ...s.crew, works: { lodge: 3 } } }, "lodge"), 0); assert.equal(needs(s, "bench"), 0);
+  // The same rule decides who rests and who is seen resting.
+  const full = { ...s.crew, food: 40, wood: 40, stone: 10, forest: 100 }; assert.deepEqual(JOB_IDS.filter((j) => idle(j, full, at(8))), ["fisher", "farmer", "woodcutter", "planter", "hunter", "builder"]);
+  // Everybody is at home at night, on every island.
+  assert.equal(duty("resident", 23, 1), "home"); assert.equal(duty("resident", 9, 1), "post");
+}
 // Goods for the other islands: one sailor, one island at a time; the clock does the rest, also while nobody looks.
 {
   const base = freshStory(), at = 1e12, s0: Story = { ...base, coins: 100, crew: { ...base.crew, food: 60, wood: 60, hands: { ...base.crew.hands, sailor: 1 }, tools: { ...base.crew.tools, sailor: 1 } } }, go = (s: Story, to: Isle, now: number) => depart(s, to, "food", 30, "clear", false, now);

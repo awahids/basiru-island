@@ -4,6 +4,7 @@ import { BUY, origins, SHARED, type Good } from "../engine/stock";
 import { FISH, FISH_IDS, fishSprite } from "../art/fish";
 import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
+import { JOBS_AT, needs } from "../engine/level";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
 import { useStore } from "../store";
@@ -101,10 +102,10 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
 
       <h2>{t("Hands")} <small>{t("{n} of {all} beds", { n, all: site.free ? "∞" : beds(site, crew) })}</small></h2>
       {n >= beds(site, crew) && <p className="matter">{t(site.rooms < MOST[crew.rank] ? "Every bed is taken. Build a beach hut (2 hands), a farmhouse (4) or the workers' lodge (8)" : "There is no more work for now. A bigger place needs more hands")}</p>}
-      <ul className="hands">{JOB_IDS.map((j) => <li key={j}>
+      <ul className="hands">{JOB_IDS.map((j) => JOBS_AT[j] > story.level && !site.free && !crew.hands[j] ? <li key={j} className="shut"><div><b>{t(JOBS[j].name)}</b><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small></div><em><Icon name="lock" /> {t("Level {n}", { n: JOBS_AT[j] })}</em></li> : <li key={j}>
         <div><b>{t(JOBS[j].name)}</b> <Skill days={crew.skill[j]} /><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small>
           <small className="tool" data-short={crew.tools[j] < crew.hands[j]}>{t("{tool}: {n}, in use {used}", { tool: t(TOOLS[j].name), n: crew.tools[j], used: Math.min(crew.hands[j], crew.tools[j]) })}
-            {crew.tools[j] <= crew.hands[j] && <button onClick={() => act.make(j)}>{t("Make")} <Cost wood={TOOLS[j].wood} stone={TOOLS[j].stone} /></button>}</small></div>
+            {(crew.tools[j] < crew.hands[j] || (crew.tools[j] === crew.hands[j] && (site.free || JOBS_AT[j] <= story.level))) && <button onClick={() => act.make(j)}>{t("Make")} <Cost wood={TOOLS[j].wood} stone={TOOLS[j].stone} /></button>}</small></div>
         <button aria-label={t("Let one {job} go", { job: t(JOBS[j].name) })} disabled={!crew.hands[j] || (j === "sailor" && crew.hands.sailor <= story.trade.trips.length)} onClick={() => act.hire(j, -1)}><Icon name="minus" /></button>
         <output>{crew.hands[j]}</output>
         <button aria-label={t("Hire one {job}", { job: t(JOBS[j].name) })} disabled={!mayHire(j, crew, coins, site)} onClick={() => act.hire(j, 1)}><Icon name="plus" /></button>
@@ -122,7 +123,8 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
         return <li key={w} data-open={site.open === w}>
           <div><b>{t(def(w).name)}</b><small>{t(k.gain)}</small>
             {site.up.includes(w) ? <em>{t("Finished")}</em> : <small>{t("Wood {w}, stone {s}, {n}/{all} steps", { w: k.wood, s: k.stone, n: done, all: k.steps })}</small>}</div>
-          {!stands(w) && <button onClick={() => { set({ tool: { kind: "item", item: w, variant: 0, facing: 0 }, selected: null }); close(); }}>{t(isDone(crew, w) ? "Put it back" : "Choose a place")}</button>}
+          {!stands(w) && !site.free && needs(story, w) > 0 && <em className="shut"><Icon name="lock" /> {t("Level {n}", { n: needs(story, w) })}</em>}
+          {!stands(w) && (site.free || !needs(story, w)) && <button onClick={() => { set({ tool: { kind: "item", item: w, variant: 0, facing: 0 }, selected: null }); close(); }}>{t(isDone(crew, w) ? "Put it back" : "Choose a place")}</button>}
         </li>;
       })}</ul>
       <div className="chips"><button className="go" disabled={!site.open || crew.helped || crew.food < FEAST} onClick={act.feast}>{t("Call the neighbours: {food} food, {n} steps", { food: FEAST, n: FEAST_STEPS })}</button></div>

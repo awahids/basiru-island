@@ -12,6 +12,8 @@ import { Icon, type IconName } from "./icons";
 import { costOf, isWork, ROOMS, WORKS } from "../engine/crew";
 import { Cost, CrewPanel, CrewPill, StorePanel, StorePill } from "./Crew";
 import { HarborPanel } from "./Harbor";
+import { LevelPanel, LevelPill } from "./Level";
+import { needs } from "../engine/level";
 import { Dakon } from "./Dakon";
 import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
@@ -87,10 +89,10 @@ function SkyPanel() {
 function Card({ name, what, on, onPick, price, wait, cost, beds }: { /** Hands that can live there. */ beds?: number; wait?: string; /** Wood and stone each time one is placed. */ cost?: readonly [number, number]; name: string; what: { item: ItemId } | { brush: Brush }; on: boolean; onPick: () => void; price?: number }) {
   const ref = useRef<HTMLCanvasElement>(null), season = useStore((s) => s.season), key = JSON.stringify(what);
   useEffect(() => { drawThumb(ref.current!, JSON.parse(key), season); }, [key, season]);
-  return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <em className="wait">{wait}</em> : name}{cost && cost[0] + cost[1] > 0 && <Cost wood={cost[0]} stone={cost[1]} />}{beds && <span className="cost"><span><Icon name="person" />{beds}</span></span>}</button>;
+  return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price && !wait ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <>{name}<em className="wait">{wait}</em></> : name}{cost && cost[0] + cost[1] > 0 && <Cost wood={cost[0]} stone={cost[1]} />}{beds && <span className="cost"><span><Icon name="person" />{beds}</span></span>}</button>;
 }
 function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
-  const rank = useStore((s) => s.story.crew.rank), tool = useStore((s) => s.tool), set = useStore((s) => s.set), owned = useStore((s) => s.story.owned), act = useStore((s) => s.act);
+  const story = useStore((s) => s.story), { rank } = story.crew, { owned } = story, tool = useStore((s) => s.tool), set = useStore((s) => s.set), act = useStore((s) => s.act);
   const pick = (tool: Tool, on: boolean) => set({ tool: on ? { kind: "look" } : tool, selected: null });
   return (
     <section className="glass inventory" id="build" aria-label={t("Build")}>
@@ -103,8 +105,8 @@ function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
           })
           : ITEMS.filter((i) => def(i).category === (tab as Category) && !def(i).gift).map((item) => {
             const on = tool.kind === "item" && tool.item === item;
-            const price = owned.includes(item) ? undefined : def(item).price, need = def(item).rank ?? 0, wait = rank < need ? t("Needs: {place}", { place: t(RANKS[need].name) }) : undefined;
-            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} wait={wait} cost={isWork(item) ? [WORKS[item].wood, WORKS[item].stone] : costOf(item)} beds={ROOMS[item]} onPick={() => (!(price || wait) || act?.buy(item)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
+            const price = owned.includes(item) ? undefined : def(item).price, need = def(item).rank ?? 0, at = act?.site().free ? 0 : needs(story, item), wait = at ? t("Level {n}", { n: at }) : rank < need ? t("Needs: {place}", { place: t(RANKS[need].name) }) : undefined;
+            return <Card key={item} name={t(def(item).name)} what={{ item }} on={on} price={price} wait={wait} cost={isWork(item) ? [WORKS[item].wood, WORKS[item].stone] : costOf(item)} beds={ROOMS[item]} onPick={() => (!(price || wait) || (act?.buy(item) && !wait)) && pick({ kind: "item", item, variant: 0, facing: 0 }, on)} />;
           })}
       </div>
     </section>
@@ -164,7 +166,7 @@ function Menu({ close }: { close: () => void }) {
   );
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | "port" | null;
+type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | "port" | "level" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
   const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon), harbour = useStore((s) => s.harbour);
@@ -195,15 +197,16 @@ export function Hud() {
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
       {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
+      <div className="corner"><div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && <ContextBar />}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
         {panel === "bag" && <Bag />}
         {panel === "council" && <Council />}
         {panel === "crew" && <CrewPanel close={() => setPanel(null)} store={() => setPanel("store")} />}
         {panel === "store" && <StorePanel port={() => setPanel("port")} />}
+        {panel === "level" && <LevelPanel />}
         {panel === "port" && <HarborPanel crew={() => setPanel("crew")} />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}

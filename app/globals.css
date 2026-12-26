@@ -300,3 +300,23 @@ p.aim { margin: 0; display: flex; align-items: center; color: #f7c878; }
 .crew.port .pick button[aria-pressed="true"] { background: #c43a30; color: #fff5e0; }
 .port dl { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; margin: 8px 0 10px; }
 .port dd { margin: 0; text-align: right; }
+
+/* --- levels --- */
+.purse.level { position: relative; }
+.purse.level i { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 3px; background: rgb(10 22 20 / .7); }
+.purse.level i b, .level .bar b { display: block; height: 100%; background: #f7c878; }
+.level .bar { display: block; height: 9px; margin: 2px 0 10px; background: rgb(10 22 20 / .7); }
+.levels { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 5px; }
+.levels li { display: flex; gap: 10px; align-items: flex-start; background: rgb(10 22 20 / .34); border-radius: 11px; padding: 7px 11px; min-height: 0; }
+.levels li:not([data-open="true"]) { opacity: .62; }
+.levels li[data-next="true"] { opacity: 1; box-shadow: inset 0 0 0 2px #f7c878; }
+.levels li > b { display: inline-flex; align-items: center; gap: 5px; min-width: 46px; color: #f7c878; }
+.levels li > div { padding: 0; line-height: 1.05; }
+.levels p { margin: 0 0 3px; display: grid; grid-template-columns: 20px 1fr; gap: 5px; }
+.levels svg { width: 17px; height: 17px; }
+.level dl { display: grid; gap: 5px; margin: 6px 0 10px; }
+.level dl div { display: flex; justify-content: space-between; gap: 10px; }
+.level dd { margin: 0; color: #f7c878; }
+.crew .shut { color: #b9bfa9; }
+.crew em.shut, .crew li.shut em { font-style: normal; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: #f7c878; }
+.crew .shut svg { width: 17px; height: 17px; }

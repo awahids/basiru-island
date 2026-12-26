@@ -237,8 +237,7 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Noon lasts twenty seconds of play, so `send(..., within)` sets the pace by the length of the way, up to `HURRY`. Work, home and strolling keep their own pace.
 - Whoever is stopped halfway tries again three times (`Folk.lost`), from the second time on from a free spot nearby. Before, they stood there until the next thing to do.
 - Residents on their way somewhere greet the player for 2.5 seconds and go on (`Person.met`). Before, a player on the stairs held up everybody.
-- The musala blocks the only old stairs up the western hill, so `seededWorld` adds a second flight at 38.5, 73.9. The strip behind the warung (57, 62) still has none in a new game.
-- Known gaps: residents stand outside at night, nobody shelters from rain, hands seem to work when the store is full, and only the first island has hours for its people.
+- The musala blocks the only old stairs up the western hill, so `seededWorld` adds a second flight at 38.5, 73.9. The eating house stands a step further down, so that the stairs behind it are free; `anchors` still knows its first place, because the scenes were set there.
 
 ## Goods for the other islands
 - `trade.ts` holds the rules. Goods are wood, stone and food out of the shared store, 10, 20 or 30 in a boat. One sailor with one boat takes one island at a time (`ashore`); two islands at once need two sailors.
@@ -248,6 +247,17 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Every island uses up its stock (`USES`), each in its own way, and has room for `HOLDS`. Quiet Isle needs the chart, Baramaya is closed under ash.
 - The harbour stands at the end of the road through the fields (`PORT_AT`, `PORT_PIER`, `BERTHS`), cannot be moved, and is not one of `piers`: the player's boat does not land there. What a player had put on that spot moves aside on load (`clearRoads`).
 - `sailor` is a job like the others, except that no wage or food is taken by the day, and nobody can be let go while at sea.
+
+## Levels
+- `level.ts`: points are counted from what is already in the save (`points`), never handed out, so islands from before have theirs at once and nothing can be counted twice. `story.level` is the highest level told; it never falls, also not with a new story. `stepLevel` announces one level at a time, when nothing else is going on.
+- `JOBS_AT`, `WORKS_AT` and `ITEMS_AT` say what opens where; what is not listed is open from the start. Nothing a neighbour asks for may be listed (`npm run check`). What is owned, begun or already hired stays (`needs`). Accounts without limits skip levels.
+- The rank (hamlet, village, harbour town) stays what it was: it says how many hands find work. The level says which.
+
+## Night, rain and rest
+- Residents go into the nearest of `ROOFS` at night (`Person.inside`) on every island. Only a piece of the story keeps somebody outside; greetings, offers and favours wait until morning.
+- `wet`: whoever is not at work stands under the nearest `EAVES` until the rain is over. Work goes on, or a rainy sky set by the player would stop the island.
+- `idle(job)` is the one rule for who has nothing to do. `workday` pays by it, and `resting` shows it: those hands stand in front of their house with a sleep sign.
+- Without a place for a duty (taken down, or none on that island) people do it at home. `PLACE_AWAY` and `placeOf` find places on the other islands.
 
 ## The stage: every scene is seen as well as read
 

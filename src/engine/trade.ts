@@ -1,5 +1,6 @@
 import { skillOf } from "./crew";
 import { ashOn } from "./ash";
+import { JOBS_AT } from "./level";
 import { BUY, SHARED, type Shared } from "./stock";
 import type { Story } from "./story";
 import type { Sky } from "./weather";
@@ -69,6 +70,7 @@ export function advance(from: Trade, now: number): { trade: Trade; coins: number
 export const ashore = (s: Pick<Story, "crew" | "trade">): number => Math.min(s.crew.hands.sailor, s.crew.tools.sailor) - s.trade.trips.length;
 /** Why this cannot be sent now, or null. */
 export function refusal(s: Story, to: Isle, good: Shared, n: number, now: number): string | null {
+  if (!s.crew.hands.sailor && s.level < JOBS_AT.sailor) return "Sailors come once the island has grown: level 7";
   if (!s.crew.hands.sailor) return "There is no sailor yet. Hire one under Crew";
   if (!s.crew.tools.sailor) return "The sailor has no boat yet. Make one under Crew";
   if (to === 2 && !s.tale.keeps.includes("chart")) return "Mist lies around this island. Nobody finds the way without a chart";

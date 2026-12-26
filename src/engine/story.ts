@@ -8,6 +8,7 @@ import { def, ITEMS, type ItemId } from "../art/registry";
 import { freshYears, goodYears, type Years } from "./years";
 import { goodLedger, openLedger, type Ledger } from "./stock";
 import { freshCrew, goodCrew, type Crew } from "./crew";
+import { levelFor, TOP, total } from "./level";
 import { freshTrade, goodTrade, type Trade } from "./trade";
 import { freshRule, METERS, NODE_IDS, type Rule } from "./rule";
 import { freshTale, REASON_IDS, type Tale } from "./tale";
@@ -191,11 +192,13 @@ export type Story = {
   from: Ledger;
   /** Boats to the other islands, and what those have left. */
   trade: Trade;
+  /** The highest level the island has reached. */
+  level: number;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => { const s = blank(); return { ...s, from: openLedger(s) }; };
 const blank = (): Omit<Story, "from"> => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(), four: freshFour(), years: freshYears(), trade: freshTrade(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(), four: freshFour(), years: freshYears(), trade: freshTrade(), level: 1,
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -279,6 +282,7 @@ export function loadStory(): Story {
       s.from ??= openLedger(s);
       s.years = { ...fresh.years, ...s.years };
       if (!goodTrade(s.trade)) s.trade = fresh.trade;
+      if (!(Number.isInteger(s.level) && s.level > 0 && s.level <= TOP)) s.level = levelFor(total(s));
       if (s.four.at === "done") s.ash.back = true;
       // Leading once meant the same year again and again. Whoever was in a second one has it behind them.
       if (s.rule.term > 1) s.rule = s.rule.node ? { ...s.rule, node: null, end: "again", votes: Math.max(21, s.rule.votes), later: [] } : s.rule;

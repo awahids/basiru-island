@@ -1,5 +1,6 @@
 import type { Season } from "../art/palette";
 import type { ItemId } from "../art/registry";
+import { JOBS_AT, TOP } from "./level";
 
 /** Hired hands. Each works in the open, eats from the shared store and is paid at the end of the day, or rests. */
 export const JOBS = {
@@ -93,7 +94,7 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
@@ -121,7 +122,7 @@ export const CROWD = 999, SEEN = 24;
 /** What the purse of such an account always holds. */
 export const RICH = 999_999;
 export const beds = (s: Site, c: Crew): number => (s.free ? Infinity : Math.min(s.rooms, MOST[c.rank]));
-export const mayHire = (j: JobId, c: Crew, coins: number, s: Site): boolean => headcount(c) < beds(s, c) && coins >= FEE && c.hands[j] < CROWD && (!!s.free || c.tools[j] > c.hands[j]);
+export const mayHire = (j: JobId, c: Crew, coins: number, s: Site): boolean => headcount(c) < beds(s, c) && coins >= FEE && c.hands[j] < CROWD && (!!s.free || (s.level ?? TOP) >= JOBS_AT[j]) && (!!s.free || c.tools[j] > c.hands[j]);
 export const room = (s: Site): number => (s.up.includes("granary") ? 150 : 40);
 export const headcount = (c: Crew): number => JOB_IDS.reduce((n, j) => n + c.hands[j], 0);
 
@@ -133,6 +134,16 @@ export function build(c: Crew, open: WorkId | null, n: number): { crew: Crew; st
   return { crew: { ...c, wood: Math.max(0, c.wood - steps * wood), stone: Math.max(0, c.stone - steps * stone), works: { ...c.works, [open]: done + steps } }, steps };
 }
 
+/** Is there anything for this job to do now? Otherwise its hands rest, and are not paid. */
+export function idle(j: JobId, c: Crew, s: Site): Note | "none" | null {
+  const cap = room(s), full = (what: "food" | "wood" | "stone") => c[what] >= cap - 0.5;
+  if (j === "sailor") return null;
+  if (j === "hunter" && c.game < c.hold) return "scarce";
+  if (j === "woodcutter" && c.forest < 10) return "bare";
+  if (full("food") && (j === "fisher" || j === "farmer" || j === "hunter") || (j === "woodcutter" && full("wood")) || (j === "mason" && full("stone"))) return "full";
+  if ((j === "planter" && c.forest >= 100) || (j === "builder" && build(c, s.open, 1).steps < 1)) return "none";
+  return c.food < 1 && !["fisher", "farmer", "hunter"].includes(j) ? "hungry" : null;
+}
 export type Note = "tools" | "hungry" | "unpaid" | "bare" | "scarce" | "full" | "done";
 /** One working day. Whoever has nothing to do, nothing to eat or no pay rests, and costs nothing. */
 export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: number; notes: Note[] } {
@@ -145,23 +156,24 @@ export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: n
     purse -= WAGE; crew.food -= 1;
     return true;
   };
-  const each = (job: JobId, can: () => boolean, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) {
+  const each = (job: JobId, work: () => void) => { for (let i = 0; i < c.hands[job]; i++) {
     if (i >= c.tools[job]) { notes.add("tools"); break; }
-    if (!can() || !start(job === "fisher" || job === "farmer" || job === "hunter")) continue;
+    const why = idle(job, crew, s);
+    if (why) { if (why !== "none") notes.add(why); continue; }
+    if (!start(job === "fisher" || job === "farmer" || job === "hunter")) continue;
     work(); crew.skill[job]++;
     if (++crew.wear[job] < LASTS) continue;
     // Mended from the store as soon as there is wood and stone; after as long again without, the tool is gone.
     if (crew.wood >= MEND && crew.stone >= MEND) { crew.wear[job] = 0; crew.wood -= MEND; crew.stone -= MEND; } else if (crew.wear[job] >= LASTS * 2) { crew.wear[job] = 0; crew.tools[job]--; }
   } };
-  const fits = (what: "food" | "wood" | "stone") => () => crew[what] < cap - 0.5 || (notes.add("full"), false);
   const bring = (what: "food" | "wood" | "stone", job: JobId) => { crew[what] = Math.min(cap, crew[what] + rateOf(job, crew, s)); };
-  each("fisher", fits("food"), () => bring("food", "fisher"));
-  each("farmer", fits("food"), () => bring("food", "farmer"));
-  each("hunter", () => (crew.game < crew.hold ? (notes.add("scarce"), false) : fits("food")()), () => { bring("food", "hunter"); crew.game -= 2; });
-  each("woodcutter", () => (crew.forest < 10 ? (notes.add("bare"), false) : fits("wood")()), () => { bring("wood", "woodcutter"); crew.forest -= 2; });
-  each("mason", fits("stone"), () => bring("stone", "mason"));
-  each("planter", () => crew.forest < 100, () => { crew.forest = Math.min(100, crew.forest + rateOf("planter", crew, s)); });
-  each("builder", () => build(crew, s.open, 1).steps > 0, () => { crew = build(crew, s.open, rateOf("builder", crew, s)).crew; });
+  each("fisher", () => bring("food", "fisher"));
+  each("farmer", () => bring("food", "farmer"));
+  each("hunter", () => { bring("food", "hunter"); crew.game -= 2; });
+  each("woodcutter", () => { bring("wood", "woodcutter"); crew.forest -= 2; });
+  each("mason", () => bring("stone", "mason"));
+  each("planter", () => { crew.forest = Math.min(100, crew.forest + rateOf("planter", crew, s)); });
+  each("builder", () => { crew = build(crew, s.open, rateOf("builder", crew, s)).crew; });
   crew.food = Math.max(0, crew.food);
   crew.forest = Math.min(100, crew.forest + 1);
   crew.game = Math.max(0, Math.min(100, crew.game + 0.8 + crew.forest / 80));

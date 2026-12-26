@@ -6,8 +6,8 @@ const NIGHT = { from: 20.5, to: 4.5 };
 export const asleep = (hour: number): boolean => hour >= NIGHT.from || hour < NIGHT.to;
 export const pace = (hour: number): number => (asleep(hour) ? 2 : 1);
 
-/** What somebody does at this hour. "post": wherever they always stand. */
-export type Duty = "home" | "work" | "eat" | "shop" | "pray" | "play" | "learn" | "recess" | "post";
+/** What somebody does at this hour. "post": wherever they always stand. "rest": nothing to do, in front of their house. "shelter": under the nearest eaves until the rain is over. */
+export type Duty = "home" | "work" | "eat" | "shop" | "pray" | "play" | "learn" | "recess" | "post" | "rest" | "shelter";
 export type Kind = "hand" | "resident" | "kid";
 const LUNCH = { from: 11.75, half: 12.75, to: 13.75 }, DUSK = 16.5, MAGHRIB = { from: 18, to: 18.8 };
 /** `k` tells people apart, so that they do not all stand in one queue. */
@@ -24,13 +24,20 @@ export function duty(kind: Kind, hour: number, k: number, fast = false): Duty {
   if (inside(LUNCH.from, LUNCH.half)) return k % 2 ? (fast ? rest : "eat") : "pray";
   if (inside(LUNCH.half, LUNCH.to)) return k % 2 ? "shop" : fast ? rest : "eat";
   if (inside(DUSK, MAGHRIB.from)) return k % 3 ? "play" : "shop";
-  if (kind === "resident") return "post";
+  if (kind === "resident") return asleep(hour) ? "home" : "post";
   return inside(6, DUSK) ? "work" : "home";
 }
 /** Where that is, best place first. A public work counts only once it is finished. */
 export const PLACE: Partial<Record<Duty, readonly ItemId[]>> = {
   eat: ["warung", "stall"], shop: ["market", "lapak"], pray: ["musala"], play: ["playground", "bench"], recess: ["school", "musala"], learn: ["school", "musala"], home: ["lodge", "farmhouse"],
 };
+
+/** For people on the other islands, who make do with what is there. Without a musala they pray at home. */
+export const PLACE_AWAY: Partial<Record<Duty, readonly ItemId[]>> = { eat: ["warung", "stall", "berugak"], shop: ["market", "lapak", "stall"], pray: ["musala"], play: ["playground", "bench", "berugak"] };
+/** Where people with a name sleep: the nearest of these. */
+export const ROOFS: readonly ItemId[] = ["farmhouse", "beachHut", "inn", "kura", "shrine", "musala", "dalamLoka", "umaLengge"];
+/** And where one can stand under the eaves. */
+export const EAVES: readonly ItemId[] = [...ROOFS, "warung", "stall", "berugak", "watermill", "lodge", "school", "market", "granary", "port"];
 
 /** Keepers stand by their building. Where that is once the player has moved or turned it: `at` is the post beside the building as it stood at first. */
 export type Stand = { a: number; b: number; facing: number };
