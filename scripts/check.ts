@@ -26,6 +26,7 @@ import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearTurn } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
+import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, sailing, stockNow, type Isle } from "../src/engine/trade";
 import { Walker } from "../src/engine/walker";
 import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
@@ -166,6 +167,26 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
 }
 // The western hill can be climbed: no building stands at the foot of its southern stairs.
 { const w = seededWorld(), s = w.stairs.find((q) => q.a === 38.5 && q.b === 73.9)!; assert(s); for (const p of w.props.values()) assert(Math.hypot(p.a - s.a, p.b - s.b - 2) > 1.4 || p.item === "flowers", `${p.item} on the stairs`); }
+// Goods for the other islands: one sailor, one island at a time; the clock does the rest, also while nobody looks.
+{
+  const base = freshStory(), at = 1e12, s0: Story = { ...base, coins: 100, crew: { ...base.crew, food: 60, wood: 60, hands: { ...base.crew.hands, sailor: 1 }, tools: { ...base.crew.tools, sailor: 1 } } }, go = (s: Story, to: Isle, now: number) => depart(s, to, "food", 30, "clear", false, now);
+  assert(refusal(base, 1, "food", 10, at)); assert.equal(refusal(s0, 1, "food", 30, at), null); assert(refusal(s0, 2, "food", 10, at), "mist"); assert(refusal(s0, 1, "stone", 30, at), "store");
+  const s1 = go(s0, 1, at), trip = s1.trade.trips[0], all = (2 * LOADING + trip.out + trip.back) * 1000;
+  assert.equal(s1.coins, 100 - freight(1, 30)); assert.equal(s1.crew.food, 30);
+  assert(refusal(s1, 3, "food", 10, at + 1000), "the only sailor is at sea"); const two = { ...s1, crew: { ...s1.crew, hands: { ...s1.crew.hands, sailor: 2 }, tools: { ...s1.crew.tools, sailor: 2 } } };
+  assert.equal(refusal(two, 3, "food", 10, at + 1000), null); assert.notEqual(go(two, 3, at + 1000).trade.trips[1].berth, trip.berth);
+  assert.equal(advance(s1.trade, at + 1000).news.length, 0);
+  const half = advance(s1.trade, at + (2 * LOADING + trip.out) * 1000 + 1); assert.deepEqual([half.coins, half.news[0].what, half.trade.trips.length], [0, "there", 1]); assert(half.trade.stock[1].food > 29);
+  const end = advance(s1.trade, at + all * 50); assert.deepEqual([end.coins, end.news.length, end.trade.trips.length, end.trade.sent], [payFor("food", 30), 2, 0, 1]); assert.equal(stockNow(end.trade, at + all * 50)[1].food, 0, "used up in the end");
+  assert(goodTrade(JSON.parse(JSON.stringify(s1.trade)))); assert(!goodTrade({ ...s1.trade, trips: [{ ...trip, to: 9 as Isle }] }));
+  let far = 0;
+  for (const i of ISLES) {
+    const v = sailing(i, 30, "clear", 0, false); assert(v.out > far && v.back < v.out, "farther takes longer, and an empty boat is faster"); far = v.out;
+    assert(sailing(i, 30, "rain", 0, false).out > v.out && sailing(i, 30, "windy", 0, false).out < v.out && sailing(i, 10, "clear", 0, false).out < v.out);
+    // Bought goods never earn; a full boat of the island's own always brings more than the market at home.
+    for (const g of SHARED) { assert(payFor(g, 30) - freight(i, 30) < BUY[g] * 3); assert(payFor(g, 30) - freight(i, 30) > priceOf(g, { up: [], open: null, season: "spring", rooms: 0 }) * 3); }
+  }
+}
 // A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
 {
   const run = (hands: Partial<Crew["hands"]>, coins: number, days: number, extra = 0) => {

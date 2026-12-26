@@ -1,5 +1,6 @@
 import type { JobId, KitId, Site } from "./engine/crew";
 import type { Shared } from "./engine/stock";
+import type { Isle } from "./engine/trade";
 import type { World } from "./engine/world";
 import { create } from "zustand";
 import type { Season } from "./art/palette";
@@ -46,6 +47,10 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   trade(what: Shared): void;
   /** And ten of something into it, for coins. */
   fetch(what: Shared): void;
+  /** Send goods to another island. */
+  ship(to: Isle, good: Shared, n: number): void;
+  /** How long that takes in this weather, in seconds. */
+  voyage(to: Isle, n: number): { out: number; back: number };
   /** Who lives in a house for hands, or null if it is not one. */
   lodgers(id: number): { n: number; of: number } | null;
   /** What stands, and what is being built. */
@@ -64,9 +69,9 @@ export type Actions = { undo(): void; redo(): void; rotate(): void; design(): vo
   buy(item: ItemId): boolean;
 };
 /** For the map. Places in tiles, the view in art pixels. */
-export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
+export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
-export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
+export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "ship" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
 export type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks"; have: number; need: number; text: string; coins: number };
 export type Toast = { text: string; key: number };
 
@@ -94,6 +99,8 @@ type State = {
   story: Story;
   /** The congklak board is on the table. */
   dakon: boolean;
+  /** Somebody asked at the harbour: its panel opens. */
+  harbour: boolean;
   canUndo: boolean; canRedo: boolean;
   sound: boolean; music: boolean;
   lang: Lang;
@@ -138,7 +145,7 @@ const { spot: _spot, age: _age, ...kept } = recall();
 
 export const useStore = create<State>((set) => ({
   ...kept, ready: false, error: null, notice: null,
-  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
+  tool: { kind: "look" }, selected: null, prompts: [], dialog: null, toast: null, scene: null, story: freshStory(), dakon: false, harbour: false, canUndo: false, canRedo: false, sound: heard(), locked: null, guest: null, synced: null, act: null, wind: 1, clouds: 0.3,
   set,
   setZoom: (z) => set(({ zoom }) => ({ zoom: (z > zoom ? STEPS.find((s) => s > zoom) : STEPS.findLast((s) => s < zoom)) ?? zoom })),
 }));

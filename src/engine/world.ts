@@ -561,8 +561,17 @@ function archipelago(old: World): World {
     for (let j = Math.floor(p.b + (f.b0 - 5) / TILE); j <= Math.floor(p.b + (f.b1 + 5) / TILE); j++) for (let i = Math.floor(p.a + (f.a0 - 5) / TILE); i <= Math.floor(p.a + (f.a1 + 5) / TILE); i++) { const m = w.mat[j * w.size + i]; if (OPEN.has(m)) under.push(j * w.size + i); else if (m === Mat.Savanna) ground = m; }
     for (const k of under) w.mat[k] = ground;
   }
+  // --- the goods harbour, at the end of the road through the fields
+  next = 10 * LATER;
+  const haul = curve([[91, 96.5], [94.5, 101], [98.6, 105], [100, 111]]), size = w.size, off = (a: number, b: number) => Math.min(...haul.map(([x, y]) => Math.hypot(x - a, y - b)));
+  for (let j = 94; j < 111; j++) for (let i = 88; i < 104; i++) { const k = j * size + i; if (w.mat[k] && !w.level[k] && off(i + 0.5, j + 0.5) < 1.05) w.mat[k] = Mat.Path; }
+  for (const [id, p] of props) if (id < next && (off(p.a, p.b) < 2 || (p.a > PORT_AT.a - 3.6 && p.a < PORT_AT.a + 5.2 && p.b > PORT_AT.b - 2.4 && p.b < PORT_AT.b + 2.4))) props.delete(id);
+  add("pier", PORT_PIER.a, PORT_PIER.b, 0, 1); add("port", PORT_AT.a, PORT_AT.b); add("paperLantern", 102, 109.4);
   return w;
 }
+/** The shed of the goods harbour and its pier, and the berths beside the pier. */
+export const PORT_AT = { a: 95.4, b: 107.4 }, PORT_PIER = { a: 100, b: 112.6 };
+export const BERTHS = [{ a: 101.9, b: 114 }, { a: 98.1, b: 114.6 }, { a: 101.9, b: 118.6 }, { a: 98.1, b: 119.2 }] as const;
 /** Ground that stays open: no house on a road or in a rice field. Gates may stand over a road. */
 export const OPEN: ReadonlySet<number> = new Set([Mat.Path, Mat.Paddy]);
 export const isHouse = (item: ItemId): boolean => { const { category } = def(item); return category === "Public" || (category === "Houses" && item !== "torii" && item !== "gapura"); };

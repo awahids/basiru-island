@@ -10,6 +10,7 @@ export const JOBS = {
   planter: { name: "Tree planter", does: "Gives the forest {n} points back a day" },
   hunter: { name: "Hunter", does: "{n} food a day; rabbits and deer grow fewer" },
   builder: { name: "Builder", does: "{n} steps a day on a public work" },
+  sailor: { name: "Sailor", does: "Takes goods from the harbour to one island at a time. The freight is the wage" },
 } as const;
 export type JobId = keyof typeof JOBS;
 export const JOB_IDS = Object.keys(JOBS) as JobId[];
@@ -30,7 +31,7 @@ export const isWork = (item: string): item is WorkId => item in WORKS;
 /** Every job has its tool, made from the shared store. A hand without one rests. */
 export const TOOLS: Record<JobId, { name: string; wood: number; stone: number }> = {
   fisher: { name: "Rod", wood: 2, stone: 0 }, farmer: { name: "Hoe", wood: 2, stone: 1 }, woodcutter: { name: "Axe", wood: 2, stone: 2 }, mason: { name: "Pickaxe", wood: 2, stone: 2 },
-  planter: { name: "Shovel", wood: 2, stone: 1 }, hunter: { name: "Spear", wood: 3, stone: 1 }, builder: { name: "Hammer", wood: 1, stone: 2 },
+  planter: { name: "Shovel", wood: 2, stone: 1 }, hunter: { name: "Spear", wood: 3, stone: 1 }, builder: { name: "Hammer", wood: 1, stone: 2 }, sailor: { name: "Cargo boat", wood: 10, stone: 0 },
 };
 /** Working days before a tool needs mending, and what that takes, once in wood and once in stone. */
 export const LASTS = 25, MEND = 1;
@@ -88,7 +89,7 @@ export type Crew = {
 };
 /** Below this the animals are hard to find, and below SPARE nobody hunts at all. */
 export const SHY = 40, SPARE = 15;
-const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0, mason: 0, planter: 0, hunter: 0, builder: 0 });
+const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0, mason: 0, planter: 0, hunter: 0, builder: 0, sailor: 0 });
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */

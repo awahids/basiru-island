@@ -240,6 +240,15 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The musala blocks the only old stairs up the western hill, so `seededWorld` adds a second flight at 38.5, 73.9. The strip behind the warung (57, 62) still has none in a new game.
 - Known gaps: residents stand outside at night, nobody shelters from rain, hands seem to work when the store is full, and only the first island has hours for its people.
 
+## Goods for the other islands
+- `trade.ts` holds the rules. Goods are wood, stone and food out of the shared store, 10, 20 or 30 in a boat. One sailor with one boat takes one island at a time (`ashore`); two islands at once need two sailors.
+- A trip is loading, out, unloading, back. It is written down once, with its times, and everything else follows from the clock (`whereIs`, `advance`), so boats also sail while the page is closed. `stepTrade` looks once a second.
+- Times come from the length of the real way over the sea (`WAY`), the load, the weather at departure, the sailors' skill (one point a trip) and the lighthouse: about 45 seconds to Harbor Isle and two minutes to Baramaya, that is two and six hours of the island's day.
+- Freight is paid at departure. The island pays what our market asks (`BUY`), and the sailor brings it home. So bought goods only lose the freight, and a full boat of our own always earns more than selling at home without a market hall; `npm run check` holds both.
+- Every island uses up its stock (`USES`), each in its own way, and has room for `HOLDS`. Quiet Isle needs the chart, Baramaya is closed under ash.
+- The harbour stands at the end of the road through the fields (`PORT_AT`, `PORT_PIER`, `BERTHS`), cannot be moved, and is not one of `piers`: the player's boat does not land there. What a player had put on that spot moves aside on load (`clearRoads`).
+- `sailor` is a job like the others, except that no wage or food is taken by the day, and nobody can be let go while at sea.
+
 ## The stage: every scene is seen as well as read
 
 - Pictures are written for the island as it is at first. `Engine.onSite` then moves them: a place within 5 tiles of a building belongs to it (`anchors`), and goes along when the player moves or turns it (`relocate`), on the level of the building. A building that was taken away is replaced by the nearest one of its kind the player put up; without one the scene stays. The old lantern goes with the shrine, and so do the homes of everybody who lives beside a building.

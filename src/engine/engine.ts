@@ -2,7 +2,7 @@ import {
   autoDetectRenderer, Container, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
-import { boltSprite, buffaloSprite, DIRECTIONS, HUNTER, KID, KIDS, SAMSU, targetSprite, villagerShades, villagerSprite } from "../art/critters";
+import { boltSprite, buffaloSprite, DIRECTIONS, HUNTER, KID, KIDS, SAILOR, SAMSU, targetSprite, villagerShades, villagerSprite } from "../art/critters";
 import { FISH, FISH_IDS, fishSprite, floatSprite, markSprite, type Doing, type FishId } from "../art/fish";
 import { TUFT_FRAMES, TUFT_VARIANTS, tuftSprite } from "../art/grass";
 import { LEVEL, shadowSprite, TILE, type Sprite } from "../art/iso";
@@ -39,8 +39,9 @@ import { Climate } from "./weather";
 import { AWAY, BLOWS, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
 import { drought, SETTING, YEAR_GAIN, yearCue, yearsMay, yearTurn, type Goods, type YearBeat, type YearScene } from "./years";
 import { free } from "../cloud";
+import { advance, depart, freight, refusal, sailing, whereIs as legOf, type Isle } from "./trade";
 import { BUY, settle, type Origin, type Shared } from "./stock";
-import { FALLS, HARBOR, hillAt, isHouse, Mat, MUSALA_AT, OPEN, SECOND, MAX_LEVEL, PEAK, PLACES, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { BERTHS, FALLS, HARBOR, hillAt, isHouse, Mat, MUSALA_AT, OPEN, SECOND, MAX_LEVEL, PEAK, PLACES, PORT_AT, PORT_PIER, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 /** Those who live on the first island and share its hours. */
@@ -79,6 +80,7 @@ const HUB = { a: 53, b: 82 };
 /** As fast as anybody walks when it is far. */
 const HURRY = 95, STROLL = 22, SOON = 9;
 /** The order in which the clothes of the hired hands are drawn. */
+const GOODS_NAMES: Record<Shared, string> = { wood: "Wood", stone: "Stone", food: "Food" };
 const CREW_LOOKS: readonly JobId[] = ["fisher", "farmer", "woodcutter", "mason", "planter", "builder"];
 type Body = { sprite: PixiSprite; shade: PixiSprite };
 type Person = { id: PersonId; w: Walker; body: Body; mark: PixiSprite; rest: number; /** Seconds they have stood with the player. */ met: number; /** What they do now, and what they should do at this hour. */ day: Duty; due: Duty };
@@ -206,6 +208,10 @@ export class Engine {
   private sailing = false;
   private readonly sea: Ground;
   private readonly hull = new PixiSprite({ visible: false });
+  /** Cargo boats with their sailors, those at sea first, and the ways they take from the harbour, by island. */
+  private readonly fleet: { hull: PixiSprite; man: PixiSprite }[] = [];
+  private readonly lanes: Partial<Record<Isle, { a: number; b: number; far: number }[]>> = {};
+  private tide = 0;
   private wake = 0;
   // Sky and sounds.
   private seasonAge = 0;
@@ -383,6 +389,7 @@ export class Engine {
       act: {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
+        ship: (to, good, n) => this.ship(to, good, n), voyage: (to, n) => this.voyage(to, n),
         progress: (id) => progress(this.story, id, this.nearHome),
         next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), replay: (id, as) => { this.walker.way = []; this.endFishing(); this.store.setState({ scene: { id, page: 0, again: true, as }, dialog: null, prompts: [], selected: null }); this.sound.play("talk"); }, placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), hire: (job, n) => this.hire(job, n), make: (job) => this.make(job), forge: (kit) => this.forge(kit), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), fetch: (what) => this.fetch(what), lodgers: (id) => this.houses().find((h) => h.prop.id === id) ?? null, site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
@@ -519,7 +526,10 @@ export class Engine {
   /** Houses that were put on a road or in a field before that was forbidden move to the nearest free ground. */
   private clearRoads(): void {
     let n = 0;
-    for (const p of [...this.world.props.values()]) if (this.inTheWay(p)) search: for (let r = 0.5; r < 30; r += 0.5) for (let i = 0; i < r * 6; i++) {
+    // What a player had put where the goods harbour stands now makes room for it too.
+    const port = [...this.world.props.values()].filter((p) => (p.item === "port" || p.item === "pier") && p.b < 118 && p.a > 80).map((p) => ({ p, f: footprintOf(p.item, p.facing) }));
+    const onPort = (q: Prop) => { if (def(q.item).category === "Story") return false; const g = footprintOf(q.item, q.facing); return port.some(({ p, f }) => (q.a - p.a) * TILE + g.a1 > f.a0 && (q.a - p.a) * TILE + g.a0 < f.a1 && (q.b - p.b) * TILE + g.b1 > f.b0 && (q.b - p.b) * TILE + g.b0 < f.b1); };
+    for (const p of [...this.world.props.values()]) if (this.inTheWay(p) || onPort(p)) search: for (let r = 0.5; r < 30; r += 0.5) for (let i = 0; i < r * 6; i++) {
       const w = (i / (r * 6)) * Math.PI * 2, after = { ...p, a: Math.round((p.a + Math.cos(w) * r) * 2) / 2, b: Math.round((p.b + Math.sin(w) * r) * 2) / 2 };
       if (!this.fits(after, p.id)) continue;
       this.write({ kind: "prop", id: p.id, before: p, after }, "after");
@@ -670,6 +680,71 @@ export class Engine {
     this.hull.position.set(Math.round(at.a - at.b) - e.ax, Math.round((at.a + at.b) / 2) + this.bob() - e.ay);
     this.hull.zIndex = at.a + at.b;
   }
+  // --- goods for the other islands ---------------------------------------------------------------------
+
+  /** The way over the sea to an island, with the distance sailed at each point. Found once. */
+  private lane(to: Isle): { a: number; b: number; far: number }[] {
+    const known = this.lanes[to];
+    if (known) return known;
+    const from = { a: PORT_PIER.a * TILE, b: (PORT_PIER.b + 8.4) * TILE }, end = this.world.piers[to].boat, w = new Walker(this.sea, from.a, from.b);
+    w.goTo(end.a * TILE, end.b * TILE, 300000);
+    let far = 0, last: Spot = from;
+    // They stop short of the pier: the player's boat may lie there.
+    return (this.lanes[to] = [from, ...w.way.slice(0, -5)].map((p) => { far += Math.hypot(p.a - last.a, p.b - last.b); last = p; return { ...p, far }; }));
+  }
+  /** Where the boat of a trip is, and which way its bow points. */
+  private shipAt(k: number): { a: number; b: number; dir: number; moving: boolean } {
+    const trip = this.story.trade.trips[k], { leg, part } = legOf(trip, Date.now()), lane = this.lane(trip.to), berth = BERTHS[trip.berth % BERTHS.length], home = { a: berth.a * TILE, b: berth.b * TILE };
+    if (leg === "load") return { ...home, dir: 2, moving: false };
+    const all = lane[lane.length - 1].far, at = (leg === "out" ? part : leg === "unload" ? 1 : 1 - part) * all;
+    let i = lane.findIndex((p) => p.far >= at);
+    i = Math.max(1, i < 0 ? lane.length - 1 : i);
+    const p = lane[i - 1], q = lane[i], f = Math.max(0, Math.min(1, (at - p.far) / (q.far - p.far || 1)));
+    // Out of the berth and into it again over the first stretch.
+    const near = Math.max(0, 1 - at / 70), a = p.a + (q.a - p.a) * f, b = p.b + (q.b - p.b) * f, turn = Math.atan2(q.b - p.b, q.a - p.a) + (leg === "back" ? Math.PI : 0);
+    return { a: a + (home.a - lane[0].a) * near, b: b + (home.b - lane[0].b) * near, dir: ((Math.round((turn / (Math.PI * 2)) * DIRECTIONS) % DIRECTIONS) + DIRECTIONS) % DIRECTIONS, moving: leg !== "unload" };
+  }
+  private moveFleet(dt: number): void {
+    if ((this.tide += dt) > 1) { this.tide = 0; this.stepTrade(); }
+    const { crew, trade } = this.story, away = trade.trips.length, idle = BERTHS.filter((_, i) => !trade.trips.some((q) => q.berth === i)).slice(0, Math.max(0, crew.tools.sailor - away)), all = away + idle.length;
+    while (this.fleet.length < all) this.fleet.push({ hull: this.objects.addChild(new PixiSprite()), man: this.objects.addChild(new PixiSprite()) });
+    for (const [k, { hull, man }] of this.fleet.entries()) {
+      const trip = k < all ? trade.trips[k] : undefined, at = k >= all ? null : trip ? this.shipAt(k) : { a: idle[k - away].a * TILE, b: idle[k - away].b * TILE, dir: 2, moving: false };
+      hull.visible = !!at && this.inView(at.a, at.b, 70);
+      man.visible = hull.visible && !!trip;
+      if (!at || !hull.visible) continue;
+      const leg = trip && legOf(trip, Date.now()).leg, load = trip && (leg === "load" || leg === "out" || (leg === "unload" && !trip.there)) ? trip.good : "none", bob = this.still.matches ? 0 : Math.round(Math.sin(this.clock * 1.5 + k * 1.9));
+      const e = this.atlas.get(`cargo:${at.dir}:${load}`, () => boatSprite(at.dir, DIRECTIONS, load));
+      hull.texture = e.texture; hull.position.set(Math.round(at.a - at.b) - e.ax, Math.round((at.a + at.b) / 2) + bob - e.ay); hull.zIndex = at.a + at.b;
+      if (!trip) continue;
+      const t = (at.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 17 : -22, a = at.a + Math.cos(t) * seat, b = at.b + Math.sin(t) * seat, m = this.atlas.get(`villager:${SAILOR}:${at.dir}:0`, () => villagerSprite(at.dir, 0, SAILOR));
+      man.texture = this.cropped(m, `${SAILOR}:${at.dir}:0`, 5); man.position.set(Math.round(a - b) - m.ax, Math.round((a + b) / 2) - 3 + bob - m.ay); man.zIndex = hull.zIndex + 0.5;
+      if (at.moving && Math.floor(this.clock * 2.5 + k) !== Math.floor((this.clock - dt) * 2.5 + k)) this.life.splash(at.a - Math.cos(t) * 33 - (at.b - Math.sin(t) * 33), (at.a - Math.cos(t) * 33 + at.b - Math.sin(t) * 33) / 2);
+    }
+  }
+  /** Boats that reached an island or came home since the last look. */
+  private stepTrade(): void {
+    if (this.store.getState().scene) return;
+    const { trade, coins, news } = advance(this.story.trade, Date.now());
+    if (!news.length) return;
+    const { story } = this, { crew } = story, back = news.filter((n) => n.what === "home").length;
+    this.tell({ ...story, trade, coins: story.coins + coins, crew: { ...crew, skill: { ...crew.skill, sailor: crew.skill.sailor + back } } });
+    if (news.some((n) => n.low)) this.better({ joy: 2 });
+    const last = news[news.length - 1], isle = t(PLACES[last.trip.to].name), what = t(GOODS_NAMES[last.trip.good]).toLowerCase();
+    this.sound.play(back ? "coin" : "place");
+    this.toast(back ? t("A sailor is back: +{n} coins", { n: coins }) : last.low ? t("{n} {what} reached {isle}. They were nearly out of it", { n: last.trip.n, what, isle }) : t("{n} {what} reached {isle}", { n: last.trip.n, what, isle }));
+  }
+  private voyage(to: Isle, n: number): { out: number; back: number } { return sailing(to, n, this.climate.sky, this.story.crew.skill.sailor, this.site().up.includes("lighthouse")); }
+  private ship(to: Isle, good: Shared, n: number): void {
+    const now = Date.now(), why = refusal(this.story, to, good, n, now);
+    if (why) { this.sound.play("blocked"); this.toast(t(why)); return; }
+    this.tell(depart(this.story, to, good, n, this.climate.sky, this.site().up.includes("lighthouse"), now), 0);
+    this.sound.play("coin");
+    this.toast(t("The boat for {isle} is being loaded. Freight: {n} coins", { isle: t(PLACES[to].name), n: freight(to, n) }));
+  }
+  /** Is the player at the goods harbour? */
+  private get atPort(): boolean { const a = this.walker.a / TILE, b = this.walker.b / TILE; return Math.hypot(a - PORT_AT.a, b - PORT_AT.b) < 4.8 || Math.hypot(a - PORT_PIER.a, b - PORT_PIER.b) < 5.4; }
+
   private drawSailor(dt: number): void {
     const w = this.walker, t = (w.dir / DIRECTIONS) * Math.PI * 2, seat = Math.cos(t) + Math.sin(t) > 0.5 ? 14 : -10, a = w.a + Math.cos(t) * seat, b = w.b + Math.sin(t) * seat, e = this.atlas.get(`villager:0:${w.dir}:0`, () => villagerSprite(w.dir, 0));
     // Seated on whichever bench the sail does not hide, with the legs below the rim.
@@ -1496,7 +1571,7 @@ export class Engine {
   private homeOfHand(k: number): Prop | undefined { const all = this.houses(); k %= all.reduce((n, h) => n + h.of, 0); return all.find((h) => (k -= h.of) < 0)?.prop; }
   private hire(job: JobId, n: 1 | -1): void {
     const { story } = this, { crew } = story;
-    if (n < 0 ? !crew.hands[job] : !mayHire(job, crew, story.coins, this.site())) { this.sound.play("blocked"); return; }
+    if (n < 0 ? !crew.hands[job] || (job === "sailor" && crew.hands.sailor <= story.trade.trips.length) : !mayHire(job, crew, story.coins, this.site())) { this.sound.play("blocked"); return; }
     this.tell({ ...story, coins: story.coins - (n > 0 ? FEE : 0), crew: { ...crew, at: Date.now(), hands: { ...crew.hands, [job]: crew.hands[job] + n }, tools: { ...crew.tools, [job]: Math.max(crew.tools[job], free() ? crew.hands[job] + n : 0) } } });
     this.sound.play(n > 0 ? "coin" : "pick");
   }
@@ -1692,6 +1767,8 @@ export class Engine {
   /** Places to work for a job, those near the village first. */
   private workplaces(job: JobId): Spot[] {
     const hub = { a: 53, b: 82 }, near = (s: Spot) => Math.hypot(s.a - hub.a, s.b - hub.b), n = this.world.size, out: Spot[] = [];
+    // Between the shed, the crane and the pier.
+    if (job === "sailor") return [[-1.2, 2], [1.2, 2], [2.9, 1.6], [PORT_PIER.a - PORT_AT.a, 3], [PORT_PIER.a - PORT_AT.a - 0.4, 5.4], [PORT_PIER.a - PORT_AT.a + 0.4, 7]].map(([a, b]) => ({ a: PORT_AT.a + a, b: PORT_AT.b + b }));
     if (job === "builder") { const { open } = this.site(); for (const p of this.world.props.values()) if (p.item === open) { const f = footprintOf(p.item, p.facing); for (const [x, y] of [[f.a1 + 9, 0], [0, f.b1 + 9], [f.a1 + 9, f.b1 * 0.6], [f.a0 * 0.5, f.b1 + 9]]) out.push({ a: p.a + x / TILE, b: p.b + y / TILE }); } return out; }
     if (job === "woodcutter" || job === "mason" || job === "planter") { for (const p of this.world.props.values()) if ((job === "mason" ? p.item === "rocks" : isTimber(p.item)) && near(p) < 46 && !this.guise(p) === (job !== "planter")) out.push({ a: p.a + (job === "planter" ? 1.6 : 0.8), b: p.b + 0.7 }); }
     else for (let j = 40; j < 118; j++) for (let i = 8; i < 122; i++) {
@@ -1733,9 +1810,9 @@ export class Engine {
       w.pace = Math.max(pace, Math.min(HURRY, long / within));
       return;
     }
-    Object.assign(w, { a: to.a, b: to.b, way: [] });
-    w.settle();
+    this.appear(w, to);
   }
+  private appear(w: Walker, to: Spot): void { Object.assign(w, { a: to.a, b: to.b, way: [] }); w.settle(); }
   private makeFolk(k: number, at: Spot): Folk { return { k, w: new Walker(this.ground, at.a * TILE, at.b * TILE), body: this.makeBody(), mark: this.objects.addChild(new PixiSprite({ visible: false })), duty: "post", at: null, busy: 0, lost: 0, rest: Math.random() * 3, tired: Math.random() * 3 }; }
   private dropFolk(f: Folk): void { f.body.sprite.destroy(); f.body.shade.destroy(); f.mark.destroy(); }
   /** A little sign over the head, for a moment every few seconds. */
@@ -1758,7 +1835,12 @@ export class Engine {
     }
     // Samsu's family stayed after the ash year.
     while (this.kids.length < KIDS + (fourMay(this.story) ? 1 : 0)) this.kids.push(this.makeFolk(this.kids.length, HUB));
-    for (const h of this.hands) this.moveFolk(h, dt, duty("hand", hour, h.k, fast), h.job);
+    let away = this.story.trade.trips.length;
+    for (const h of this.hands) {
+      // At sea. Back home they step onto the pier.
+      if (h.job === "sailor" && away-- > 0) { Object.assign(h.w, { a: PORT_PIER.a * TILE, b: PORT_PIER.b * TILE, h: PIER.deck, way: [] }); h.duty = "post"; h.body.sprite.visible = h.body.shade.visible = h.mark.visible = false; continue; }
+      this.moveFolk(h, dt, duty("hand", hour, h.k, fast), h.job);
+    }
     // Under ash the children stay in.
     for (const c of this.kids) this.moveFolk(c, dt, dark ? "home" : duty("kid", hour, c.k, fast), null);
   }
@@ -1780,11 +1862,13 @@ export class Engine {
       } else if (tired) { f.rest = 14; f.tired = 0; f.duty = "work"; } else if (d === "play" || d === "recess") f.rest = job ? 6 + Math.random() * 8 : 0.8 + Math.random() * 2.4;
       f.at = at;
       if (at) this.send(w, at, job && d === "work" ? 6000 : 16000, job ? 34 : d === "play" || d === "recess" ? 62 : 40, d === "work" || d === "home" ? undefined : SOON);
+      // Squeezed into a gap that no way leads out of, such as the one behind the musala: they are simply where they were going.
+      if (at && !w.way.length && Math.hypot(w.a - at.a, w.b - at.b) > 40 && d !== "work") this.appear(w, at);
     }
     if (w.way.length) {
       w.update(dt, null);
       // Somebody or something was in the way, and they stopped halfway: they try again, and then find a free spot.
-      if (!w.way.length && f.at && f.rest > 100 && Math.hypot(w.a - f.at.a, w.b - f.at.b) > 40) { if (f.lost++) w.settle(); if (f.lost < 4) f.rest = 1; }
+      if (!w.way.length && f.at && f.rest > 100 && Math.hypot(w.a - f.at.a, w.b - f.at.b) > 40) { if (f.lost++) w.settle(); if (f.lost < 4) f.rest = 1; else this.appear(w, f.at); }
     }
     if (!seen) return;
     if (!w.way.length && f.at) {
@@ -1793,7 +1877,7 @@ export class Engine {
       const p = this.places[d];
       if (p && d !== "work") w.dir = (Math.round((Math.atan2(p.b * TILE - w.b, p.a * TILE - w.a) / (Math.PI * 2)) * 8) + 8) % 8;
     }
-    this.drawPerson(w, f.body, job === "hunter" ? HUNTER : job ? 16 + CREW_LOOKS.indexOf(job) : f.k < KIDS ? KID + f.k : SAMSU);
+    this.drawPerson(w, f.body, job === "hunter" ? HUNTER : job === "sailor" ? SAILOR : job ? 16 + CREW_LOOKS.indexOf(job) : f.k < KIDS ? KID + f.k : SAMSU);
     this.sign(f.mark, w, w.way.length ? null : d === "eat" ? "eat" : d === "shop" ? "shop" : null, f.k);
   }
   /** The movements of a job, once somebody has reached the place. */
@@ -1804,7 +1888,7 @@ export class Engine {
     w.frame = job === "fisher" ? 0 : Math.floor(f.busy / 0.28) % 2 ? 1 : 3;
     if (Math.floor(f.busy / 0.55) === before || before % 3) return;
     if (job === "fisher") this.life.splash(x + (this.terrain.mat(w.a + 20, w.b) === Mat.Water ? 18 : -18), y + 9); else this.life.dust(x, y, 4);
-    if (job !== "fisher" && Math.hypot(this.walker.a - w.a, this.walker.b - w.b) < 130) this.sound.play("cut");
+    if (job !== "fisher" && job !== "sailor" && Math.hypot(this.walker.a - w.a, this.walker.b - w.b) < 130) this.sound.play("cut");
   }
   /** Buffalo, deer and rabbits. */
   private moveHerd(dt: number): void {
@@ -2033,6 +2117,7 @@ export class Engine {
       const f = footprintOf(p.prop.item, p.prop.facing), x = w.a - p.prop.a * TILE, y = w.b - p.prop.b * TILE;
       if (x > f.a0 - 22 && x < f.a1 + 22 && y > f.b0 - 22 && y < f.b1 + 22) out.push({ id: "help" });
     }
+    if (this.atPort) out.push({ id: "ship" });
     if (this.ripe().length) out.push({ id: "harvest" });
     this.feedSpot = null;
     for (let i = 0; i < 8 && !this.feedSpot; i++) {
@@ -2066,6 +2151,7 @@ export class Engine {
     if (p.id === "talk") this.talk(p.person);
     else if (p.id === "lantern") { const { step } = story.tale, { hour } = this.store.getState(); this.show(step === 4 ? "sit" : step < 3 ? "cold" : hour >= 17.5 || hour < 5.5 ? "question" : "dim"); }
     else if (p.id === "board") this.board();
+    else if (p.id === "ship") this.store.setState({ harbour: true });
     else if (p.id === "land") this.land(this.world.piers.findIndex((q) => Math.hypot(w.a - q.boat.a * TILE, w.b - q.boat.b * TILE) < 74));
     else if (p.id === "view") { if (story.ash.at === "hill") { this.store.setState({ hour: 5.7 }); this.show("ash:smoke"); } else this.show("view"); }
     else if (p.id === "load") this.loadBoat();
@@ -2469,6 +2555,7 @@ export class Engine {
       return;
     }
     const { x, y } = this.worldAt(e), id = this.objectAt(x, y, e.pointerType === "mouse" ? 0 : 5), p = this.placed.get(id);
+    if (!p && !this.sailing && [...this.seen].some((q) => q.prop.item === "port" && q.entry.bmp.get(Math.floor(x) - q.x + q.entry.ax, Math.floor(y) - q.y + q.entry.ay))) { this.sound.play("pick"); this.store.setState({ harbour: true, selected: null }); return; }
     const had = this.store.getState().selected;
     this.store.setState({ selected: p ? { id, item: p.prop.item } : null });
     if (p) { this.sound.play("pick"); return; }
@@ -2735,7 +2822,7 @@ export class Engine {
     this.last = now;
     if (this.store.getState().locked) return;
     const { weather, season, ready } = this.store.getState();
-    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveHerd(dt); this.stepFishing(dt); this.stepCut(dt); if (this.before && this.theatre.full) this.stepAside(); }
+    if (ready) { this.moveWalker(dt); this.movePeople(dt); this.moveHands(dt); this.moveFleet(dt); this.moveHerd(dt); this.stepFishing(dt); this.stepCut(dt); if (this.before && this.theatre.full) this.stepAside(); }
     this.moveCamera(dt);
     const shot = this.before ? this.theatre.shot : null, thick = shot?.ash ?? gloom(this.story.ash);
     this.climate.update(dt, shot?.sky ?? (thick === 1 ? "clear" : thick ? "snow" : weather), season, thick, this.sailing && blind(this.story.ash));
@@ -2791,7 +2878,7 @@ export class Engine {
   }
   private where(): Whereabouts {
     const w = this.walker, you = { a: w.a / TILE, b: w.b / TILE }, k = devicePixelRatio / this.scale, vw = this.host.clientWidth * k, vh = this.host.clientHeight * k;
-    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
+    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

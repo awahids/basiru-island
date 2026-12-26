@@ -10,7 +10,7 @@ import { useStore } from "../store";
 import { Icon, type IconName } from "./icons";
 import { Coin, Pixels } from "./Village";
 
-const STORE = { food: ["bowl", "Food"], wood: ["log", "Wood"], stone: ["stone", "Stone"] } as const satisfies Record<string, readonly [IconName, string]>;
+export const STORE = { food: ["bowl", "Food"], wood: ["log", "Wood"], stone: ["stone", "Stone"] } as const satisfies Record<string, readonly [IconName, string]>;
 const GOODS = Object.keys(STORE) as (keyof typeof STORE)[];
 const WARN: Record<Note, string | null> = { tools: "Some hands have no tool and rest. Make one for them", unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "The store is full", done: null };
 const GOAL: Record<Goal["what"], string> = { works: "Public works finished", favours: "Favours done", welfare: "How everyone is doing" };
@@ -40,13 +40,14 @@ function From({ good }: { good: Good }) {
   return <small>{parts.length ? parts.join(", ") : t("Empty")}</small>;
 }
 /** A box for everything the island keeps. */
-export function StorePanel() {
+export function StorePanel({ port }: { port: () => void }) {
   const story = useStore((s) => s.story), { crew, coins, rice, fish } = story, act = useStore((s) => s.act);
   if (!act) return null;
   const site = act.site(), cap = room(site);
   return (
     <section className="glass panel bag crew" id="store" aria-label={t("Store")}>
       <h2>{t("Store")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
+      <div className="chips"><button onClick={port}><Icon name="boat" /> {t("Send goods to the other islands")}</button></div>
       <ul className="boxes">
         {SHARED.map((g) => <li key={g}>
           <div><Icon name={STORE[g][0]} /><b>{t(STORE[g][1])}</b><output>{Math.floor(crew[g])}/{cap}</output></div>
@@ -104,7 +105,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
         <div><b>{t(JOBS[j].name)}</b> <Skill days={crew.skill[j]} /><small>{t(JOBS[j].does, { n: Math.round(rateOf(j, crew, site) * 100) / 100 })}</small>
           <small className="tool" data-short={crew.tools[j] < crew.hands[j]}>{t("{tool}: {n}, in use {used}", { tool: t(TOOLS[j].name), n: crew.tools[j], used: Math.min(crew.hands[j], crew.tools[j]) })}
             {crew.tools[j] <= crew.hands[j] && <button onClick={() => act.make(j)}>{t("Make")} <Cost wood={TOOLS[j].wood} stone={TOOLS[j].stone} /></button>}</small></div>
-        <button aria-label={t("Let one {job} go", { job: t(JOBS[j].name) })} disabled={!crew.hands[j]} onClick={() => act.hire(j, -1)}><Icon name="minus" /></button>
+        <button aria-label={t("Let one {job} go", { job: t(JOBS[j].name) })} disabled={!crew.hands[j] || (j === "sailor" && crew.hands.sailor <= story.trade.trips.length)} onClick={() => act.hire(j, -1)}><Icon name="minus" /></button>
         <output>{crew.hands[j]}</output>
         <button aria-label={t("Hire one {job}", { job: t(JOBS[j].name) })} disabled={!mayHire(j, crew, coins, site)} onClick={() => act.hire(j, 1)}><Icon name="plus" /></button>
       </li>)}</ul>

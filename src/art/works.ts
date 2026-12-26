@@ -1,3 +1,4 @@
+import { egg } from "./critters";
 import { box, decal, gableRoof, SUN, turned, type Solid } from "./iso";
 import { cell, noise } from "./noise";
 import { Bitmap } from "./bitmap";
@@ -164,20 +165,29 @@ export function pierSolids(part: "floor" | "near" | "whole"): Solid[] {
 }
 
 // --- the boat: a cedar hull with a patched sail, in eight directions ---------------------------------
-export function boatSprite(dir: number, eight: number): Sprite {
-  const t = (dir / eight) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), { wood, bark, plaster, lacquer, paper } = R, L = 25;
+/** What lies in a cargo boat: nothing, wood, stone or food. */
+export type Load = "none" | "wood" | "stone" | "food";
+/** With `load` it is a cargo boat: longer, tarred below, with a brown striped sail and the goods behind the mast. */
+export function boatSprite(dir: number, eight: number, load?: Load): Sprite {
+  const t = (dir / eight) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), { wood, bark, plaster, lacquer, paper, maple, stone, sand } = R, L = load ? 31 : 25, B = load ? 11.5 : 9.5;
   /** Color of the boat at a point: l toward the bow, w to starboard. 0 is air. */
   const matter = (l: number, w: number, z: number): number => {
-    const u = l / L, half = 9.5 * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6)), rim = 7 + 6 * Math.max(0, u - 0.2) ** 1.5 + 3 * Math.max(0, -u - 0.4);
+    const u = l / L, half = B * Math.sqrt(Math.max(0, 1 - Math.abs(u) ** 2.6)), rim = 7 + 6 * Math.max(0, u - 0.2) ** 1.5 + 3 * Math.max(0, -u - 0.4);
     const side = Math.abs(w), hull = half * (0.72 + 0.28 * Math.min(1, z / 7));
     if (z >= -2 && z <= rim && side < hull && Math.abs(u) < 1) {
       if (side > hull - 1.9 || Math.abs(u) > 0.9) return z > rim - 1.4 ? wood[4] : z < 1.5 ? bark[1] : lacquer[2] && z > rim - 3.2 ? lacquer[2] : wood[2];
+      if (load && load !== "none" && l > -19 && l < 0 && side < B - 3.4) {
+        // Logs lie along, stones in a heap, food in sacks.
+        if (load === "wood") { const row = Math.floor((z - 2) / 3), k = mod(w + (row % 2) * 1.6, 3.2) - 1.6; if (z < 12 - row && Math.hypot(k, mod(z - 2, 3) - 1.5) < 1.75) return l < -17.6 || l > -1.4 ? wood[4] : bark[mod(Math.floor(l + 40), 7) ? 2 : 3]; }
+        else if (load === "stone") { const top = 11 - 0.09 * (l + 9.5) ** 2 * 0.6 - 0.1 * w * w + 1.6 * cell(l, w, 4, 4, 77).id; if (z < top) return stone[2 + Math.floor(cell(l + z, w, 4, 4, 78).id * 2.99)]; }
+        else { const k = mod(l + 19, 6.3) - 3.15, j = mod(w + 8, 5.4) - 2.7; if (z < 10.5 - 0.18 * k * k - 0.3 * j * j) return Math.abs(k) < 0.8 && z > 9 ? maple[2] : sand[mod(Math.floor(l + 19) / 6.3 + Math.floor((w + 8) / 5.4), 2) < 1 ? 3 : 2]; }
+      }
       if (z < 2.5) return mod(Math.floor(l + 90), 6) < 1 ? wood[1] : wood[3];
       if (z < 5 && (Math.abs(l + 13) < 2.4 || Math.abs(l - 12) < 2)) return wood[4];
     }
     if (Math.hypot(l - 6, w) < 1.1 && z > 2 && z < 50) return wood[1];
     // The sail bellies toward the bow.
-    if (z > 15 && z < 46) { const reach = 12.5 - (z - 15) * 0.1, belly = 6 + 3.4 * (1 - (w / reach) ** 2); if (side < reach && Math.abs(l - belly) < 0.9) return z > 44.6 || z < 16.4 ? wood[2] : Math.hypot(w, z - 31) < 5 ? lacquer[2] : mod(Math.floor(z), 8) === 0 ? plaster[2] : plaster[4]; }
+    if (z > 15 && z < 46) { const reach = 12.5 - (z - 15) * 0.1, belly = 6 + 3.4 * (1 - (w / reach) ** 2); if (side < reach && Math.abs(l - belly) < 0.9) return z > 44.6 || z < 16.4 ? wood[2] : load ? (mod(Math.floor(z / 5), 2) ? maple[2] : plaster[3]) : Math.hypot(w, z - 31) < 5 ? lacquer[2] : mod(Math.floor(z), 8) === 0 ? plaster[2] : plaster[4]; }
     if (Math.hypot(l + 21, w) < 1.6 && z > 7 && z < 15) return z > 13.6 ? bark[1] : paper[2];
     return 0;
   };
@@ -190,7 +200,37 @@ export function boatSprite(dir: number, eight: number): Sprite {
       if (!inside(a, b, z + 1)) return col;
       return inside(a, b + 1.2, z) ? step(col, -1) : col;
     },
-  }], 84, 92, 42, 64);
+  }], load ? 104 : 84, load ? 100 : 92, load ? 52 : 42, load ? 68 : 64);
+}
+
+// --- the goods harbour: an open shed full of crates, and a crane that lifts them over to the pier -----
+export const PORT = { F: 32, D: 17, tall: 66 };
+export function portSolids(lit: boolean): Solid[] {
+  const { F, D } = PORT, { wood, bark, stone, roof, sand, lacquer, paper, maple, plaster, water } = R, eave = 27;
+  const beam: Solid["paint"] = (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 2 : 1];
+  const crate = (a: number, b: number, z: number, h = 8) => box(a - 4.5, a + 4.5, b - 4.5, b + 4.5, z, z + h, (p, q, y, f) => { const u = f === "left" ? p - a : q - b; return f === "top" ? wood[mod(Math.floor(p), 4) ? 4 : 3] : Math.abs(u) > 3.4 || y > z + h - 1.3 || y < z + 1.2 ? wood[f === "left" ? 4 : 3] : Math.abs(u - (y - z - h / 2)) < 0.9 ? wood[3] : wood[f === "left" ? 2 : 1]; });
+  const sack = (a: number, b: number, z: number) => egg(a, b, z + 2.4, 4, 2.9, [sand[0], sand[1], sand[2], sand[3], sand[4]]);
+  const barrel = (a: number, b: number) => ({ hit(A: number, B: number) { for (let z = 9; z > 0; z -= 0.5) { const r = 3.9 - 0.045 * (z - 4.5) ** 2; if (Math.hypot(A + z - a, B + z - b) < r) return { z, face: z > 8.4 ? "top" as const : "left" as const }; } return null; }, paint: (p: number, _q: number, z: number, f: string) => (f === "top" ? wood[1] : Math.abs(z - 2.4) < 0.7 || Math.abs(z - 6.8) < 0.7 ? bark[1] : p - a > 1 ? wood[1] : wood[3]) });
+  const cover = gableRoof({ halfA: F + 3, halfB: D + 6, rc: 0, eave, rise: 17, flare: 0.3, tiles: tileCourses, edge: [roof[0], roof[3]], barge: [lacquer[1], lacquer[2]], fringe: (a) => (mod(Math.floor(a), 4) < 2 ? wood[3] : bark[0]) });
+  const at = F + 12, arm = 41;
+  return [
+    box(-F, F, -D, D, 0, 3, (a, _b, _z, f) => (f === "top" ? (mod(Math.floor(a), 6) ? wood[3] : wood[2]) : stone[f === "left" ? (mod(Math.floor(a), 8) ? 2 : 1) : 1])),
+    // Boards at the back and on the far side, open to the water.
+    box(-F + 1, F - 1, -D + 1, -D + 3, 3, eave + 1, (a, _b, _z, f) => (f === "right" ? wood[1] : mod(Math.floor(a), 5) ? wood[lit ? 2 : 1] : bark[1])),
+    box(-F + 1, -F + 3, -D + 1, D - 1, 3, eave + 1, beam),
+    ...[-F + 2, -10, 11, F - 2].map((a) => box(a - 1.2, a + 1.2, D - 3, D - 0.6, 3, eave + 1, beam)), box(F - 3, F - 0.6, -D + 1, -D + 3.4, 3, eave + 1, beam),
+    crate(-23, -7, 3), crate(-13, -7, 3), crate(-22, -7.5, 11), crate(-23, 4, 3, 7), sack(-9, 3, 3), sack(-3, 5, 3), sack(-6, 4, 6.6), sack(-1, -5, 3), sack(6, -5, 3), sack(2.5, -5, 6.4), crate(19, -6, 3), crate(20, -6, 11, 7), barrel(17, 6), barrel(25, 5),
+    cover, box(-F - 2, F + 2, -1.8, 1.8, eave + 16, eave + 19, (_a, _b, _z, f) => roof[f === "top" ? 4 : f === "left" ? 2 : 1]),
+    // The board with a boat on it, and a lamp.
+    box(-8, 8, D + 5, D + 6, eave - 3, eave + 5, (a, _b, z, f) => { const y = z - eave; return f !== "left" ? wood[1] : Math.abs(a) > 7 || y < -2 || y > 4 ? bark[1] : Math.abs(a) < 4.4 - (y < 0 ? -y : 0) && y < 0.6 && y > -1.4 ? water[2] : a > -0.6 && a < 3.4 - y * 0.9 && y > 0.6 ? plaster[4] : paper[2]; }),
+    box(F - 4, F - 0.4, D + 1, D + 4.6, eave - 9, eave - 3, (_a, _b, z, f) => (z > eave - 4 || z < eave - 8 ? bark[1] : lit ? paper[f === "left" ? 3 : 2] : lacquer[f === "left" ? 3 : 2])),
+    // The crane: a post on stones, an arm toward the pier, and a crate on the rope.
+    box(at - 5, at + 5, -5, 5, 0, 3, (a, b, _z, f) => (f === "top" ? stone[cell(a, b, 5, 5, 61).id > 0.5 ? 4 : 3] : stone[f === "left" ? 2 : 1])),
+    box(at - 1.7, at + 1.7, -1.7, 1.7, 3, arm + 3, (_a, _b, z, f) => (mod(z, 13) < 1.6 ? bark[1] : wood[f === "left" ? 3 : 1])),
+    box(at - 8, at + 25, -1.3, 1.3, arm, arm + 2.6, beam), box(at - 9, at - 4, -2.6, 2.6, arm - 4, arm + 1, (_a, _b, _z, f) => stone[f === "top" ? 4 : f === "left" ? 2 : 1]),
+    decal("b", 1.4, (a, z) => { const u = a - at; return u > 1 && u < 14 && Math.abs(z - (arm - 14 + u)) < 1.1 ? wood[2] : 0; }),
+    decal("b", 0.4, (a, z) => (Math.abs(a - at - 22) < 0.6 && z < arm && z > 19 ? sand[2] : 0)), crate(at + 22, 0, 11, 8),
+  ];
 }
 
 // --- Arunika: the red pier with its bend, beach huts and outrigger boats ------------------------------

@@ -7,7 +7,7 @@ import { FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
-import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, sakaSolids, siteSolids, sixthSolids } from "./works";
+import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, PORT, portSolids, sakaSolids, siteSolids, sixthSolids } from "./works";
 import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
@@ -122,6 +122,8 @@ export const REGISTRY = {
   jukung: built("Outrigger boat", "Decor", slab(54, 32), 20, jukungSolids, { variants: 2, price: 80, on: "water", solid: [] }),
   /** The red pier of Arunika. People walk on it, and nobody can move it. */
   jetty: { name: "Red pier", category: "Story", footprint: JETTY_BOX, variants: 1, frames: 1, facings: 1, lights: [], solid: [], draw: drawJetty, layers: { floor: drawJetty } },
+  /** The goods harbour. It belongs to its pier, so nobody can move it either. */
+  port: built("Goods harbour", "Story", { a0: -PORT.F, a1: PORT.F + 36, b0: -PORT.D, b1: PORT.D + 2 }, PORT.tall, (_v, lit) => portSolids(lit), { solid: [{ a0: -PORT.F, a1: PORT.F, b0: -PORT.D, b1: PORT.D }, { a0: PORT.F + 7, a1: PORT.F + 17, b0: -5, b1: 5 }], lights: [{ a: PORT.F - 2, b: PORT.D + 3, z: 20, r: 60 }] }),
   pier: built("Pier", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids("whole"), { layers: { floor: pierPart("floor"), near: pierPart("near") }, solid: [] }),
   bench: built("Bench", "Decor", slab(26, 10), 12, benchSolids),
   fence: built("Fence", "Decor", slab(32, 3), 16, fenceSolids),

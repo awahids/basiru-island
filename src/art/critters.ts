@@ -88,8 +88,10 @@ export const OUTFITS: Outfit[] = [
   { coat: R.wood, legs: R.conifer, scarf: R.maple, hat: false, hair: R.bark },
   { coat: R.sand, legs: R.earth, scarf: null, hat: false, hair: R.bark, veil: R.conifer },
   { coat: R.stone, legs: R.bark, scarf: R.sand, hat: false, hair: R.bark },
+  // 36 the sailors, in striped blue and white with a red cap.
+  { coat: R.plaster, legs: R.water, scarf: R.water, hat: false, hair: R.bark, cap: R.lacquer },
 ];
-export const HUNTER = 24, KID = 25, KIDS = 4, SAMSU = 31;
+export const SAILOR = 36, HUNTER = 24, KID = 25, KIDS = 4, SAMSU = 31;
 const globe = egg;
 export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
   const o = OUTFITS[who], pick = (r: number[]) => [0, 1, 2, 3, 4].map((i) => r[Math.min(r.length - 1, i)]), coat = pick(o.coat), hair = pick(o.hair);

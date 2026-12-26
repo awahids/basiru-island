@@ -11,6 +11,7 @@ import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { costOf, isWork, ROOMS, WORKS } from "../engine/crew";
 import { Cost, CrewPanel, CrewPill, StorePanel, StorePill } from "./Crew";
+import { HarborPanel } from "./Harbor";
 import { Dakon } from "./Dakon";
 import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
@@ -163,10 +164,10 @@ function Menu({ close }: { close: () => void }) {
   );
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | null;
+type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | "port" | null;
 export function Hud() {
   const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon), harbour = useStore((s) => s.harbour);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
   const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
@@ -176,6 +177,7 @@ export function Hud() {
     if (busy || selected || prompts.length) setHint(false);
     if (dialog || scene || dakon) setPanel(null);
   }, [busy, tool, selected, prompts, dialog, scene, dakon]);
+  useEffect(() => { if (harbour) { setPanel("port"); setHint(false); set({ harbour: false }); } }, [harbour, set]);
   // Subscribing here redraws every text when the language changes.
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
@@ -193,15 +195,16 @@ export function Hud() {
         <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
       </div>
       {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
+      <div className="corner"><div className="pills"><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
       {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
       <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && <ContextBar />}
+        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && <ContextBar />}
         {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
         {panel === "bag" && <Bag />}
         {panel === "council" && <Council />}
         {panel === "crew" && <CrewPanel close={() => setPanel(null)} store={() => setPanel("store")} />}
-        {panel === "store" && <StorePanel />}
+        {panel === "store" && <StorePanel port={() => setPanel("port")} />}
+        {panel === "port" && <HarborPanel crew={() => setPanel("crew")} />}
         {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
         {panel === "sky" && <SkyPanel />}
         {panel === "map" && <BigMap close={() => setPanel(null)} />}
