@@ -1,10 +1,10 @@
 # Changelog
 
-What changes in Basiru Island, newest first, after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Three numbers: the first for a new era or when old saves cannot come along, the second for new stories, islands and features, the third for repairs. Players read a shorter version in the menu (`src/news.ts`); `npm run check` fails when the two and `package.json` disagree.
+What changes in Basiru Island, newest first, after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The game is still 0.1: every release raises the last number. The middle number goes up for a new era of the game, and 1.0.0 is for the day it is called finished. Players read a shorter version in the menu (`src/news.ts`); `npm run check` fails when the two and `package.json` disagree.
 
-Versions before 1.1.0 were numbered afterwards, from the history of the repository.
+Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
-## [1.1.0] - 2026-12-27
+## [0.1.5] - 2026-12-27
 
 ### Added
 - The game can be installed on phones and computers, opens without a connection, and explains how under Menu.
@@ -22,7 +22,7 @@ Versions before 1.1.0 were numbered afterwards, from the history of the reposito
 - Gaps between the buttons top left no longer swallow taps.
 - An open page can still load its parts after a new version went online.
 
-## [1.0.2] - 2026-12-27
+## [0.1.4] - 2026-12-27
 
 ### Changed
 - Four seasons: the last deer lives in a clearing, the eaten rice is gone, lamps go out and stars come out for the lesson in the dark, bride and groom can be told apart, buffalo wear ribbons.
@@ -32,7 +32,7 @@ Versions before 1.1.0 were numbered afterwards, from the history of the reposito
 ### Fixed
 - The number of deer, a store that was full while food was short, and Naya's portrait.
 
-## [1.0.1] - 2026-12-27
+## [0.1.3] - 2026-12-27
 
 ### Changed
 - The ash year: Baramaya stays grey until the first green, smoke stands over the mountain, ash can be seen in every season.
@@ -41,14 +41,14 @@ Versions before 1.1.0 were numbered afterwards, from the history of the reposito
 ### Fixed
 - What the audit and two play tests found: stuck at the boat, seasons going back, favours undone, buffalo on the race course.
 
-## [1.0.0] - 2026-12-26
+## [0.1.2] - 2026-12-26
 
 ### Added
 - Five islands with one story in five parts, every scene played on the island, in Indonesian and English.
 - Hired hands with homes and tools, a shared store, a goods harbour, levels.
 - Guests play for 30 minutes; a login with Google keeps one save per account.
 
-## [0.2.0] - 2026-12-25
+## [0.1.1] - 2026-12-25
 
 ### Added
 - Leading the island for a year, Arunika and Baramaya, the ash year, four seasons, the musala, animals, congklak, the map.
