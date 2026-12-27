@@ -3,9 +3,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "preview": "next build && npx wrangler dev",
-    "deploy": "next build && npx wrangler deploy",
+    "build": "next build && node scripts/offline.mjs",
+    "preview": "npm run build && npx wrangler dev",
+    "deploy": "npm run build && npx wrangler deploy",
     "typecheck": "tsc --noEmit",
     "check": "tsx scripts/check.ts",
     "check:account": "tsx scripts/account.mts",

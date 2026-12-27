@@ -34,6 +34,16 @@ Build places things: R rotates, V changes the design, Esc stops, Ctrl/Cmd+Z undo
 
 Read `docs/STYLE.md` and `docs/PLAN.md` first.
 
+## Install it on a phone or computer
+
+The game is a web app that can be installed. The menu shows the steps for the device it runs on, under "Install as an app", and a button where the browser offers one.
+
+- iPhone and iPad: Safari > Share > Add to Home Screen, with "Open as Web App" on. Log in first: the installed app does not see what a guest did in Safari.
+- Android: Chrome > three dots > Add to Home screen > Install.
+- Computer: the install icon in the address bar of Chrome or Edge.
+
+It turns with the phone, unless the phone's rotation lock is on. After the first visit it also opens without a connection; `scripts/offline.mjs` writes the list of files for that after every build. Saving to the account needs a connection.
+
 ## Deploy (Cloudflare Workers)
 
 The build is plain files in `out/`; `wrangler.jsonc` lets Cloudflare serve them without a Worker script.

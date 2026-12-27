@@ -7,6 +7,7 @@ import type { Weather } from "../engine/weather";
 import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
 import { AccountMenu, GuestPill } from "./Account";
+import { InstallMenu } from "./Install";
 import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { costOf, isWork, ROOMS, WORKS } from "../engine/crew";
@@ -157,6 +158,7 @@ function Menu({ close }: { close: () => void }) {
       </div>
       {speed && <p role="status" className="speed">{speed}</p>}
       <AccountMenu />
+      <InstallMenu />
       {sure
         ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{t(sure === "island" ? "Yes, clear the island" : "Yes, new story")}</button><button onClick={() => setSure(null)}>{t("Never mind")}</button></div>
         : <div className="chips"><button onClick={() => setSure("island")}>{t("Clear my island")}</button><button onClick={() => setSure("story")}>{t("Begin the story again")}</button></div>}

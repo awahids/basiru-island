@@ -56,7 +56,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 @media (prefers-reduced-motion: reduce) { .urgent { animation: none; } .notice b { animation: none; } }
 
 /* Editing */
-.zoom { position: absolute; right: 14px; top: calc(14px + env(safe-area-inset-top)); flex-direction: column; }
+.zoom { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(14px + env(safe-area-inset-top)); flex-direction: column; }
 .top { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }
 .top button { font: inherit; color: #f7c878; background: none; border: 0; min-height: 44px; padding: 0 8px; cursor: pointer; }
 .hint { margin: 0; padding: 12px 18px; }
@@ -95,7 +95,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: 0; bo
 .menu p { line-height: 1.12; max-width: 430px; }
 
 /* Village */
-.corner { position: absolute; left: 14px; top: calc(14px + env(safe-area-inset-top)); display: grid; gap: 8px; justify-items: start; max-width: calc(100vw - 100px); }
+.corner { position: absolute; left: calc(14px + env(safe-area-inset-left)); top: calc(14px + env(safe-area-inset-top)); display: grid; gap: 8px; justify-items: start; max-width: calc(100vw - 100px); }
 /* The gaps between the pills belong to the island. */
 .corner, .corner .pills { pointer-events: none; }
 .corner > :not(.pills), .corner .pills > * { pointer-events: auto; }
@@ -174,6 +174,7 @@ button.aim.matter { color: #f7c878; }
 .card[aria-pressed="true"], .tabs button[aria-pressed="true"] { background: #c43a30; color: #fff5e0; }
 .menu { width: min(420px, calc(100vw - 16px)); line-height: 1.15; }
 .menu p { margin: 4px 0; }
+.hud .menu { max-height: calc(100dvh - 92px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; }
 
 /* Title and account */
 .title { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 16px; text-align: center; }
@@ -187,6 +188,14 @@ button.aim.matter { color: #f7c878; }
 .gate .answers small { margin: 0; }
 .menu .go { background: #c43a30; color: #fff5e0; text-transform: none; }
 .menu .warn { color: #ff9a7a; }
+.install summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; cursor: pointer; color: #f7c878; }
+.install summary::before { content: ">"; width: 18px; }
+.install[open] summary::before { content: "v"; }
+.install p, .install ol { padding-left: 30px; }
+.install ol { margin: 4px 0 8px; padding-left: 52px; line-height: 1.12; }
+.install li + li { margin-top: 7px; }
+.install .chips { padding: 6px 0 6px 30px; }
+.install .tip { color: #f7c878; }
 
 /* Crew */
 .crew small { display: block; margin-top: 2px; line-height: 1.05; }
@@ -257,7 +266,7 @@ button.aim.matter { color: #f7c878; }
 .map .you { width: 15px; height: 15px; margin: -8px; }
 .chart .ship { color: #fff5e0; transform: translate(-50%, -50%); }
 .chart .ship svg { display: block; width: 15px; height: 15px; }
-.mini { font: inherit; position: absolute; right: 14px; top: calc(182px + env(safe-area-inset-top)); width: 134px; padding: 4px; border: 0; cursor: pointer; }
+.mini { font: inherit; position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(182px + env(safe-area-inset-top)); width: 134px; padding: 4px; border: 0; cursor: pointer; }
 .mini[aria-expanded="true"] { background: #c43a30; }
 .hud .map { width: min(640px, calc(100vw - 16px), calc((100dvh - 190px) * 1.7)); }
 .map .chart { cursor: pointer; }
@@ -266,7 +275,17 @@ button.aim.matter { color: #f7c878; }
 .map p { margin: 8px 2px 2px; line-height: 1.12; }
 /* The narrowest phones: the map keeps to the column of the zoom bar, and all seven tools fit. */
 @media (max-width: 374px) { .mini { width: 78px; } .hud .bar button { width: 40px; } }
-@media (max-height: 560px) { .mini { top: calc(14px + env(safe-area-inset-top)); right: 78px; } }
+@media (max-height: 560px) { .mini { top: calc(14px + env(safe-area-inset-top)); right: calc(78px + env(safe-area-inset-right)); } }
+
+/* A phone on its side: the words lie low and wide, so that the picture stays free above them. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .veil.low { padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); }
+  .veil.low .scene { width: min(800px, 100%); padding: 12px 20px 8px; gap: 16px; }
+  .veil.low .scene h2 { margin-bottom: 4px; }
+  .veil.low .scene p { font-size: 1em; line-height: 1.12; margin-bottom: 6px; }
+  .veil.low .scene button { min-height: 44px; }
+  .veil.low .answers { gap: 4px; }
+}
 
 .lab { min-height: 100%; background: #22252c; }
 .lab header { position: sticky; top: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 16px; background: #182a24; }

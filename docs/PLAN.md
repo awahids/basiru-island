@@ -321,3 +321,10 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Whoever has a piece of the story stands still (`tells`). A tap on somebody makes them wait and speaks to them on arrival (`called`). There is no race while Udin has something to say.
 - The map marks places too (`fourSpot`), and at sea the whole picture of an island leads there. On a long course the boat is twice as fast.
 - A full store says of what, and food that no longer fits goes to the families.
+
+## An app on the home screen
+
+- `public/manifest.webmanifest`, `src/install.ts` (the browser's offer, which device, service worker) and `src/ui/Install.tsx` (steps in the menu). Orientation is `any`: iOS ignores it, and Android then follows the phone.
+- `out/sw.js` is written after the build, with every hashed file. The page itself comes from the network first, so a deploy shows at once; the kept copy is only for when there is no connection. Nothing from Supabase is kept.
+- It answers with a copy of the kept file (`new Response`), or the bake workers lose the settings in their address.
+- A phone on its side gets low, wide words (`@media (max-height: 480px)`).
