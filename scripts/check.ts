@@ -33,7 +33,7 @@ import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, s
 import { Walker } from "../src/engine/walker";
 import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, idle, JOB_IDS, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
-import { BARNS, firstWorld, onTerraces, VOLCANO, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN } from "../src/engine/world";
+import { BARNS, firstWorld, onTerraces, VOLCANO, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN, hillAt, HILLTOP } from "../src/engine/world";
 
 const DIGEST = 2091088742;
 const inPalette = (b: Bitmap) => b.px.every((c) => c < PALETTE_SIZE);
@@ -143,9 +143,11 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const m = seededWorld(), n = m.size;
   assert.equal(m.piers.length, PLACES.length);
   for (const p of PLACES) assert(ID[p.name], `${p.name} has no Indonesian name`);
-  // The hills of the south are terraces: the lookout and the mountain have stairs from the foot to the top, and nothing hangs over an edge.
+  // The hills of the south are terraces: the mountain has stairs from the foot to the top, and nothing hangs over an edge.
   const up = (a: number, b: number) => m.level[Math.floor(b) * n + Math.floor(a)], south = m.stairs.filter((s) => s.a > 126);
-  assert(up(138, 64) === 2 && up(ARUNIKA.a, ARUNIKA.b) === 0 && up(VOLCANO.a, VOLCANO.b) === 2 && south.length > 5);
+  assert(up(VOLCANO.a, VOLCANO.b) === 2 && south.length > 5);
+  // The hill of Arunika can be walked up from the plain: never steeper than a step of the walker allows.
+  { const { a, b, h } = HILLTOP; assert(hillAt(a * 16, b * 16) > h - 4 && !up(a, b)); for (let t = 0; t < 72; t += 8) assert(Math.abs(hillAt(a * 16 + t * 0.7, b * 16 + t * 0.7) - hillAt(a * 16 + (t + 8) * 0.7, b * 16 + (t + 8) * 0.7)) <= 10); }
   for (const s of south) { const far = s.steps / 4 + 0.35; assert.equal(s.turn ? up(s.a - 1, s.b) : up(s.a, s.b - 1), s.steps / 5); assert.equal(s.turn ? up(s.a + far, s.b) : up(s.a, s.b + far), 0); }
   for (const p of m.props.values()) if (onTerraces(p.a, p.b) && p.item !== "jukung") assert([-n, n, -1, 1].every((q) => m.level[Math.floor(p.b) * n + Math.floor(p.a) + q] === up(p.a, p.b)), `${p.item} at ${p.a},${p.b} hangs over an edge`);
   // Baramaya: one piece of land from the pier to the barns, with its bays open to the sea.

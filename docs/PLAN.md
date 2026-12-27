@@ -130,7 +130,7 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 ## Arunika (shape after Pulau Kenawa)
 
 - Traced from a photo of the real island: `spot(px, py)` in `world.ts` turns photo pixels into tiles (1.7 art px per photo px). Shore, huts, trees, trails and pier are lists of such points.
-- Smooth hills are `World.hills`, added on top of the levels in `Terrain.sample`. `Terrain.rise` tells the ray caster which tiles they touch. Steepest slope about 1.2, so the villager can walk up; the ground there cannot be edited.
+- The hill: see "Mountains in the south". The ground there cannot be edited.
 - Both southern islands share the meadow of the first one: `Mat.Savanna` is painted with `grass()`, tufts and flowers, with drifts of gold (`dry`) that stay gold in winter. They have the same seasons, snow and plants (objects from 7,000,000), so all islands read as one world. `isWarm` only makes their shore a little shallower.
 - Plants added later make room on load for what a player had built there.
 - The red pier is one object (`jetty`); its walkable deck is the distance to the `JETTY` line. New seeded objects count from 4,000,000, because players' own things in older saves start right after the 3,000,000 block.
@@ -345,7 +345,7 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 ## Mountains in the south
 
 - `terrace` in `world.ts` runs last. The islands are still sown by the old smooth cones (`hillAt`), so every seeded object keeps its number; then the cones become levels, one flight of stairs each where there is room, and only plants that would hang over an edge go. New plants count from 11 million.
-- A stack of terraces alone looked like a tower. So the ground has two low steps at most and the mountain is one sprite on top (`src/art/peaks.ts`, items `volcano`, `greenPeak`, `crag`): a raised surface with ridges, drawn once. `isPeak` keeps old saves from removing it.
-- The mountain of Arunika stays on the shore opposite the pier, where the hill of the traced photo stands (photo pixels 165 to 300, 165): a ridge with its summit on the left. No terraces there but the lookout, which the moon and sunrise scenes use.
+- A stack of terraces alone looked like a tower. So the ground has two low steps at most and the mountain is one sprite on top (`src/art/peaks.ts`, items `volcano`, `crag`): a raised surface with ridges, drawn once. `isPeak` keeps old saves from removing it.
+- The hill of Arunika is ground, not a sprite, so that people walk up: `HILL` and `hillAt` in `world.ts`, measured in the traced photo (summit over photo pixel 219,116, foot 165 to 296, a second top at 252,124). `Terrain.rise` tells the ray caster which tiles it touches; `hillside` paints it. Its front foot reaches about ten photo pixels further than in the photo, or it would be too steep to climb. The moon and sunrise scenes stand on `TOP` in `stage.ts`.
 - `level` is the whole height of the ground; the rock is solid and cannot be climbed.
 - `steps` in a save says that it was made after this change. In older ones ground edits on the hills are dropped and things there move to level ground (`edits.ts`).

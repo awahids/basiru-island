@@ -1,4 +1,4 @@
-import { isWarm, Mat, onTrail, PEAK, type World } from "../engine/world";
+import { hillAt, isWarm, Mat, onTrail, PEAK, HILLTOP, type World } from "../engine/world";
 import { Bitmap, cleanup } from "./bitmap";
 import { LEVEL, SUN, TILE } from "./iso";
 import { bayer, cell, fbm, hash, noise } from "./noise";
@@ -68,8 +68,16 @@ export class Terrain {
   private readonly fields: (Field | undefined)[];
   private readonly shores: (Shore | undefined)[];
 
+  /** Per tile, how many levels the hill of Arunika adds at least and at most. */
+  private readonly rise = new Map<number, [number, number]>();
+
   constructor(readonly world: World) {
     this.n = world.size;
+    for (let j = Math.floor(HILLTOP.b - HILLTOP.r); j <= HILLTOP.b + HILLTOP.r; j++) for (let i = Math.floor(HILLTOP.a - HILLTOP.r); i <= HILLTOP.a + HILLTOP.r; i++) {
+      let lo = 1e9, hi = 0;
+      for (let q = 0; q <= 8; q++) for (let p = 0; p <= 8; p++) { const v = hillAt((i + p / 8) * TILE, (j + q / 8) * TILE); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      if (hi) this.rise.set(j * this.n + i, [Math.floor(lo / LEVEL), Math.ceil((hi + 2) / LEVEL)]);
+    }
     this.pages = world.size / FT + 4;
     this.fields = new Array(this.pages ** 2);
     this.shorePages = world.size / WT + 2;
@@ -137,6 +145,13 @@ export class Terrain {
             M[o] = v;
           }
         }
+      }
+    if (HILLTOP.a + HILLTOP.r > pi * FT && HILLTOP.a - HILLTOP.r < (pi + 1) * FT && HILLTOP.b + HILLTOP.r > pj * FT && HILLTOP.b - HILLTOP.r < (pj + 1) * FT)
+      for (let o = 0; o < H.length; o++) if (M[o]) {
+        const up = Math.round(hillAt(pi * FU + (o % FN) / G, pj * FU + Math.floor(o / FN) / G));
+        H[o] += up;
+        // It falls to the sea at the back: grass there, no beach.
+        if (up > 1 && M[o] === Mat.Sand) M[o] = Mat.Savanna;
       }
     // Stairs: stone steps with low side walls, cut into a cliff facing +b.
     for (const s of stairs) {
@@ -240,9 +255,9 @@ export class Terrain {
       const i0 = Math.floor((Y + z + X / 2 - r) / TILE) - 1, i1 = Math.floor((Y + z + X / 2 + r) / TILE) + 1;
       const j0 = Math.floor((Y + z - X / 2 - r) / TILE) - 1, j1 = Math.floor((Y + z - X / 2 + r) / TILE) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const l = this.tile(this.world.level, i, j);
-        lo = Math.min(lo, l);
-        hi = Math.max(hi, l);
+        const l = this.tile(this.world.level, i, j), up = this.rise.get(j * this.n + i);
+        lo = Math.min(lo, l + (up?.[0] ?? 0));
+        hi = Math.max(hi, l + (up?.[1] ?? 0));
       }
     }
     return [lo, hi];
@@ -253,7 +268,7 @@ export class Terrain {
     let hi = 0;
     for (let t = 0; t <= PEAK * LEVEL; t += TILE) {
       const i = Math.floor((a - SUN.a * t) / TILE), j = Math.floor((b - SUN.b * t) / TILE);
-      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
+      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q) + (this.rise.get((j + q) * this.n + i + p)?.[1] ?? 0); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
     }
     return hi;
   }
@@ -310,7 +325,8 @@ export class Terrain {
               if (d < REACH) fresh[i] = this.freshAt(a, b);
               continue;
             }
-            const face = hh - z >= 1;
+            // On the hill the ray always lands a little inside; that is a slope, not a wall.
+            const face = hh - z >= (hillAt(a, b) ? 6 : 1);
             kind[i] = m === STONE ? Kind.Stone : face ? Kind.Cliff : m;
             if (!face) continue;
             below[i] = hh - z;
@@ -394,6 +410,7 @@ export class Terrain {
         const X = gx * 8 + Math.floor(hash(gx, gy, 101) * 7), Y = gy * 5 + Math.floor(hash(gx, gy, 102) * 4), x = X - x0, y = Y - y0, i = y * w + x;
         if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM || ![i, i + 3, i - 3].every((q) => kind[q] === Kind.Grass || kind[q] === Kind.Savanna)) continue;
         const a = A[i], b = B[i];
+        if (hillAt(a, b) > 4 && hash(gx, gy, 109) > 0.16) continue; // short, dry grass on the hill
         // Meadows: tufts gather in patches and thin out between them.
         if (hash(gx, gy, 103) > (fbm(a / 30, b / 30, 104) - 0.44) * 2.6 || [3, 6, 9].some((d) => K(x, y - d) === Kind.Cliff)) continue;
         const flower = noise(a / 20, b / 20, 105) > 0.66 && hash(gx, gy, 106) > 0.5;
@@ -422,12 +439,24 @@ function grass(X: number, Y: number): number {
 
 /** Grass of the southern islands: the same meadow as at home, with drifts of golden grass and smooth hills. */
 function savanna(X: number, Y: number, a: number, b: number): number {
+  const up = hillAt(a, b);
+  if (up > 1.5) return hillside(X, Y, a, b, up);
   if (onTrail(a, b)) return R.earth[3];
   const q = cell(X, Y, 7, 2.6, 171);
   // Arunika keeps more gold than the long island.
-  if (fbm(a / 52, b / 52, 173) + (q.id - 0.5) * 0.07 <= (a < 180 * TILE ? 0.55 : 0.61)) return grass(X, Y);
+  if (fbm(a / 52, b / 52, 173) + (q.id - 0.5) * 0.07 <= (a < 180 * TILE ? 0.45 : 0.61)) return grass(X, Y);
   const v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12;
   return R.dry[v > 0.52 ? 4 : v > 0.3 ? 3 : 2];
+}
+
+/** The hill of Arunika: dry grass, bright toward the left, dark behind the ridges, with bare earth in the gullies near the foot. */
+function hillside(X: number, Y: number, a: number, b: number, up: number): number {
+  const da = (hillAt(a - 3, b) - hillAt(a + 3, b)) / 6, db = (hillAt(a, b - 3) - hillAt(a, b + 3)) / 6, lean = db - da, q = cell(X, Y, 5, 2.6, 175), streak = noise(X / 4, Y / 15, 176) - 0.5;
+  if (onTrail(a, b)) return R.earth[lean < -0.3 ? 1 : 2];
+  const v = 2.7 + lean * 1.7 + streak * 1.5 + (q.id - 0.5) * 0.9, k = Math.max(0, Math.min(4, Math.round(v)));
+  if (up < 34 && noise(a / 7, b / 7, 177) - up / 160 > 0.67 && lean > -0.5) return R.earth[v > 2.6 ? 3 : 2];
+  // Green climbs up from the meadow in tongues.
+  return (up + (noise(X / 9, Y / 14, 178) - 0.5) * 26 < 3 ? R.grass : R.dry)[k];
 }
 
 /** Flooded race field: ruts along a, with sky in the puddles. */

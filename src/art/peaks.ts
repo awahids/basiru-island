@@ -7,11 +7,9 @@ import { R } from "./palette";
  * The mountains of the southern islands: a raised surface drawn as one sprite on top of low terraces, as the snow peak of
  * the first island is. `r` is the radius of the foot and `tall` the summit, both in ground units.
  */
-export type Peak = { r: number; tall: number; seed: number; /** A volcano: how wide the hollow is, as a share of r. */ crater?: number; /** Grass up to the ridges, gold along them. */ meadow?: boolean; /** Summits: a, b, height, radius. */ tops: [number, number, number, number][] };
+export type Peak = { r: number; tall: number; seed: number; /** A volcano: how wide the hollow is, as a share of r. */ crater?: number; /** Summits: a, b, height, radius. */ tops: [number, number, number, number][] };
 export const PEAKS = {
   volcano: { r: 108, tall: 122, seed: 860, crater: 0.33, tops: [[0, 0, 262, 106]] },
-  // One long grassy ridge: the summit on the left, a lower hump, and a tail down to the shore.
-  green: { meadow: true, r: 92, tall: 108, seed: 870, tops: [[-20, 16, 108, 76], [18, -20, 74, 58], [46, -46, 44, 44], [-50, 42, 42, 42]] },
   crag: { r: 48, tall: 62, seed: 880, tops: [[-4, -4, 62, 42], [18, -16, 42, 30], [-16, 20, 36, 28]] },
 } satisfies Record<string, Peak>;
 
@@ -39,7 +37,7 @@ function relief(p: Peak): (a: number, b: number) => number {
 }
 
 export function peakSprite(p: Peak, winter: boolean): Sprite {
-  const at = relief(p), ax = Math.ceil(p.r * 1.75) + 2, w = ax * 2, ay = p.tall + (p.r >> 1), bmp = new Bitmap(w, ay + p.r + 2), { stone, dry, roof, snow, grass, foliage, bark, earth } = R;
+  const at = relief(p), ax = Math.ceil(p.r * 1.75) + 2, w = ax * 2, ay = p.tall + (p.r >> 1), bmp = new Bitmap(w, ay + p.r + 2), { stone, roof, snow, grass, foliage, bark, earth } = R;
   for (let y = 0; y < bmp.h; y++) for (let x = 0; x < w; x++) {
     const sx = x - ax + 0.5, sy = y - ay + 0.5, A = sy + sx / 2, B = sy - sx / 2;
     let z = p.tall + 2;
@@ -50,11 +48,10 @@ export function peakSprite(p: Peak, winter: boolean): Sprite {
     const lean = nb - na + (noise(a / 6, b / 6, p.seed + 11) - 0.5) * 3, side = lean > (inside ? 6 : 1.6) ? 0 : lean > -1.6 ? 1 : 2, q = cell(a - b, z * 1.1, 9, 11, p.seed + 13), up = z / p.tall, rough = noise((a - b) / 7, z / 15, p.seed + 15);
     let c: number;
     if (winter && up + (rough - 0.5) * 0.6 > (side === 2 ? 0.62 : 0.42)) c = snow[side === 0 ? 4 : side === 1 ? 3 : 1];
-    else if (!inside && up + (rough - 0.5) * 0.7 < (p.crater ? 0.42 : p.meadow ? 1.12 : 0.62) - Math.max(0, steep - 1.5) * 0.12) {
+    else if (!inside && up + (rough - 0.5) * 0.7 < (p.crater ? 0.42 : 0.62) - Math.max(0, steep - 1.5) * 0.12) {
       // Grass on everything that is not too steep, in tufts.
       const tuft = cell(a - b, z * 1.4 + (a + b) / 3, 6, 4, p.seed + 17);
-      const gold = p.meadow && up * 0.75 + noise(a / 9, b / 9, p.seed + 21) * 0.75 > 0.72;
-      c = winter ? snow[side === 2 ? 1 : 3] : gold ? dry[side === 2 ? (tuft.id < 0.5 ? 0 : 1) : side === 1 ? 2 : tuft.id > 0.8 ? 4 : 3] : side === 2 ? (tuft.id < 0.3 ? foliage[1] : grass[1]) : side === 1 ? grass[tuft.id < 0.25 ? 1 : 2] : grass[tuft.id < 0.2 ? 2 : tuft.id > 0.86 ? 4 : 3];
+      c = winter ? snow[side === 2 ? 1 : 3] : side === 2 ? (tuft.id < 0.3 ? foliage[1] : grass[1]) : side === 1 ? grass[tuft.id < 0.25 ? 1 : 2] : grass[tuft.id < 0.2 ? 2 : tuft.id > 0.86 ? 4 : 3];
     } else {
       const warm = !!p.crater && noise((a - b) / 16, z / 40, p.seed + 19) + q.id * 0.25 > (inside ? 0.98 : 0.86), ramp = q.id < 0.2 ? roof : stone;
       c = q.edge < 0.08 ? stone[side === 0 ? 1 : 0] : warm ? (side === 0 ? (q.id > 0.5 ? earth[2] : earth[1]) : side === 1 ? earth[1] : bark[0]) : ramp[Math.max(0, (side === 0 ? 3 : side === 1 ? 2 : 1) - (q.id > 0.74 ? 1 : 0) - (inside ? 1 : 0))];

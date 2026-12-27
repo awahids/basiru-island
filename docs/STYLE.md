@@ -52,7 +52,7 @@ Dark green glass (`rgb(24 42 36 / .78)`), Jersey 10 pixel font, 15×15 pixel ico
 
 ## Southern islands
 
-Same meadow, tufts, flowers and seasons as the first island. What sets them apart is form, not light: craggy peaks over two low terraces (`src/art/peaks.ts`): ridges run down from the top, light on the left, green up to where it gets steep, a crater instead of snow on Baramaya, drifts of golden grass (about a third on Arunika, a fifth on Baramaya), palms and mangroves along the shore, stilt houses. Roofs are slate blue or bleached sheet metal with ribs from ridge to eave. The red pier keeps the lacquer of the bridge, with darker planks and light kerbs.
+Same meadow, tufts, flowers and seasons as the first island. What sets them apart is form, not light: on Arunika one dry, grassy hill that can be climbed, on Baramaya craggy peaks over two low terraces (`src/art/peaks.ts`): ridges run down from the top, light on the left, green up to where it gets steep, a crater instead of snow on Baramaya, drifts of golden grass (about half on Arunika, a fifth on Baramaya), palms and mangroves along the shore, stilt houses. Roofs are slate blue or bleached sheet metal with ribs from ridge to eave. The red pier keeps the lacquer of the bridge, with darker planks and light kerbs.
 
 ## Ash
 

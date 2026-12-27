@@ -157,7 +157,6 @@ const REGISTRY = {
   /** The top of the mountain. Not offered in Build, and nobody can move it. */
   crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),
   volcano: mountain("The mountain of Baramaya", [PEAKS.volcano]),
-  greenPeak: mountain("The mountain of Arunika", [PEAKS.green]),
   crag: mountain("Crag", [PEAKS.crag, { ...PEAKS.crag, seed: 890 }, { ...PEAKS.crag, seed: 900 }]),
   // What stands in for a tree or a rock that was cut, until it is whole again. Never an object of its own.
   stump: built("Stump", "Story", round(6), 10, () => stumpSolids(), { facings: 1 }),
