@@ -145,7 +145,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (const p of PLACES) assert(ID[p.name], `${p.name} has no Indonesian name`);
   // The hills of the south are terraces: the lookout and the mountain have stairs from the foot to the top, and nothing hangs over an edge.
   const up = (a: number, b: number) => m.level[Math.floor(b) * n + Math.floor(a)], south = m.stairs.filter((s) => s.a > 126);
-  assert(up(136, 59) === 3 && up(ARUNIKA.a, ARUNIKA.b) === 0 && up(VOLCANO.a, VOLCANO.b) === 2 && south.length > 5);
+  assert(up(138, 64) === 2 && up(ARUNIKA.a, ARUNIKA.b) === 0 && up(VOLCANO.a, VOLCANO.b) === 2 && south.length > 5);
   for (const s of south) { const far = s.steps / 4 + 0.35; assert.equal(s.turn ? up(s.a - 1, s.b) : up(s.a, s.b - 1), s.steps / 5); assert.equal(s.turn ? up(s.a + far, s.b) : up(s.a, s.b + far), 0); }
   for (const p of m.props.values()) if (onTerraces(p.a, p.b) && p.item !== "jukung") assert([-n, n, -1, 1].every((q) => m.level[Math.floor(p.b) * n + Math.floor(p.a) + q] === up(p.a, p.b)), `${p.item} at ${p.a},${p.b} hangs over an edge`);
   // Baramaya: one piece of land from the pier to the barns, with its bays open to the sea.

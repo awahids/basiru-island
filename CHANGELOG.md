@@ -7,9 +7,10 @@ Versions before 0.1.5 were numbered afterwards, from the history of the reposito
 ## [0.1.7] - 2026-12-27
 
 ### Changed
-- The smooth cones of Arunika and Baramaya are mountains now: rock with ridges and gullies over low, uneven terraces with stairs, as on the first island. Baramaya has an open crater, Arunika a green peak beside its lookout, and five lower hills a crag. The rock itself cannot be climbed.
+- The smooth cones of Arunika and Baramaya are mountains now: rock with ridges and gullies over low, uneven terraces with stairs, as on the first island. Baramaya has an open crater, Arunika a long grassy ridge on the far shore, across from the pier, with flat meadow before it and a low lookout at its foot, and five lower hills a crag. The rock itself cannot be climbed.
 - The snow peak of the first island is drawn about eighteen times faster, with the same pixels, so the picture halts less when it first comes into view.
 - The low hills there can be shaped like any other ground.
+- On the night of the new moon the lantern is really out when Samsu blows it out.
 - Old saves keep everything. What stood on a slope moves to the nearest level ground.
 
 ## [0.1.6] - 2026-12-27

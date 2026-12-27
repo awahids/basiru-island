@@ -572,12 +572,12 @@ function archipelago(old: World): World {
 /** The mountain of Baramaya, for its smoke: its middle, and how high the crater lies over the sea in pixels. */
 export const VOLCANO = { a: 212, b: 57.4, h: 118 };
 /** The shoulder of the mountain of Arunika, wide enough for everybody who comes to look for the moon. */
-const LOOKOUT = { a: 136.9, b: 59.1 };
-/** What rises over the terraces: the two mountains, and a crag on those of the lower hills that have room for one. */
-const PEAK_AT = { volcano: VOLCANO, greenPeak: { a: 146, b: 59.5 } } as const;
+const LOOKOUT = { a: 138, b: 64.2 };
+/** What rises over the terraces: the two mountains (that of Arunika on the far shore, across from the pier, as in the photo), and a crag on those of the lower hills that have room for one. */
+const PEAK_AT = { volcano: VOLCANO, greenPeak: { a: 138, b: 57 } } as const;
 export const isPeak = (item: ItemId): boolean => item === "volcano" || item === "greenPeak" || item === "crag";
 /** Tiles that changed when the cones became terraces. */
-export const onTerraces = (a: number, b: number): boolean => Math.hypot(a - 136.5, b - 57.5) < 9 || Math.hypot(a - 146, b - 59.5) < 9 || [[212, 57.4, 11], [205.7, 85.3, 6], [218.7, 91.2, 5], [226.4, 87.1, 5.2], [221.4, 111, 4.8], [229.5, 49.8, 5.4], [239.9, 43, 5.6], [248.4, 65.1, 4.6], [235.8, 30.9, 4.6], [201, 65.7, 3.6]].some(([x, y, r]) => Math.hypot(a - x, b - y) < r);
+export const onTerraces = (a: number, b: number): boolean => Math.hypot(a - 136.5, b - 57.5) < 9 || Math.hypot(a - LOOKOUT.a, b - LOOKOUT.b) < 6 || [[212, 57.4, 11], [205.7, 85.3, 6], [218.7, 91.2, 5], [226.4, 87.1, 5.2], [221.4, 111, 4.8], [229.5, 49.8, 5.4], [239.9, 43, 5.6], [248.4, 65.1, 4.6], [235.8, 30.9, 4.6], [201, 65.7, 3.6]].some(([x, y, r]) => Math.hypot(a - x, b - y) < r);
 
 /** Cut the hills of the southern islands into terraces with walls and stairs, like those of the first island. */
 function terrace(w: World, hills: Hill[]): void {
@@ -598,14 +598,13 @@ function terrace(w: World, hills: Hill[]): void {
   const crags = hills.filter((h) => h !== volcano && h.a > 180 && h.h > 44), cramped = (h: Hill) => crags.includes(h) && tiles.some((k) => flat.has(k) && far(h, (k % n) + 0.5, Math.floor(k / n) + 0.5) < 2.6);
   // A crag among houses or beside a road stands on the level ground.
   const ledge = (h: Hill) => (cramped(h) ? 0 : h.h < 30 ? 1 : 2);
-  const skirts = [{ ...PEAK_AT.volcano, r: 6.6, step: 1.3, top: 2 }, { ...PEAK_AT.greenPeak, r: 5.4, step: 1.9, top: 2 }, ...hills.filter((h) => h.a > 180 && h !== volcano).map((h) => ({ a: h.a, b: h.b, r: crags.includes(h) ? 3.4 : h.r * 0.42, step: crags.includes(h) ? 1.1 : 1.5, top: ledge(h) })).filter((s) => s.top)];
+  const skirts = [{ ...PEAK_AT.volcano, r: 6.6, step: 1.3, top: 2 }, { ...LOOKOUT, r: 3.2, step: 0.75, top: 2 }, ...hills.filter((h) => h.a > 180 && h !== volcano).map((h) => ({ a: h.a, b: h.b, r: crags.includes(h) ? 3.4 : h.r * 0.42, step: crags.includes(h) ? 1.1 : 1.5, top: ledge(h) })).filter((s) => s.top)];
   for (const k of tiles) {
     const a = (k % n) + 0.5, b = Math.floor(k / n) + 0.5, wild = (fbm(a / 4.5, b / 4.5, 811) - 0.5) * 3;
     let l = 0;
     for (const s of skirts) { const d = far(s, a, b) - s.r; l = Math.max(l, d < 0 ? s.top : Math.min(s.top, Math.ceil(s.top - (d + wild) / s.step))); }
-    if (((a - LOOKOUT.a) / 3.7) ** 2 + ((b - LOOKOUT.b) / 2.9) ** 2 < 1) l = 3;
     // Toward the beach the walls step back unevenly, or the coast would cut them straight.
-    if (l && l < 3 && [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n].some((q) => mat[k + q] < Mat.Grass)) l -= noise(a / 1.7, b / 1.7, 815) > 0.5 ? 2 : 1;
+    if (l && far(LOOKOUT, a, b) > 3 && [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n].some((q) => mat[k + q] < Mat.Grass)) l -= noise(a / 1.7, b / 1.7, 815) > 0.5 ? 2 : 1;
     if (flat.has(k) || l < 0) l = 0;
     level[k] = l;
     if (l > 1 && far(volcano, a, b) < 10 && noise(a / 3, b / 3, 812) > 0.55) mat[k] = Mat.Rock;
@@ -632,7 +631,6 @@ function terrace(w: World, hills: Hill[]): void {
     return false;
   };
   flight(LOOKOUT, [1, 0], 1.75);
-  flight(PEAK_AT.greenPeak, [0, 1], 1.75);
   flight(volcano, [1, 0], 1.75);
   for (const h of hills) if (h.a > 180 && h !== volcano) flight(h, [1, 0], 1.25);
 

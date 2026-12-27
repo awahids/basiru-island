@@ -296,9 +296,9 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
     { at: [SECOND.a + 0.4, SECOND.b + 0.4], hour: 20, cast: [["isamu", SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }]], motes: [[SECOND.a, SECOND.b, 26, SECOND.a - 8, SECOND.b - 6, 50], [SECOND.a, SECOND.b, 26, SECOND.a - 10, SECOND.b - 5, 60], [SECOND.a, SECOND.b, 26, SECOND.a - 6, SECOND.b - 8, 70]] },
     { at: HEART, hour: 20, cast: [["sayo", 49.9, 50, { dir: 0 }], ["me", 51.2, 49.2, { dir: 2 }]] },
     { at: HEART, hour: 20, cast: [["sayo", 49.9, 50, { dir: 0 }], ["me", 51.2, 49.2, { dir: 2 }], ["kenji", 51.4, 50.4, { dir: 4, hold: "book" }]] }, 0],
-  salim: () => [two("salim", ...SALIM), { at: [ARUNIKA.a - 18, ARUNIKA.b - 6], hour: 5.6, memory: true, cast: [["salim", ARUNIKA.a - 18, ARUNIKA.b - 6, { dir: 0 }]] }, two("salim", ...SALIM)],
+  salim: () => [two("salim", ...SALIM), { at: [137.4, 64], hour: 5.6, memory: true, cast: [["salim", 137.4, 64, { dir: 0 }]] }, two("salim", ...SALIM)],
   smoke: () => [
-    { at: [136, 59], hour: 5.6, cast: [["me", 136, 59, { dir: 0 }]] }, { at: [206.6, 51.6], hour: 5.7, wide: true, plume: true, props: [["campfire", 204.8, 50.2]] }, { at: [206.6, 51.6], hour: 6.6, plume: true, wide: true, shake: true, sound: "thunder" },
+    { at: [137.4, 64], hour: 5.6, cast: [["me", 137.4, 64, { dir: 0 }]] }, { at: [206.6, 51.6], hour: 5.7, wide: true, plume: true, props: [["campfire", 204.8, 50.2]] }, { at: [206.6, 51.6], hour: 6.6, plume: true, wide: true, shake: true, sound: "thunder" },
     two("salim", ...SALIM, { hour: 7 }), 0],
   book: () => [
     { at: YARD, cast: [["rahman", YARD[0], YARD[1] - 0.4, { dir: 1 }], ["me", YARD[0] + 1.4, YARD[1] + 0.8, { dir: 5 }], ["deer", YARD[0] - 4, YARD[1] + 3, { dir: 2 }]] },
@@ -421,8 +421,8 @@ const FOUR: Record<string, (c: Ctx) => Pages> = {
     return [{ at: [47, 97.6], hour: 9, cast: [...row(["siti", "salim", 22, "goro", 34, 35, "isamu", 16, 21, 26], 47.4, 93.6, -0.12, 1.05, { dir: 6, hold: "sacks" }).map(([w, a, b, act]): Actor => [w, a, b, { ...act, to: [a + 0.1, b - 2.4], pace: 8 }]), ["buffalo", 45.6, 98.6, { to: [45.9, 95.6], pace: 8, look: 1 }], ["buffalo", 45.4, 101.6, { to: [45.7, 98.6], pace: 8, look: 1 }]], petals: true, sound: "drum" },
       guests(m, { props: [["longTable", m.a + 5.4, m.b + 5, 0, 0]] }, pair), guests(m, {}, pair), 0, { ...guests(m, { props: [["book", m.a + 4.4, m.b - 1.8]] }, [...pair, ["rahman", m.a + 4, m.b - 2.4, { dir: 0 }]]) }, 0, guests(m, { petals: true, sound: "catch" }, [...pair, ["sayo", m.a + 5.2, m.b + 0.4, { dir: 4, hold: "umbrella" }]])];
   },
-  moon: ({ m }) => [{ at: [m.a + 4, m.b + 0.6], hour: 18, cast: [["hamid", m.a + 3.8, m.b + 0.2, { dir: 1 }], ["naya", m.a + 5.4, m.b + 0.4, { dir: 4 }], ["me", m.a + 4.8, m.b + 1.8, { dir: 5 }]] }, 0, 0, { at: [136, 59], hour: 18.6, memory: true, cast: [["salim", 136, 59, { dir: 4 }]] }],
-  hilal: () => { const hill = (hour: number, front = false): Shot => ({ at: [136, 59], hour, cast: [["salim", 137.4, 59.6, { dir: 4 }], ["me", 136.4, 60.6, { dir: 5 }], ...row([25, 26, 27, 28], 137.6, 57.4, 0.5, 0.6, { dir: 4 }), [SAMSU, front ? 134.6 : 136.6, front ? 59.4 : 58.6, { dir: 4 }]] }); return [hill(18), hill(18.6), 0, hill(19.4, true), { ...hill(20, true), moon: [130, 55, 74], sound: "catch" }, 0]; },
+  moon: ({ m }) => [{ at: [m.a + 4, m.b + 0.6], hour: 18, cast: [["hamid", m.a + 3.8, m.b + 0.2, { dir: 1 }], ["naya", m.a + 5.4, m.b + 0.4, { dir: 4 }], ["me", m.a + 4.8, m.b + 1.8, { dir: 5 }]] }, 0, 0, { at: [137.4, 64], hour: 18.6, memory: true, cast: [["salim", 137.4, 64, { dir: 4 }]] }],
+  hilal: () => { const hill = (hour: number, front = false): Shot => ({ at: [137.4, 64], hour, cast: [["salim", 138.6, 64.6, { dir: 4 }], ["me", 137.6, 65.6, { dir: 5 }], ...row([25, 26, 27, 28], 138.8, 62.4, 0.5, 0.6, { dir: 4 }), [SAMSU, front ? 136 : 137.8, front ? 64.4 : 63.6, { dir: 4 }]] }); return [hill(18), hill(18.6), 0, hill(19.4, true), { ...hill(20, true), out: true, moon: [131.7, 62.9, 45], sound: "catch" }, 0]; },
   fast: () => [
     { at: [53, 73.4], hour: 3.6, cast: [["yuki", 51.6, 73.4, { to: [55, 73.6], pace: 6, lamp: true }]] }, { at: [57, 73.2], hour: 4, cast: [["yuki", 56, 73, { dir: 0, lamp: true }], [17, 57.6, 72.6, { dir: 4 }], [26, 58, 73.6, { dir: 4 }]] },
     { at: HALL, hour: 5.6, props: [["longTable", 62.4, 68.8]], cast: [...row([17, 34, 19, "haru"], 61, 67.6, 1.1, 0, { dir: 2, sit: 4 }), ...row(["mika", "jiro", 20], 61.4, 70.2, 1.1, 0, { dir: 6, sit: 4 })] },

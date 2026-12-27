@@ -329,7 +329,7 @@ export function fourAim(s: Pick<Story, "four" | "ash">): { text: string; vars: R
 /** Where the story waits for the player if no person has it, in tiles. The map marks it. */
 export function fourSpot(s: Pick<Story, "four" | "ash">, musala: { a: number; b: number }): { a: number; b: number } | null {
   const by = fourMay(s) ? cue(s)?.by : null;
-  return !by ? null : "deer" in by ? WOODS : "go" in by ? (by.go === "hill" ? { a: 136, b: 59 } : musala) : null;
+  return !by ? null : "deer" in by ? WOODS : "go" in by ? (by.go === "hill" ? { a: 138, b: 64 } : musala) : null;
 }
 /** The clearing in the west where the last deer lives. No house stands before it. */
 export const WOODS = { a: 33.4, b: 90.6 };
