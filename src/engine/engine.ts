@@ -40,7 +40,7 @@ import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
 import { AWAY, BLOWS, brimText, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, idle, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
-import { drought, SETTING, YEAR_GAIN, yearCue, yearsMay, yearTurn, type Goods, type YearBeat, type YearScene, yearSeason } from "./years";
+import { drought, LOW, SETTING, WATERED, YEAR_GAIN, yearCue, yearsMay, yearTurn, type Goods, type YearBeat, type YearScene, yearSeason } from "./years";
 import { free } from "../cloud";
 import { ITEMS_AT, JOBS_AT, levelFor, needs, total } from "./level";
 import { advance, depart, freight, refusal, sailing, whereIs as legOf, type Isle } from "./trade";
@@ -256,7 +256,7 @@ export class Engine {
   private touched = 0;
   private seen: Placed[] = [];
   private viewKey = "";
-  private lit = false; /** Every lamp is out, for a picture of the story. */ private dark = false;
+  private lit = false; /** Every lamp is out, for a picture of the story. */ private dark = false; /** How far the rivers have drawn back, in ground units. */ private low = 0;
   private nextId = 0;
   /** The tree or rock being worked, and what was picked clean by hand today. */
   private cutting: { id: number; left: number; wait: number; a: number; b: number } | null = null; private gathered = new Set<number>();
@@ -315,7 +315,7 @@ export class Engine {
       shader: Shader.from({
         ...WATER,
         resources: {
-          water: { uOrigin: { value: new Float32Array(2), type: "vec2<f32>" }, uFrame: { value: 0, type: "f32" }, uWaterIndex: { value: R.water[0], type: "f32" }, uFoamIndex: { value: R.plaster[4], type: "f32" } },
+          water: { uOrigin: { value: new Float32Array(2), type: "vec2<f32>" }, uFrame: { value: 0, type: "f32" }, uWaterIndex: { value: R.water[0], type: "f32" }, uFoamIndex: { value: R.plaster[4], type: "f32" }, uLow: { value: 0, type: "f32" }, uBed: { value: R.earth[2], type: "f32" }, uCrack: { value: R.earth[1], type: "f32" } },
           uShore: this.shoreMap.source, uPattern: pattern,
         },
       }),
@@ -2939,7 +2939,8 @@ export class Engine {
       let fresh = false;
       if (p.hop < HOP.length) { p.hop++; fresh = true; }
       const { frames, loop } = def(p.prop.item);
-      if (loop) { if (this.frame % 2 === 0) { p.frame = (p.frame + 1) % frames; fresh = true; } }
+      // The wheel stands still when no water reaches it.
+      if (loop) { if (this.frame % 2 === 0 && !(this.low > 4 && p.prop.item === "watermill")) { p.frame = (p.frame + 1) % frames; fresh = true; } }
       else if (frames > 1 && (this.frame + p.prop.id) % 3 === 0) {
         const goal = Math.max(0, Math.min(frames - 1, Math.round(this.wind(p.prop.a * TILE, p.prop.b * TILE) * 2.6)));
         if (goal !== p.frame) { p.frame += Math.sign(goal - p.frame); fresh = true; }
@@ -3011,7 +3012,7 @@ export class Engine {
     const shot = this.before ? this.theatre.shot : null, thick = shot?.ash ?? gloom(this.story.ash);
     this.climate.update(dt, shot?.sky ?? (thick >= 0.7 ? "clear" : thick ? "snow" : weather), this.season, thick, this.sailing && blind(this.story.ash), !shot && this.misty());
     this.sound.setRain(this.climate.rain);
-    this.sound.ambient(this.hear.surf, this.hear.stream, this.store.getState().hour, season, thick > 0.3);
+    this.sound.ambient(this.hear.surf, this.hear.stream * (this.low > 4 ? 0.35 : 1), this.store.getState().hour, season, thick > 0.3);
     if (ready) this.thunder(dt);
     if (ready && this.store.getState().autoSeason && !this.store.getState().scene && !thick && this.awaited() !== season && (this.seasonAge += dt) > SEASON_SECONDS) {
       this.store.setState({ season: NEXT[season] });
@@ -3020,8 +3021,11 @@ export class Engine {
     // Ash lies on every island for as long as it falls, and longest on Baramaya. In a picture it depends on the picture.
     const ash = shot ? !!shot.grey || (shot.ash ?? 0) >= 0.7 || (!shot.memory && this.wasGrey) : this.wasGrey || gloom(this.story.ash) === 1, land = ash ? "ash" : (this.before ? shot?.dry : drought(this.story)) ? "dry" : null;
     if (ready && !!shot?.out !== this.dark) { this.dark = !!shot?.out; this.writeGrade(); this.viewKey = ""; }
-    const gone = shot?.eaten || eaten(this.story) ? EATEN : null;
-    if (ready && gone !== this.terrain.eaten) { this.chunks.eat(gone); const { a0, a1, b0, b1 } = EATEN; this.chunks.invalidate((a0 - b1) * TILE, ((a0 + b0) / 2) * TILE, (a1 - b0) * TILE, ((a1 + b1) / 2) * TILE); this.editing = Math.max(this.editing, 20); }
+    // Rivers and ponds draw back in a dry year, and come back with the rain. One field still gets what is left.
+    this.low += Math.max(-dt * 6, Math.min(dt * 6, (land === "dry" ? LOW : 0) - this.low));
+    this.life.dry = this.low > 4;
+    const gone = shot?.eaten || eaten(this.story) ? EATEN : null, wet = land === "dry" && this.story.years.picks.water !== "wells" ? WATERED : null;
+    for (const [now, was, { a0, a1, b0, b1 }] of [[gone, this.terrain.eaten, EATEN], [wet, this.terrain.watered, WATERED]] as const) if (ready && now !== was) { this.chunks.eat(gone, wet); this.chunks.invalidate((a0 - b1) * TILE, ((a0 + b0) / 2) * TILE, (a1 - b0) * TILE, ((a1 + b1) / 2) * TILE); this.editing = Math.max(this.editing, 20); }
     if (ready && land !== this.cover) { this.cover = land; this.writeGrade(); }
     // No music while nobody can see; only the trough.
     if (thick < 1) this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
@@ -3174,6 +3178,7 @@ export class Engine {
     const water = this.waterMesh.shader!.resources.water.uniforms, grade = this.gradeMesh.shader!.resources.grade.uniforms;
     water.uOrigin.set([ix, iy]);
     water.uFrame = this.frame >> 1;
+    water.uLow = this.low;
     grade.uOrigin.set([ix, iy]);
     grade.uCloud.set([4096 * 64 - Math.floor(this.drift.x), 4096 * 64 - Math.floor(this.drift.y)]);
     // Under an overcast sky there are no separate cloud shadows.

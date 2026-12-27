@@ -206,6 +206,9 @@ export class Terrain {
   }
   /** Rice that is gone for the story only, in tiles. */
   eaten: { a0: number; a1: number; b0: number; b1: number } | null = null;
+  /** Rice that still stands in water when everything else is dry. */
+  watered: Terrain["eaten"] = null;
+  private isWatered(a: number, b: number): boolean { const e = this.watered; return !!e && a >= e.a0 * TILE && a < e.a1 * TILE && b >= e.b0 * TILE && b < e.b1 * TILE; }
   /** On paddies the fresh-water flag means the rice was harvested. */
   isCut(a: number, b: number): boolean {
     const e = this.eaten;
@@ -359,7 +362,7 @@ export class Terrain {
         else if (k === Kind.Mud) bmp.px[i] = mud(a, b, X, Y);
         else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b, this.sunny(a, b), hillAt(this.volcanoes, a, b));
         else if (k === Kind.Path) bmp.px[i] = step(path(X, Y), Math.min(0, Math.round(this.sunny(a, b) * 1.5)));
-        else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y, this.isCut(a, b));
+        else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y, this.isCut(a, b), this.isWatered(a, b));
         else if (k === Kind.Rock) bmp.px[i] = rock(X, Y);
         else if (k === Kind.Snow) bmp.px[i] = snow(X, Y);
         else if (k === Kind.Plaza) bmp.px[i] = plaza(a, b, walk);
@@ -482,19 +485,22 @@ function sand(X: number, Y: number, toWater: number): number {
 }
 
 /** Rice paddy: 5x4-tile parcels with grass dikes, seedlings in rows. Its colors follow the season. */
-function paddy(a: number, b: number, X: number, Y: number, cut = false): number {
+function paddy(a: number, b: number, X: number, Y: number, cut = false, green = false): number {
   const pw = 5 * TILE, ph = 4 * TILE, u = a - Math.floor(a / pw) * pw, v = b - Math.floor(b / ph) * ph;
+  // The colors of the one field with water are left alone by the dry year.
+  const rice = green ? [R.foliage[2], R.conifer[3], R.foliage[1], R.foliage[4]] : R.paddy;
+  if (green && (u < 3.4 || v < 3.4)) return R.foliage[u < 1 || v < 1 ? 1 : 3];
   if (u < 3.4 || v < 3.4) return R.grass[u < 1 || v < 1 ? 2 : (u < 3.4 && u > 2.4) || (v < 3.4 && v > 2.4) ? 4 : 3];
-  if (u < 4.8 || v < 4.8) return R.paddy[2];
+  if (u < 4.8 || v < 4.8) return rice[2];
   const row = Math.floor(v / 5), along = u + hash(row, 0, 141) * 4, plant = Math.floor(along / 4);
   if (cut) {
     // Stubble on bare soil: short dark stalks and a little straw. Only seen in autumn.
     if (v - row * 5 < 1.1 && along - plant * 4 < 1.6) return R.wood[3];
     return hash(X >> 1, Y, 145) > 0.965 ? R.maple[4] : R.earth[cell(X, Y, 13, 4, 146).id > 0.5 ? 3 : 2];
   }
-  if (v - row * 5 < 2.1 && along - plant * 4 < 2.2 && hash(plant, row, 142) > 0.08) return R.paddy[v - row * 5 < 1.1 ? 3 : 2];
+  if (v - row * 5 < 2.1 && along - plant * 4 < 2.2 && hash(plant, row, 142) > 0.08) return rice[v - row * 5 < 1.1 ? 3 : 2];
   const q = cell(X, Y, 15, 4, 143);
-  return R.paddy[fbm(q.x / 40, q.y / 16, 144) > 0.5 ? 1 : 0];
+  return rice[fbm(q.x / 40, q.y / 16, 144) > 0.5 ? 1 : 0];
 }
 
 function path(X: number, Y: number): number {

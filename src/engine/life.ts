@@ -224,7 +224,10 @@ export class Life {
     if (this.koi.length >= KOI) { const k = this.koi.shift()!; k.sprite.destroy(); }
     this.koi.push({ sprite: this.under.addChild(new PixiSprite()), a, b, t: Math.random() * 6.28, turn: 0, speed: 6, kind: Math.floor(Math.random() * 3), age: 0 });
   }
+  /** Too little water for fish that can be seen. */
+  dry = false;
   private stepKoi(dt: number, season: Season): void {
+    if (this.dry) { for (const k of this.koi.splice(0)) k.sprite.destroy(); return; }
     const v = this.s.view;
     this.lure.time -= dt;
     for (let i = this.koi.length - 1; i >= 0; i--) if (!this.inView(this.koi[i].a - this.koi[i].b, (this.koi[i].a + this.koi[i].b) / 2, 130)) { this.koi[i].sprite.destroy(); this.koi.splice(i, 1); }

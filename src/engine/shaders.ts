@@ -46,6 +46,9 @@ uniform vec2 uOrigin;       // world pixel of this target's corner
 uniform float uFrame;       // whole animation frames
 uniform float uWaterIndex;  // first water index in the palette
 uniform float uFoamIndex;
+uniform float uLow;         // how far rivers and ponds have drawn back from their banks
+uniform float uBed;         // first of two earth colors
+uniform float uCrack;
 void main() {
   ivec2 px = ivec2(floor(vPx)), p = px + ivec2(uOrigin);
   vec4 sh = texelFetch(uShore, px, 0);
@@ -71,6 +74,8 @@ void main() {
   else if (d > lap + 3.2 && d < lap + 4.4 && q.b > 0.45) index = uWaterIndex + 5.0;
   if (sh.g > 0.5) {
     // River and pond: deep, no surf, light streaks carried along by the current.
+    float bank = uLow + (q.r - 0.5) * 9.0 * min(1.0, uLow / 8.0), full = d;
+    d = max(0.0, d - bank * step(0.5, uLow));
     float r = d + (q.b - 0.5) * 6.0 + edge;
     index = uWaterIndex + (r < 5.0 ? 2.0 : r < 13.0 ? 1.0 : 0.0);
     vec4 s1 = texelFetch(uPattern, (p + ivec2(f / 2, -f / 2)) & 255, 0), s2 = texelFetch(uPattern, (p + ivec2(90 + f, 31 - f)) & 255, 0);
@@ -82,12 +87,19 @@ void main() {
       float m = texelFetch(uPattern, (p * ivec2(2, 3) + ivec2(f * 3, f * 5)) & 255, 0).b;
       if (sh.b > 0.8) index = n > 0.56 || d + m * 14.0 < 11.0 ? uFoamIndex : uWaterIndex + (n > 0.47 ? 5.0 : n > 0.38 ? 4.0 : 3.0);
       else index = m > 0.5 ? uFoamIndex : uWaterIndex + (m > 0.4 ? 5.0 : 3.0);
+      // In a dry year only strands are left of it.
+      if (uLow > 4.0 && n < 0.56) index = n > 0.44 ? uCrack : uBed;
+    } else if (uLow > 0.5 && full < bank) {
+      // The dry bed: pale and cracked by the bank, dark and wet by the water.
+      float crack = abs(q.b - texelFetch(uPattern, (p + ivec2(97, 41)) & 255, 0).b);
+      index = crack < 0.022 && full < bank - 4.0 ? uCrack : uBed + (full + edge * 1.5 > bank - 6.0 ? 0.0 : 1.0);
+      if (full > bank - 1.6) index = uCrack;
     }
   }
   outColor = vec4(index / 255.0, 0.0, 0.0, 1.0);
 }`;
 const waterGPU = gpuHead + `
-struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
+struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32, uLow: f32, uBed: f32, uCrack: f32 }
 @group(2) @binding(0) var<uniform> water: U;
 @group(2) @binding(1) var uShore: texture_2d<f32>;
 @group(2) @binding(2) var uPattern: texture_2d<f32>;
@@ -95,7 +107,7 @@ struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
   let px = vec2<i32>(floor(vPx));
   let p = px + vec2<i32>(water.uOrigin);
   let sh = textureLoad(uShore, px, 0);
-  let d = sh.r * 85.0;
+  var d = sh.r * 85.0;
   let f = i32(water.uFrame);
   let q = textureLoad(uPattern, p & vec2<i32>(255), 0);
   let edge = (bayer(p) - 0.5) * 3.0;
@@ -114,6 +126,9 @@ struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
   if (d < lap + 1.1) { index = select(water.uWaterIndex + 5.0, water.uFoamIndex, d > lap - 0.4); }
   else if (d > lap + 3.2 && d < lap + 4.4 && q.b > 0.45) { index = water.uWaterIndex + 5.0; }
   if (sh.g > 0.5) {
+    let bank = water.uLow + (q.r - 0.5) * 9.0 * min(1.0, water.uLow / 8.0);
+    let full = d;
+    d = max(0.0, d - bank * step(0.5, water.uLow));
     let r = d + (q.b - 0.5) * 6.0 + edge;
     index = water.uWaterIndex;
     if (r < 5.0) { index += 2.0; } else if (r < 13.0) { index += 1.0; }
@@ -126,6 +141,11 @@ struct U { uOrigin: vec2<f32>, uFrame: f32, uWaterIndex: f32, uFoamIndex: f32 }
       let m = textureLoad(uPattern, (p * vec2<i32>(2, 3) + vec2<i32>(f * 3, f * 5)) & vec2<i32>(255), 0).b;
       if (sh.b > 0.8) { index = select(water.uWaterIndex + select(select(3.0, 4.0, n > 0.38), 5.0, n > 0.47), water.uFoamIndex, n > 0.56 || d + m * 14.0 < 11.0); }
       else { index = select(water.uWaterIndex + select(3.0, 5.0, m > 0.4), water.uFoamIndex, m > 0.5); }
+      if (water.uLow > 4.0 && n < 0.56) { index = select(water.uBed, water.uCrack, n > 0.44); }
+    } else if (water.uLow > 0.5 && full < bank) {
+      let crack = abs(q.b - textureLoad(uPattern, (p + vec2<i32>(97, 41)) & vec2<i32>(255), 0).b);
+      index = water.uBed + select(1.0, 0.0, full + edge * 1.5 > bank - 6.0);
+      if ((crack < 0.022 && full < bank - 4.0) || full > bank - 1.6) { index = water.uCrack; }
     }
   }
   return vec4<f32>(index / 255.0, 0.0, 0.0, 1.0);

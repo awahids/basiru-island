@@ -3,6 +3,10 @@ import { L } from "./lang";
 /** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "0.1.6", date: "2026-12-27", lines: [
+    L("The dry year: river and lake are low, with cracked mud along the banks. One field by the river stays green.", "Musim kering: sungai dan danau ikut surut, tepinya lumpur retak. Satu petak di tepi sungai tetap hijau."),
+    L("Mika says why the lake is not emptied for the rice.", "Mika menjelaskan kenapa danau tidak dikuras untuk sawah."),
+  ] },
   { v: "0.1.5", date: "2026-12-27", lines: [
     L("The game can be installed, and also opens without a connection.", "Game bisa dipasang sebagai aplikasi, dan tetap terbuka tanpa internet."),
     L("Tidier screen: five named buttons below, the map top right, and one place for everything about the island.", "Layar lebih rapi: lima tombol bernama di bawah, peta di kanan atas, dan satu tempat untuk semua urusan pulau."),

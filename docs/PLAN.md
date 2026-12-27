@@ -336,3 +336,8 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `building` in the store is the whole time between Build and Done. The bar changes, the story waits.
 - Nothing to tap is smaller than 44 pixels.
 - A new version: `package.json`, `CHANGELOG.md`, two to five lines in `src/news.ts`. `npm run check` compares them. The dot on Menu shows until the news were opened (`basiru-news`); an open page asks `version.txt` now and then (`watchVersion`).
+
+## The dry year can be seen
+
+- `LOW` in `years.ts` is how far rivers, the lake and the pond draw back; `Engine.low` moves there and back slowly, and the water shaders (`uLow`, `uBed`, `uCrack`, the same in GLSL and WGSL) draw the bed. The ground itself does not change, so nobody walks there.
+- `WATERED` is the one field with river water (`Terrain.watered`, also told to the bake workers), unless the wells were given it. The mill stands still and no koi are seen while the water is low.

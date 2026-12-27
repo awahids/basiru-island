@@ -4,6 +4,14 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.6] - 2026-12-27
+
+### Fixed
+- In the dry year river, lake and waterfall are low, as the story says: cracked mud along the banks, no fish to be seen, a quieter stream, one field by the river still green unless the wells get the water. They fill again with the rain.
+
+### Changed
+- Mika says why the lake is not emptied for the rice.
+
 ## [0.1.5] - 2026-12-27
 
 ### Added
