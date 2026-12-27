@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PALETTE, R, SEASON_MAPS } from "../art/palette";
 import { def } from "../art/registry";
-import { hillAt, isWarm, Mat, PLACES, type World } from "../engine/world";
+import { isWarm, Mat, PLACES, type World } from "../engine/world";
 import { blind } from "../engine/ash";
 import { t } from "../lang";
 import { useStore, type Whereabouts } from "../store";
@@ -17,7 +17,7 @@ function draw(canvas: HTMLCanvasElement, w: World, swap: Uint8Array): void {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const X = x + X0 + 0.5, Y = y + Y0 + 0.5, a = Y + X / 2, b = Y - X / 2, m = mat(a, b), k = Math.floor(b) * w.size + Math.floor(a);
     if (m === Mat.Water) { const near = w.fresh[k] ? 1 : [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, -2]].some(([p, q]) => mat(a + p, b + q)) ? 3 : 2; put(x, y, R.water[near]); continue; }
-    const up = w.level[k] + hillAt(w.hills, a * 16, b * 16) / 20, tone = Math.min(4, 2 + Math.round(up / 2));
+    const up = w.level[k], tone = Math.min(4, 2 + Math.round(up / 2));
     put(x, y, m === Mat.Sand ? R.sand[2] : m === Mat.Path ? R.earth[4] : m === Mat.Plaza ? R.slab[3] : m === Mat.Paddy ? R.paddy[3] : m === Mat.Rock ? R.stone[2] : m === Mat.Snow ? R.snow[4] : m === Mat.Mud ? R.earth[2] : m === Mat.Savanna ? R.grass[tone] : R.grass[tone]);
   }
   for (const p of w.props.values()) {

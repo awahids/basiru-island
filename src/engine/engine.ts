@@ -45,7 +45,7 @@ import { free } from "../cloud";
 import { ITEMS_AT, JOBS_AT, levelFor, needs, total } from "./level";
 import { advance, depart, freight, refusal, sailing, whereIs as legOf, type Isle } from "./trade";
 import { BUY, settle, type Origin, type Shared } from "./stock";
-import { BERTHS, FALLS, HARBOR, hillAt, isHouse, Mat, MUSALA_AT, OPEN, SECOND, MAX_LEVEL, PEAK, PLACES, PORT_AT, PORT_PIER, QUIET, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
+import { BERTHS, FALLS, HARBOR, isHouse, Mat, MUSALA_AT, OPEN, SECOND, VOLCANO, MAX_LEVEL, PEAK, PLACES, PORT_AT, PORT_PIER, QUIET, RACE, seededWorld, WAKE, type Prop, type Tile, type World } from "./world";
 
 /** The old lantern is not part of the island's saved objects: it cannot be moved or removed. */
 /** Those who live on the first island and share its hours. */
@@ -612,7 +612,7 @@ export class Engine {
         const along = (s.turn ? a - s.a * TILE : b - s.b * TILE), side = Math.abs(s.turn ? b - s.b * TILE : a - s.a * TILE), hw = (s.width * TILE) / 2;
         if (side < hw + 8 && along > -4 && along < s.steps * 4 + 1) return side < hw - 1 ? this.terrain.height(a, b) : null;
       }
-      return this.world.mat[k] ? this.world.level[k] * LEVEL + Math.round(hillAt(this.world.hills, a, b)) : null;
+      return this.world.mat[k] ? this.world.level[k] * LEVEL : null;
     };
     return {
       cells: n * 2, blocked,
@@ -763,7 +763,7 @@ export class Engine {
   /** The column over the mountain, for as long as it smokes, and in the pictures that show it. */
   private plume: PixiSprite | null = null;
   private drawPlume(): void {
-    const shot = this.before ? this.theatre.shot : null, v = this.world.hills.find((q) => q.crater)!, a = v.a * TILE, b = v.b * TILE, on = (shot ? !!shot.plume || (!shot.memory && smokes(this.story.ash)) : smokes(this.story.ash)) && this.inView(a - v.h, b - v.h, 260);
+    const shot = this.before ? this.theatre.shot : null, v = VOLCANO, a = v.a * TILE, b = v.b * TILE, on = (shot ? !!shot.plume || (!shot.memory && smokes(this.story.ash)) : smokes(this.story.ash)) && this.inView(a - v.h, b - v.h, 260);
     if (!on) { if (this.plume) this.plume.visible = false; return; }
     this.plume ??= this.objects.addChild(new PixiSprite());
     const f = this.still.matches ? 0 : (this.frame >> 2) % 8, e = this.atlas.get(`plume:${f}`, () => plumeSprite(f));
@@ -2508,14 +2508,14 @@ export class Engine {
     const n = this.world.size, k = j * n + i;
     if (i < 3 || j < 3 || i >= n - 3 || j >= n - 3) return t("This is the edge of the map");
     // The mountain and the river on it are solid.
-    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] === Mat.Rock || this.world.mat[k] === Mat.Snow || this.world.mat[k] === Mat.Mud || hillAt(this.world.hills, (i + 0.5) * TILE, (j + 0.5) * TILE) > 0 || (!this.world.mat[k] && this.world.level[k])) return t("This ground is too hard to dig");
+    if (this.world.level[k] > MAX_LEVEL || this.world.mat[k] === Mat.Rock || this.world.mat[k] === Mat.Snow || this.world.mat[k] === Mat.Mud || (!this.world.mat[k] && this.world.level[k])) return t("This ground is too hard to dig");
     const t0 = tileOf(this.world, k), shapes = brush === "raise" || brush === "lower" || brush === "flatten" || brush === "water" || !t0.mat, rim = shapes ? 7 : 0;
     if (shapes || brush === "paddy") for (const id of this.inWay(i, j, rim)) {
       const { prop, as } = this.placed.get(id)!;
       if (!as && !["bush", "flowers", "lily"].includes(prop.item)) return t(isTimber(prop.item) ? "{thing} is in the way. Fell it first, or use the eraser" : prop.item === "rocks" ? "{thing} is in the way. Break it first, or use the eraser" : def(prop.item).category === "Story" ? "{thing} is in the way" : "{thing} is in the way. Move it, or use the eraser", { thing: t(def(prop.item).name) });
     }
     if (brush === "path") for (const id of this.inWay(i, j, 0)) { const { item } = this.placed.get(id)!.prop; if (isHouse(item)) return t("{thing} is in the way. Move it, or use the eraser", { thing: t(def(item).name) }); }
-    if (this.world.stairs.some((s) => Math.abs(i + 0.5 - s.a) < s.width / 2 + 1.6 && j + 0.5 > s.b - 1.6 && j + 0.5 < s.b + s.steps / 4 + 1.35)) return t("The stairs need this ground");
+    if (this.world.stairs.some((s) => { const [v, u] = s.turn ? [i + 0.5 - s.a, j + 0.5 - s.b] : [j + 0.5 - s.b, i + 0.5 - s.a]; return Math.abs(u) < s.width / 2 + 1.6 && v > -1.6 && v < s.steps / 4 + 1.35; })) return t("The stairs need this ground");
     // Below the lowest ground there is water, and what is dug out can be filled in again.
     if (brush === "water" || (brush === "lower" && t0.mat && !t0.level)) {
       let sea = false;

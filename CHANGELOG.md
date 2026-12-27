@@ -4,6 +4,13 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.7] - 2026-12-27
+
+### Changed
+- The smooth cones of Arunika and Baramaya are terraces with walls and stairs, like the hills of the first island. The mountain of Baramaya has a rim to walk round its crater, and the lookout of Arunika room for everybody.
+- The low hills there can be shaped like any other ground.
+- Old saves keep everything. What stood on a slope moves to the nearest level ground.
+
 ## [0.1.6] - 2026-12-27
 
 ### Fixed

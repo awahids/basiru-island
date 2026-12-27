@@ -10,7 +10,7 @@ export type Stairs = { a: number; b: number; width: number; steps: number; turn:
 export type Prop = { id: number; item: ItemId; a: number; b: number; variant: number; facing: number };
 /** Where boats land: the walkable end, and the boat's place beyond it. `turn` as for stairs. */
 export type Pier = { a: number; b: number; turn: 0 | 1; tip: { a: number; b: number }; boat: { a: number; b: number } };
-/** A smooth hill on top of the levels: center in tiles, radius in tiles, height in pixels. */
+/** Where a hill of the southern islands lies: center in tiles, radius in tiles, height in pixels as it was drawn at first. */
 /** `crater`: share of the radius that is a hollow at the top. */
 type Hill = { a: number; b: number; r: number; h: number; crater?: number };
 export type Tile = { mat: number; level: number; fresh: number };
@@ -26,10 +26,9 @@ export type World = {
   walk: number;
   props: Map<number, Prop>;
   piers: Pier[];
-  hills: Hill[];
 };
-/** Height of the smooth hills at a point in ground units. Gentle enough everywhere to walk up. */
-export function hillAt(hills: Hill[], a: number, b: number): number {
+/** Those hills were smooth cones once. What grows between them is still sown by that shape, so that every object keeps its number in old saves; `terrace` gives them their real one. */
+function hillAt(hills: Hill[], a: number, b: number): number {
   let top = 0;
   for (const { a: x, b: y, r, h, crater = 0 } of hills) {
     const t = Math.hypot(a / 16 - x, b / 16 - y) / r;
@@ -197,7 +196,7 @@ export function firstWorld(): World {
   wander(2.2, 360, (a, b, h, i, j) => (h < 0.75 * Math.max(0, noise(a / 8, b / 8, 303) - 0.3) ? ["flowers", Math.floor(noise(a / 14, b / 14, 304) * 2.99), 0.5] : null), 0);
   wander(3.4, 370, (_a, _b, h, i, j) => (h < 0.24 ? ["rocks", v(i, j, 3), 0.7] : null), 0);
 
-  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props, piers: [], hills: [] };
+  return { size: n, mat, level, fresh, stairs: [{ a: HOME.a, b: HOME.b + 4.9, width: 1.25, steps: 5, turn: 0 }], walk: HOME.a, props, piers: [] };
 }
 
 /** Later additions: the east path with its bridge, the watermill, lily pads, and stairs that make every hill reachable. */
@@ -379,7 +378,7 @@ export const onTrail = (a: number, b: number): boolean => TRAILS.some((t, k) => 
 function archipelago(old: World): World {
   const n = WIDE, mat = new Uint8Array(n * n), level = new Uint8Array(n * n), fresh = new Uint8Array(n * n), { props } = old, at = (i: number, j: number) => j * n + i;
   for (let j = 0; j < old.size; j++) for (const [to, from] of [[mat, old.mat], [level, old.level], [fresh, old.fresh]]) to.set(from.subarray(j * old.size, (j + 1) * old.size), j * n);
-  const w: World = { ...old, size: n, mat, level, fresh, piers: [], hills: [] };
+  const w: World = { ...old, size: n, mat, level, fresh, piers: [] }, hills: Hill[] = [];
   let next = 3 * LATER;
   const add = (item: ItemId, a: number, b: number, variant = 0, facing = 0) => { props.set(next, { id: next, item, a, b, variant, facing }); next++; };
   const inUse = (a: number, b: number, r: number) => [...props.values()].some((p) => p.id >= 3 * LATER && Math.hypot(p.a - a, p.b - b) < r + (["farmhouse", "kura", "stall", "heartLantern"].includes(p.item) ? 2.2 : 0));
@@ -451,7 +450,7 @@ function archipelago(old: World): World {
     // The beach is widest where the pier is, and thin under the mangroves.
     if (inside) mat[at(i, j)] = d < (a + b > ARUNIKA.a + ARUNIKA.b + 8 ? 2.4 : 1.5) ? Mat.Sand : Mat.Savanna;
   }
-  const hill = (px: number, py: number, r: number, h: number) => { const [a, b] = spot(px, py); w.hills.push({ a, b, r, h }); };
+  const hill = (px: number, py: number, r: number, h: number) => { const [a, b] = spot(px, py); hills.push({ a, b, r, h }); };
   hill(214, 164, 7, 100); hill(262, 164, 5.4, 70); hill(294, 166, 3.6, 36);
   const trail = (points: Point[], wide = 0.8) => lay(points.map(([x, y]) => spot(x, y)), Mat.Path, wide);
   trail([[392, 402], [388, 380], [372, 350], [352, 318]]);
@@ -494,7 +493,7 @@ function archipelago(old: World): World {
   // Fill holes of a single tile.
   for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) if (inWest(i, j) && !mat[at(i, j)] && [1, -1, n, -n].filter((q) => mat[at(i, j) + q]).length > 2) mat[at(i, j)] = Mat.Sand;
   // Tambora with its crater first, then the hills of the west, the middle and Bima, and the cone of Sangeang.
-  for (const [lon, lat, r, h, crater] of [[117.96, -8.23, 9, 150, 0.25], [117.2, -8.47, 5, 58], [117.36, -8.68, 4, 40], [117.62, -8.72, 4.2, 46], [116.98, -8.93, 3.8, 38], [118.52, -8.34, 4.4, 50], [118.9, -8.38, 4.6, 54], [118.6, -8.72, 3.6, 34], [119.08, -8.2, 3.6, 58, 0.2], [117.53, -8.2, 2.6, 22]] as const) { const [a, b] = geo(lon, lat); w.hills.push({ a, b, r, h, crater }); }
+  for (const [lon, lat, r, h, crater] of [[117.96, -8.23, 9, 150, 0.25], [117.2, -8.47, 5, 58], [117.36, -8.68, 4, 40], [117.62, -8.72, 4.2, 46], [116.98, -8.93, 3.8, 38], [118.52, -8.34, 4.4, 50], [118.9, -8.38, 4.6, 54], [118.6, -8.72, 3.6, 34], [119.08, -8.2, 3.6, 58, 0.2], [117.53, -8.2, 2.6, 22]] as const) { const [a, b] = geo(lon, lat); hills.push({ a, b, r, h, crater }); }
   // The road from Poto Tano by Baramaya Besar and Dompu to Bima and Sape, and the way up Tambora.
   const road = (points: Point[], wide = 1.05) => lay(points.map(([lon, lat]) => geo(lon, lat)), Mat.Path, wide);
   road([[116.84, -8.6], [116.98, -8.58], [117.2, -8.6], [117.42, -8.57], [117.56, -8.6], [117.72, -8.76], [117.95, -8.78], [118.13, -8.75], [118.24, -8.68], [118.32, -8.61], [118.46, -8.56], [118.6, -8.55], [118.74, -8.54], [118.87, -8.57], [119.0, -8.65]]);
@@ -514,7 +513,7 @@ function archipelago(old: World): World {
   const saleh = geo(117.9, -8.6), bima = geo(118.7, -8.4);
   for (let j = 2; j < n - 3; j++) for (let i = 2; i < n - 3; i++) {
     const m = mat[at(i, j)], a = i + 0.5, b = j + 0.5, h = hash(i, j, 760);
-    if (!isWarm(a, b) || Math.hypot(a - ARUNIKA.a, b - ARUNIKA.b) < 25 || (m !== Mat.Sand && m !== Mat.Savanna) || hillAt(w.hills, a * 16, b * 16)) continue;
+    if (!isWarm(a, b) || Math.hypot(a - ARUNIKA.a, b - ARUNIKA.b) < 25 || (m !== Mat.Sand && m !== Mat.Savanna) || hillAt(hills, a * 16, b * 16)) continue;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([p, q]) => [Mat.Path, Mat.Mud].includes(mat[at(i + p, j + q)])) || w.piers.some((p) => Math.hypot(p.a - a, p.b - b) < 5) || (a > RACE.a0 - 3 && a < RACE.a1 + 4 && Math.abs(b - RACE.b - 1.5) < 4.5)) continue;
     const quiet = Math.hypot(a - saleh[0], b - saleh[1]) < 17 || Math.hypot(a - bima[0], b - bima[1]) < 8;
     const item: ItemId | null = m === Mat.Sand ? (h < 0.2 ? (quiet && h < 0.13 ? "mangrove" : "palm") : null) : h < 0.03 ? "palm" : h < 0.045 ? "mangrove" : null;
@@ -525,7 +524,7 @@ function archipelago(old: World): World {
   next = 7 * LATER;
   const huts = [...props.values()].filter((p) => p.item === "beachHut");
   for (let j = 2; j < n - 3; j++) for (let i = 2; i < n - 3; i++) {
-    const a = i + 0.5, b = j + 0.5, h = hash(i, j, 780), rise = hillAt(w.hills, a * 16, b * 16), far = inWest(a, b) && Math.hypot(a - ARUNIKA.a, b - ARUNIKA.b) > 25;
+    const a = i + 0.5, b = j + 0.5, h = hash(i, j, 780), rise = hillAt(hills, a * 16, b * 16), far = inWest(a, b) && Math.hypot(a - ARUNIKA.a, b - ARUNIKA.b) > 25;
     if (mat[at(i, j)] !== Mat.Savanna || rise > 34 || onTrail(a * 16, b * 16)) continue;
     let ok = true;
     for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (mat[at(i + p, j + q)] !== Mat.Savanna) ok = false;
@@ -567,7 +566,83 @@ function archipelago(old: World): World {
   for (let j = 94; j < 111; j++) for (let i = 88; i < 104; i++) { const k = j * size + i; if (w.mat[k] && !w.level[k] && off(i + 0.5, j + 0.5) < 1.05) w.mat[k] = Mat.Path; }
   for (const [id, p] of props) if (id < next && (off(p.a, p.b) < 2 || (p.a > PORT_AT.a - 3.6 && p.a < PORT_AT.a + 5.2 && p.b > PORT_AT.b - 2.4 && p.b < PORT_AT.b + 2.4))) props.delete(id);
   add("pier", PORT_PIER.a, PORT_PIER.b, 0, 1); add("port", PORT_AT.a, PORT_AT.b); add("paperLantern", 102, 109.4);
+  terrace(w, hills);
   return w;
+}
+/** The mountain of Baramaya, for its smoke: the middle of the crater, and how high the rim stands in pixels. */
+export const VOLCANO = { a: 212, b: 57.4, h: 120 };
+/** The hilltop of Arunika, wide enough for everybody who comes to look for the moon. */
+const LOOKOUT = { a: 136.9, b: 59.1 };
+/** Tiles that changed when the cones became terraces. */
+export const onTerraces = (a: number, b: number): boolean => Math.hypot(a - 136.5, b - 57.5) < 9 || [[212, 57.4, 11], [205.7, 85.3, 6], [218.7, 91.2, 5], [226.4, 87.1, 5.2], [221.4, 111, 4.8], [229.5, 49.8, 5.4], [239.9, 43, 5.6], [248.4, 65.1, 4.6], [235.8, 30.9, 4.6], [201, 65.7, 3.6]].some(([x, y, r]) => Math.hypot(a - x, b - y) < r);
+
+/** Cut the hills of the southern islands into terraces with walls and stairs, like those of the first island. */
+function terrace(w: World, hills: Hill[]): void {
+  const { size: n, mat, level, props } = w, at = (i: number, j: number) => j * n + i, all = [...props.values()];
+  const PLANTS = ["bush", "flowers", "rocks", "cedar", "pine", "palm", "mangrove", "sakura"], built = all.filter((p) => !PLANTS.includes(p.item) && p.item !== "buffalo" && isWarm(p.a, p.b));
+  const top = (h: Hill) => Math.max(1, Math.round(h.h / 24)), far = (h: Hill, a: number, b: number) => Math.hypot(a - h.a, b - h.b), tiles: number[] = [];
+  const volcano = hills.find((h) => h.r === 9)!;
+  for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) {
+    const a = i + 0.5, b = j + 0.5, k = at(i, j);
+    if (!hills.some((h) => far(h, a, b) < h.r * 1.2)) continue;
+    // The old way up the mountain gives way to stairs.
+    if (mat[k] === Mat.Path && far(volcano, a, b) < 8.4) mat[k] = Mat.Savanna;
+    if (mat[k] === Mat.Savanna) tiles.push(k);
+  }
+  const low = (i: number, j: number) => { for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if ([Mat.Path, Mat.Mud].includes(mat[at(i + p, j + q)])) return true; return built.some((p) => Math.abs(p.a - i - 0.5) < 2.6 && Math.abs(p.b - j - 0.5) < 2.6); };
+  const flat = new Set(tiles.filter((k) => low(k % n, Math.floor(k / n))));
+  for (const k of tiles) {
+    const a = (k % n) + 0.5, b = Math.floor(k / n) + 0.5;
+    let l = 0;
+    for (const h of hills) {
+      const d = far(h, a, b) / h.r + (fbm(a / 5, b / 5, 811) - 0.5) * 0.34;
+      l = Math.max(l, Math.min(top(h), Math.ceil((1 - d) * (top(h) + 0.6))));
+    }
+    if (((a - LOOKOUT.a) / 3.7) ** 2 + ((b - LOOKOUT.b) / 2.9) ** 2 < 1) l = 4;
+    // The rim, and the hollow it stands round.
+    const deep = far(volcano, a, b);
+    if (deep < 3.3) l = deep < 1.9 ? 5 : 6;
+    // Toward the beach the walls step back unevenly, or the coast would cut them straight.
+    if (l > 1 && [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n].some((q) => mat[k + q] < Mat.Grass)) l -= noise(a / 1.7, b / 1.7, 815) > 0.5 ? 2 : 1;
+    if (flat.has(k)) l = 0;
+    level[k] = l;
+    const bare = deep < 10 ? 0.42 : a < 180 ? 0.62 : 1;
+    if (l >= 5 || deep < 1.8 || (l >= 3 && noise(a / 3, b / 3, 812) > bare)) mat[k] = Mat.Rock;
+  }
+  // --- one flight for each hill, from its top to the foot
+  const lane = (turn: 0 | 1, along: number, across: number) => (turn ? at(along, across) : at(across, along));
+  const flight = (h: { a: number; b: number }, turns: (0 | 1)[], wide: number): boolean => {
+    const summit = level[at(Math.floor(h.a), Math.floor(h.b))];
+    if (summit) for (const turn of turns) for (const off of [0, 1, -1, 2, -2, 3, -3]) {
+      const across = Math.floor(turn ? h.b : h.a) + off;
+      let edge = Math.floor(turn ? h.a : h.b);
+      if (level[lane(turn, edge, across)] !== summit) continue;
+      while (level[lane(turn, edge, across)] === summit) edge++;
+      const foot = Math.floor(edge + summit * 1.25 + 0.35);
+      let ok = true;
+      for (let v = edge; v <= foot + 1 && ok; v++) for (let u = across - 1; u <= across + 1 && ok; u++) { const k = lane(turn, v, u); ok = !!mat[k] && (v < foot || !level[k]); }
+      if (!ok || built.some((p) => { const [v, u] = turn ? [p.a, p.b] : [p.b, p.a]; return v > edge - 2 && v < foot + 2 && Math.abs(u - across - 0.5) < 2.4; })) continue;
+      for (let v = edge - 2; v < edge; v++) for (let u = across - 1; u <= across + 1; u++) { const k = lane(turn, v, u); if (mat[k]) level[k] = summit; }
+      w.stairs.push(turn ? { a: edge, b: across + 0.5, width: wide, steps: summit * 5, turn } : { a: across + 0.5, b: edge, width: wide, steps: summit * 5, turn });
+      return true;
+    }
+    return false;
+  };
+  flight(LOOKOUT, [1, 0], 1.75);
+  flight({ a: volcano.a + 2.4, b: volcano.b }, [1, 0], 1.75);
+  for (const h of hills) if (h.a > 180 && h !== volcano) flight(h, [1, 0], 1.25);
+
+  // What stood on a slope and would now hang over an edge, or stand on the stairs, is gone. The rest stands on its ledge.
+  const even = (a: number, b: number) => { const i = Math.floor(a), j = Math.floor(b); for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (level[at(i + p, j + q)] !== level[at(i, j)] || !mat[at(i + p, j + q)]) return false; return true; };
+  const onStairs = (a: number, b: number) => w.stairs.some((s) => { const [v, u] = s.turn ? [a - s.a, b - s.b] : [b - s.b, a - s.a]; return Math.abs(u) < s.width / 2 + 0.9 && v > -1.6 && v < s.steps / 4 + 1.6; });
+  for (const p of all) if (PLANTS.includes(p.item) && onTerraces(p.a, p.b) && (!even(p.a, p.b) || onStairs(p.a, p.b))) props.delete(p.id);
+  let next = 11 * LATER;
+  for (const k of tiles) {
+    const i = k % n, j = Math.floor(k / n), h = hash(i, j, 813), a = i + 0.5, b = j + 0.5, l = level[k];
+    const room = [1, -1, n, -n].every((q) => level[k + q] === l), item: ItemId | null = mat[k] === Mat.Rock ? (h < 0.12 ? "rocks" : null) : h < 0.12 ? "rocks" : h < 0.4 ? "bush" : h < 0.6 ? "flowers" : h < 0.7 && even(a, b) ? "pine" : null;
+    if (!l || !item || !room || onStairs(a, b) || far(volcano, a, b) < 3.4 || (Math.abs(a - LOOKOUT.a) < 4 && Math.abs(b - LOOKOUT.b) < 3.2) || [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < 1.5)) continue;
+    props.set(next, { id: next, item, a, b, variant: Math.floor(hash(i, j, 814) * 2.99), facing: 0 }); next++;
+  }
 }
 /** The shed of the goods harbour and its pier, and the berths beside the pier. */
 export const PORT_AT = { a: 95.4, b: 107.4 }, PORT_PIER = { a: 100, b: 112.6 };

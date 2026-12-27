@@ -1,5 +1,5 @@
 import { ITEMS } from "../art/registry";
-import { onMountain, PEAK, SIZE, type Prop, type Tile, type World } from "./world";
+import { onMountain, onTerraces, PEAK, SIZE, type Prop, type Tile, type World } from "./world";
 
 /** One reversible change. A command is a list of them: one click, stroke or drag. */
 export type Edit =
@@ -27,11 +27,11 @@ export function difference(from: World, to: World): Edit[] {
 }
 
 const KEY = "pixel-island";
-type Save = { version: 1; /** Made after the mountain rose. */ peak?: true; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
+type Save = { version: 1; /** Made after the mountain rose. */ peak?: true; /** Made after the southern hills became terraces. */ steps?: true; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
 
 /** Only differences from the seeded island are stored. A bare number is a removed object. */
 export function save(seed: World, now: World): void {
-  const diff = difference(seed, now), data: Save = { version: 1, peak: true, size: seed.size, tiles: [], props: [] };
+  const diff = difference(seed, now), data: Save = { version: 1, peak: true, steps: true, size: seed.size, tiles: [], props: [] };
   for (const e of diff) if (e.kind === "tile") data.tiles.push([e.k, e.after.mat, e.after.level, e.after.fresh]); else data.props.push(e.after ?? e.id);
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode or full: the island still works, it just is not kept */ }
 }
@@ -42,18 +42,22 @@ const goodProp = (p: unknown, size: number): p is Prop => {
   const q = p as Prop;
   return whole(q.id, 0, 1e9) && ITEMS.includes(q.item) && [q.a, q.b].every((v) => typeof v === "number" && v > 0 && v < size) && whole(q.variant, 0, 99) && whole(q.facing, 0, 3);
 };
-/** Where the mountain now stands, things from older saves move to the nearest open grass south of it. */
-function freeGround(w: World, p: Prop): { a: number; b: number } {
-  const n = w.size, props = [...w.props.values()].filter((q) => Math.abs(q.a - p.a) < 45 && q.b < 90), room = ["farmhouse", "kura", "watermill", "shrine", "torii"].includes(p.item) ? 2 : 1;
+/** Where the ground has changed, things from older saves move to the nearest open and level grass. `steep`: not there. */
+function freeGround(w: World, p: Prop, steep: (a: number, b: number) => boolean): { a: number; b: number } {
+  const n = w.size, props = [...w.props.values()].filter((q) => q.id !== p.id && Math.hypot(q.a - p.a, q.b - p.b) < 45), room = ["farmhouse", "kura", "watermill", "shrine", "torii"].includes(p.item) ? 2 : 1;
   for (let r = 0; r < 60; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
     const t = (i / Math.max(1, r * 6)) * Math.PI * 2, a = Math.floor(p.a + Math.cos(t) * r) + 0.5, b = Math.floor(p.b + Math.sin(t) * r) + 0.5;
-    if (a < 8 || b < 8 || a > n - 8 || b > n - 8 || onMountain(a, b)) continue;
+    if (a < 8 || b < 8 || a > n - 8 || b > n - 8 || steep(a, b)) continue;
     let ok = true;
-    for (let y = -room; y <= room + 1 && ok; y++) for (let x = -room; x <= room + 1 && ok; x++) { const k = Math.floor(b + y) * n + Math.floor(a + x); ok = w.mat[k] === 2 && w.level[k] === w.level[Math.floor(b) * n + Math.floor(a)]; }
+    for (let y = -room; y <= room + 1 && ok; y++) for (let x = -room; x <= room + 1 && ok; x++) { const k = Math.floor(b + y) * n + Math.floor(a + x); ok = (w.mat[k] === 2 || w.mat[k] === 8) && w.level[k] === w.level[Math.floor(b) * n + Math.floor(a)]; }
     if (ok && props.every((q) => Math.hypot(q.a - a, q.b - b) > room + 1)) return { a, b };
   }
   return p;
 }
+/** On a flight of stairs, or right beside it. */
+const onFlight = (w: World, a: number, b: number): boolean => w.stairs.some((s) => { const [v, u] = s.turn ? [a - s.a, b - s.b] : [b - s.b, a - s.a]; return Math.abs(u) < s.width / 2 + 2 && v > -2 && v < s.steps / 4 + 2; });
+/** The ground under and around it is even. */
+const level = (w: World, p: Prop): boolean => { const n = w.size, at = Math.floor(p.b) * n + Math.floor(p.a); return [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1].every((q) => w.level[at + q] === w.level[at]); };
 /** Apply the saved differences to a fresh world. A damaged save is ignored as a whole. */
 export function load(w: World): "none" | "loaded" | "damaged" {
   let text: string | null = null;
@@ -68,8 +72,8 @@ export function load(w: World): "none" | "loaded" | "damaged" {
     const seeded = new Set([...w.props.keys()].filter((id) => id >= 7e6));
     // For one short version an oval island lay here; now it is open sea, and Baramaya lies in the south-east.
     const gone = (a: number, b: number) => d.size === 192 && a > 122 && b < 42;
-    for (const [q, mat, level, fresh] of d.tiles) if (!gone(q % d.size, Math.floor(q / d.size))) if (d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
-    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, d.peak || !onMountain(p.a, p.b) ? p : { ...p, ...freeGround(w, p) });
+    for (const [q, mat, level, fresh] of d.tiles) if (!gone(q % d.size, Math.floor(q / d.size))) if ((d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) && (d.steps || !onTerraces(q % d.size, Math.floor(q / d.size)))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
+    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, !d.peak && onMountain(p.a, p.b) ? { ...p, ...freeGround(w, p, onMountain) } : !d.steps && onTerraces(p.a, p.b) && !level(w, p) ? { ...p, ...freeGround(w, p, (a, b) => onFlight(w, a, b)) } : p);
     // What was added to the island later makes room for what the player had already built there. Only that: never one of their own things.
     const mine = d.props.filter((p): p is Prop => typeof p !== "number");
     if (mine.length) for (const [id, q] of w.props) if (seeded.has(id) && mine.some((p) => p !== q && p.id !== id && Math.hypot(p.a - q.a, p.b - q.b) < 3)) w.props.delete(id);

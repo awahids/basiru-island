@@ -1,4 +1,4 @@
-import { hillAt, isWarm, Mat, onTrail, PEAK, type World } from "../engine/world";
+import { isWarm, Mat, onTrail, PEAK, type World } from "../engine/world";
 import { Bitmap, cleanup } from "./bitmap";
 import { LEVEL, SUN, TILE } from "./iso";
 import { bayer, cell, fbm, hash, noise } from "./noise";
@@ -68,19 +68,8 @@ export class Terrain {
   private readonly fields: (Field | undefined)[];
   private readonly shores: (Shore | undefined)[];
 
-  /** Per tile, how many levels the smooth hills add at least and at most. */
-  private readonly rise = new Map<number, [number, number]>();
-
-  private readonly volcanoes: World["hills"];
-
   constructor(readonly world: World) {
-    this.volcanoes = world.hills.filter((h) => h.crater);
     this.n = world.size;
-    for (const h of world.hills) for (let j = Math.floor(h.b - h.r); j <= h.b + h.r; j++) for (let i = Math.floor(h.a - h.r); i <= h.a + h.r; i++) {
-      let lo = 1e9, hi = 0;
-      for (let q = 0; q <= 4; q++) for (let p = 0; p <= 4; p++) { const v = hillAt(world.hills, (i + p / 4) * TILE, (j + q / 4) * TILE); lo = Math.min(lo, v); hi = Math.max(hi, v); }
-      if (hi) this.rise.set(j * this.n + i, [Math.floor(lo / LEVEL), Math.ceil((hi + 2) / LEVEL)]);
-    }
     this.pages = world.size / FT + 4;
     this.fields = new Array(this.pages ** 2);
     this.shorePages = world.size / WT + 2;
@@ -149,8 +138,6 @@ export class Terrain {
           }
         }
       }
-    if (this.world.hills.some((h) => h.a + h.r > pi * FT && h.a - h.r < (pi + 1) * FT && h.b + h.r > pj * FT && h.b - h.r < (pj + 1) * FT))
-      for (let o = 0; o < H.length; o++) if (M[o]) H[o] += Math.round(hillAt(this.world.hills, pi * FU + (o % FN) / G, pj * FU + Math.floor(o / FN) / G));
     // Stairs: stone steps with low side walls, cut into a cliff facing +b.
     for (const s of stairs) {
       // Work in the flight's own axes: `across` it and `along` it, downhill.
@@ -253,9 +240,9 @@ export class Terrain {
       const i0 = Math.floor((Y + z + X / 2 - r) / TILE) - 1, i1 = Math.floor((Y + z + X / 2 + r) / TILE) + 1;
       const j0 = Math.floor((Y + z - X / 2 - r) / TILE) - 1, j1 = Math.floor((Y + z - X / 2 + r) / TILE) + 1;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const l = this.tile(this.world.level, i, j), up = this.rise.get(j * this.n + i);
-        lo = Math.min(lo, l + (up?.[0] ?? 0));
-        hi = Math.max(hi, l + (up?.[1] ?? 0));
+        const l = this.tile(this.world.level, i, j);
+        lo = Math.min(lo, l);
+        hi = Math.max(hi, l);
       }
     }
     return [lo, hi];
@@ -266,16 +253,9 @@ export class Terrain {
     let hi = 0;
     for (let t = 0; t <= PEAK * LEVEL; t += TILE) {
       const i = Math.floor((a - SUN.a * t) / TILE), j = Math.floor((b - SUN.b * t) / TILE);
-      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q) + (this.rise.get((j + q) * this.n + i + p)?.[1] ?? 0); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
+      for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const l = this.tile(this.world.level, i + p, j + q); if (l > hi && l * LEVEL > t - 2 * TILE) hi = l; }
     }
     return hi;
-  }
-
-  /** How much a hillside faces the sun: 0 on level ground, up to about 1 either way. */
-  private sunny(a: number, b: number): number {
-    if (!this.rise.has(Math.floor(b / TILE) * this.n + Math.floor(a / TILE))) return 0;
-    const { hills } = this.world, da = hillAt(hills, a + 2, b) - hillAt(hills, a - 2, b), db = hillAt(hills, a, b + 2) - hillAt(hills, a, b - 2);
-    return ((da * SUN.a + db * SUN.b) / 4 / Math.hypot(SUN.a, SUN.b)) * 1.1;
   }
 
   /** Nothing but open sea in this piece. */
@@ -330,8 +310,7 @@ export class Terrain {
               if (d < REACH) fresh[i] = this.freshAt(a, b);
               continue;
             }
-            // On a smooth hill the ray always lands a little inside; that is a slope, not a wall.
-            const face = hh - z >= (this.rise.has(Math.floor(b / TILE) * this.n + Math.floor(a / TILE)) ? 5 : 1);
+            const face = hh - z >= 1;
             kind[i] = m === STONE ? Kind.Stone : face ? Kind.Cliff : m;
             if (!face) continue;
             below[i] = hh - z;
@@ -360,8 +339,8 @@ export class Terrain {
         if (k === Kind.Grass) bmp.px[i] = grass(X, Y);
         else if (k === Kind.Sand) bmp.px[i] = sand(X, Y, this.toShore(a, b, "water"));
         else if (k === Kind.Mud) bmp.px[i] = mud(a, b, X, Y);
-        else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b, this.sunny(a, b), hillAt(this.volcanoes, a, b));
-        else if (k === Kind.Path) bmp.px[i] = step(path(X, Y), Math.min(0, Math.round(this.sunny(a, b) * 1.5)));
+        else if (k === Kind.Savanna) bmp.px[i] = savanna(X, Y, a, b);
+        else if (k === Kind.Path) bmp.px[i] = path(X, Y);
         else if (k === Kind.Paddy) bmp.px[i] = paddy(a, b, X, Y, this.isCut(a, b), this.isWatered(a, b));
         else if (k === Kind.Rock) bmp.px[i] = rock(X, Y);
         else if (k === Kind.Snow) bmp.px[i] = snow(X, Y);
@@ -415,7 +394,6 @@ export class Terrain {
         const X = gx * 8 + Math.floor(hash(gx, gy, 101) * 7), Y = gy * 5 + Math.floor(hash(gx, gy, 102) * 4), x = X - x0, y = Y - y0, i = y * w + x;
         if (x < RIM || y < RIM || x >= w - RIM || y >= h - RIM || ![i, i + 3, i - 3].every((q) => kind[q] === Kind.Grass || kind[q] === Kind.Savanna)) continue;
         const a = A[i], b = B[i];
-        if (hillAt(this.volcanoes, a, b) > 62) continue; // bare ash
         // Meadows: tufts gather in patches and thin out between them.
         if (hash(gx, gy, 103) > (fbm(a / 30, b / 30, 104) - 0.44) * 2.6 || [3, 6, 9].some((d) => K(x, y - d) === Kind.Cliff)) continue;
         const flower = noise(a / 20, b / 20, 105) > 0.66 && hash(gx, gy, 106) > 0.5;
@@ -443,16 +421,13 @@ function grass(X: number, Y: number): number {
 }
 
 /** Grass of the southern islands: the same meadow as at home, with drifts of golden grass and smooth hills. */
-function savanna(X: number, Y: number, a: number, b: number, sun: number, high: number): number {
-  const q = cell(X, Y, 7, 2.6, 171), streak = (noise(X / 5, Y / 26, 174) - 0.5) * 1.6;
-  // The top of a volcano is bare ash and stone.
-  if (high + (q.id - 0.5) * 22 > 74) return R.stone[Math.max(0, Math.min(4, Math.round(1.8 + sun * 2 + streak)))];
-  if (onTrail(a, b)) return step(R.earth[3], sun < -0.2 ? -1 : 0);
+function savanna(X: number, Y: number, a: number, b: number): number {
+  if (onTrail(a, b)) return R.earth[3];
+  const q = cell(X, Y, 7, 2.6, 171);
   // Arunika keeps more gold than the long island.
-  const golden = fbm(a / 52, b / 52, 173) + (q.id - 0.5) * 0.07 > (a < 180 * TILE ? 0.55 : 0.61), plain = grass(X, Y);
-  if (!sun && !golden) return plain;
-  const v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12, k = Math.max(1, Math.min(4, Math.round((v > 0.52 ? 4 : v > 0.3 ? 3 : 2) + (sun ? sun * 1.9 + streak : 0))));
-  return (golden ? R.dry : R.grass)[k];
+  if (fbm(a / 52, b / 52, 173) + (q.id - 0.5) * 0.07 <= (a < 180 * TILE ? 0.55 : 0.61)) return grass(X, Y);
+  const v = fbm(q.x / 52, q.y / 22, 172) + (q.id - 0.5) * 0.12;
+  return R.dry[v > 0.52 ? 4 : v > 0.3 ? 3 : 2];
 }
 
 /** Flooded race field: ruts along a, with sky in the puddles. */
