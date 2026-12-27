@@ -8,6 +8,7 @@ Versions before 0.1.5 were numbered afterwards, from the history of the reposito
 
 ### Fixed
 - In the dry year river, lake and waterfall are low, as the story says: cracked mud along the banks, no fish to be seen, a quieter stream, one field by the river still green unless the wells get the water. They fill again with the rain.
+- The small map is hidden again while a scene is told.
 
 ### Changed
 - Mika says why the lake is not emptied for the rice.
