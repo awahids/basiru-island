@@ -25,7 +25,7 @@ import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
 import { FISH_IDS } from "../src/art/fish";
-import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn } from "../src/engine/years";
+import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn, yearAim } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
 import { ITEMS_AT, levelFor, needs, STEPS, TOP, total } from "../src/engine/level";
 import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, sailing, stockNow, type Isle } from "../src/engine/trade";
@@ -294,7 +294,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     while (s.four.at !== "done") {
       assert(n++ < 30 && goodFour(s.four)); const c = cue(s)!; assert(c, s.four.at);
       if ("talk" in c.by) { assert.equal(talkScene(s, c.by.talk), `four:${c.scene}`); assert(isHere(s, c.by.talk)); }
-      if (!("wait" in c.by)) assert(fourAim(s) && goal(s).length > 8 && !/[{}]/.test(goal(s)), `no aim at ${s.four.at}`);
+      assert(fourAim(s) && goal(s).length > 8 && !/[{}]/.test(goal(s)), `no aim at ${s.four.at}`);
       const choices = show(s, `four:${c.scene}`).at(-1)!.choices; if (choices) assert(choices.length === 3 && fourTurn(s.four, `four:${c.scene}`) === s.four);
       s = { ...s, four: fourTurn(s.four, `four:${c.scene}`, choices?.[k].id) };
     }
@@ -466,7 +466,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
       const id = `year:${c.scene}` as const; assert(!told.has(id), `${id} is told twice`); told.add(id);
       assert(yearOf(s) >= year); year = yearOf(s);
       if ("talk" in c.by) { assert.equal(talkScene(s, c.by.talk), id); assert(isHere(s, c.by.talk), `${c.by.talk} is not here for ${id}`); } if ("bring" in c.by) assert.equal(talkScene(s, c.by.to), id);
-      if (!("wait" in c.by || "spring" in c.by)) { setLang("id"); assert(goal(s) && !missing.size, `no aim for ${id}`); }
+      { setLang("id"); assert(yearAim(s) && goal(s) && !missing.size, `no aim for ${id}`); }
       for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, i) => { assert(q.text.length > 1 && q.text.length < 300 && !/[{}]|undefined/.test(q.text) && (q.choices ?? []).every((o) => o.text.length < 95), `${lang} ${id} ${i} ${q.text.length}`); assert(stage(id, i, s, list), `no picture: ${id} ${i}`); if (lang === "id") words2.add(q.text); }); }
       const ch = scene(id, s).at(-1)!.choices; if (ch) assert.equal(yearTurn(s.years, id), s.years);
       s = { ...s, years: yearTurn(s.years, id, ch?.[k % ch.length].id) }; assert(goodYears(s.years));

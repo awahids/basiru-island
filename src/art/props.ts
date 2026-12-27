@@ -1,7 +1,7 @@
 import { egg } from "./critters";
 import { Bitmap } from "./bitmap";
 import { box, decal, gableRoof, type Solid, type Sprite } from "./iso";
-import { fbm, hash } from "./noise";
+import { bayer, fbm, hash } from "./noise";
 import { R } from "./palette";
 
 /** Things that only the scenes of the story put on the island. Nobody can build them. */
@@ -118,6 +118,24 @@ export function moonSprite(): Sprite {
   const bmp = new Bitmap(17, 17);
   for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) if (Math.hypot(x - 8, y - 8) < 7.6 && Math.hypot(x - 10, y - 5.6) > 7.4) bmp.set(x, y, paper[3]);
   return { bmp, ax: 8, ay: 8 };
+}
+
+/** The night sky in pieces, `row` 0 at the bottom with the tops of the trees. */
+export const SKY = { wide: 96, tall: 96, kinds: 4 };
+export function skySprite(kind: number, row: number): Sprite {
+  const { wide: W, tall: H, kinds } = SKY, { roof, water, plaster } = R, bmp = new Bitmap(W, H), span = W * kinds;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const X = x + kind * W, up = (row + 1) * H - y, tone = 1.9 - up / 110 + (bayer(X, y) - 0.5) * 0.9, seed = hash(X, up, 181), band = Math.abs(up - 150 - Math.sin((X / span) * 6.283) * 34);
+    if (row === 0) {
+      // Conifers and hills far away; the pattern repeats after `kinds` pieces.
+      const n = Math.floor(X / 9), tree = 13 + hash(n, 0, 182) * 15 - Math.abs((X % 9) - 4) * 3.4, hill = 12 + Math.sin((X / span) * 12.566) * 5;
+      if (up < Math.max(tree, hill)) { bmp.set(x, y, roof[0]); continue; }
+    }
+    // Most of them stand in the wide band that crosses the sky.
+    if (seed > (band < 26 ? 0.982 : 0.9945)) { bmp.set(x, y, seed > 0.9985 ? plaster[4] : seed > 0.996 ? water[5] : roof[4]); continue; }
+    bmp.set(x, y, tone > 1.55 ? water[0] : tone > 0.9 ? roof[1] : tone < 0.1 && band > 26 ? roof[0] : band < 20 && bayer(X, y) > 0.72 ? roof[2] : roof[1]);
+  }
+  return { bmp, ax: 0, ay: H };
 }
 
 /** A rope between two posts, and a board that says who may pass. */

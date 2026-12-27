@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { def } from "../art/registry";
 import { BUY, origins, SHARED, type Good } from "../engine/stock";
 import { FISH, FISH_IDS, fishSprite } from "../art/fish";
-import { beds, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
+import { beds, brimText, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
 import { JOBS_AT, needs } from "../engine/level";
 import { goals, RANKS, type Goal } from "../engine/village";
@@ -13,7 +13,7 @@ import { Coin, Pixels } from "./Village";
 
 export const STORE = { food: ["bowl", "Food"], wood: ["log", "Wood"], stone: ["stone", "Stone"] } as const satisfies Record<string, readonly [IconName, string]>;
 const GOODS = Object.keys(STORE) as (keyof typeof STORE)[];
-const WARN: Record<Note, string | null> = { tools: "Some hands have no tool and rest. Make one for them", unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "The store is full", done: null };
+const WARN: Record<Note, string | null> = { tools: "Some hands have no tool and rest. Make one for them", unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "Full", done: null };
 const GOAL: Record<Goal["what"], string> = { works: "Public works finished", favours: "Favours done", welfare: "How everyone is doing" };
 const signed = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
 
@@ -115,7 +115,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
       <p>{t("Everyone works from six to half past four, with a long noon break to pray, eat and shop. After that they go to the park, to the musala at dusk, and to bed. What is hunted is slaughtered the halal way, and never more than grows back if you hire few hunters.")}</p>
       {n > 0 && duty("hand", useStore.getState().hour, 0) !== "work" && <p className="matter">{t(passing ? "They are resting now." : "They are resting now, and the clock stands still. Let time pass under the sun button, or nobody gets up.")}</p>}
       {n > 0 && <p className="matter">{t("Next day: food {f}, wood {w}, stone {s}, coins {c}", { f: signed(next.crew.food - crew.food), w: signed(next.crew.wood - crew.wood), s: signed(next.crew.stone - crew.stone), c: signed(next.coins - coins) })}</p>}
-      {next.notes.map((q) => WARN[q] && <p key={q} className="warn">{t(WARN[q]!)}</p>)}
+      {next.notes.map((q) => WARN[q] && <p key={q} className="warn">{q === "full" ? brimText(next.crew, site) : t(WARN[q]!)}</p>)}
 
       <h2>{t("Public works")}</h2>
       <ul className="works">{WORK_IDS.map((w) => {

@@ -326,7 +326,7 @@ export const ID: Record<string, string> = {
   "Not enough coins for wages. Some hands rest": "Koin tidak cukup untuk upah. Sebagian pekerja istirahat",
   "The food has run out. Some hands rest": "Pangan habis. Sebagian pekerja istirahat",
   "The forest is bare. Plant trees before you cut more": "Hutannya gundul. Tanam pohon dulu sebelum menebang lagi",
-  "The store is full": "Gudang penuh",
+  "No more room in the store for: {what}": "Gudang penuh untuk: {what}", "What is left over goes to the families": "Kelebihannya dibagikan ke warga",
   "While you were away: food {f}, wood {w}, stone {s}, coins {c}.": "Selama kamu pergi: pangan {f}, kayu {w}, batu {s}, koin {c}.",
   "Shared store": "Gudang",
   "Food": "Makanan",

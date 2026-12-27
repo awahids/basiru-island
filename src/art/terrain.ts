@@ -204,8 +204,13 @@ export class Terrain {
     const x = a - (p - 1) * WU, y = b - (q - 1) * WU, i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, d = s[what], w = WU + 1, o = j * w + i;
     return (d[o] * (1 - u) + d[o + 1] * u) * (1 - v) + (d[o + w] * (1 - u) + d[o + w + 1] * u) * v;
   }
+  /** Rice that is gone for the story only, in tiles. */
+  eaten: { a0: number; a1: number; b0: number; b1: number } | null = null;
   /** On paddies the fresh-water flag means the rice was harvested. */
   isCut(a: number, b: number): boolean {
+    const e = this.eaten;
+    // Ragged at the end, where she stopped in every row.
+    if (e && b >= e.b0 * TILE && b < e.b1 * TILE && a >= e.a0 * TILE && a < (e.a1 - hash(Math.floor(b / 5), 0, 147) * 2.5) * TILE) return true;
     return this.tile(this.world.fresh, Math.floor(a / TILE), Math.floor(b / TILE)) === 1;
   }
   freshAt(a: number, b: number): number {

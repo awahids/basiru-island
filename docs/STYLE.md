@@ -66,3 +66,5 @@ Same meadow, tufts, flowers and seasons as the first island. What sets them apar
 - The middle of the picture sits in the part of the screen that the words leave free. Whole art pixels only, also up close.
 - Flood water is `paddy`, `water[0]` and streaks of `earth`, with a thin pale edge; mud is `earth` with puddles. It lies flat under everything that stands.
 - Things that only scenes use are in `src/art/props.ts`.
+- `out` on a shot puts out every lamp; `stars` puts the night sky behind the first person of the cast (`skySprite`, in its own colors).
+- Bride and groom are 37 and 38 in `OUTFITS`: red and gold, with a crown. `look: 1` gives a buffalo ribbons.

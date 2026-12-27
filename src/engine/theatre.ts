@@ -2,7 +2,7 @@ import { Container, Sprite as PixiSprite } from "pixi.js";
 import { buffaloSprite, DIRECTIONS } from "../art/critters";
 import { beastSprite, GRAZE } from "../art/daily";
 import { TILE } from "../art/iso";
-import { moonSprite, moteSprite, sproutSprite, WALL, wallSprite } from "../art/props";
+import { moonSprite, moteSprite, SKY, skySprite, sproutSprite, WALL, wallSprite } from "../art/props";
 import { def, type ItemId } from "../art/registry";
 import { boatSprite } from "../art/works";
 import type { Atlas, AtlasEntry } from "./atlas";
@@ -31,6 +31,7 @@ type Host = {
 /** Ids of things on the stage. The story's own fixed things end at -4. */
 const FIRST = -100;
 const toward = (da: number, db: number): number => (Math.round((Math.atan2(db, da) / (Math.PI * 2)) * DIRECTIONS) + DIRECTIONS) % DIRECTIONS;
+const BEASTS: readonly Who[] = ["buffalo", "deer", "stag", "fawn"];
 const LOOKS: Partial<Record<string, number>> = { stag: 1, fawn: 2 };
 
 /** Plays what a scene tells: people who are only there for it, boats, things and small lights. Nothing of it is saved. */
@@ -42,6 +43,7 @@ export class Theatre {
   private lights: { sprite: PixiSprite; m: number[]; t: number }[] = [];
   private green: PixiSprite[] = [];
   private moon: PixiSprite | null = null;
+  private sky: PixiSprite[] = [];
   /** The billows of the wall, each with its place behind the front, and how far the front has come. */
   private wall: { sprite: PixiSprite; x: number; y: number }[] = [];
   private front = 0;
@@ -78,8 +80,10 @@ export class Theatre {
     const enter = (who: Who, a: number, b: number, act: Act, boat: Vessel | null): Player => {
       const key = name(who), old = left.get(key), thing = act.hold ? this.make(act.hold, act.look ?? 0) : null, firm = !boat && !act.z && ((act.sit ?? 0) < 5 || h.height(a, b) !== null), at = firm ? h.free(a, b, shot?.level) : { a, b };
       left.delete(key);
-      const goal = act.to ? { a: act.to[0] * TILE, b: act.to[1] * TILE } : null, p: Player = { who, key, ...at, h: 0, dir: act.dir ?? 1, frame: 0, gone: 0, goal, pace: act.pace ?? 16, act, body: old?.body ?? h.body(), thing, boat, afloat: !firm && !act.z && !boat };
+      const goal = act.to ? (firm ? h.free(act.to[0] * TILE, act.to[1] * TILE, shot?.level) : { a: act.to[0] * TILE, b: act.to[1] * TILE }) : null, p: Player = { who, key, ...at, h: 0, dir: act.dir ?? 1, frame: 0, gone: 0, goal, pace: act.pace ?? 16, act, body: old?.body ?? h.body(), thing, boat, afloat: !firm && !act.z && !boat };
       old?.thing?.destroy();
+      // An animal does not walk through what the player has built: then it already stands where it was going.
+      if (goal && firm && BEASTS.includes(who)) for (let k = 1; k < 9; k++) { const x = at.a + ((goal.a - at.a) * k) / 9, y = at.b + ((goal.b - at.b) * k) / 9, q = h.free(x, y, shot?.level); if (Math.hypot(q.a - x, q.b - y) > 3) { Object.assign(p, goal, { goal: null }); break; } }
       if (old && !goal && !boat && !old.boat && !act.sit && !act.z) { const d = Math.hypot(old.a - at.a, old.b - at.b); if (d > 6 && d < 90) Object.assign(p, { a: old.a, b: old.b, goal: at, pace: 24, dir: old.dir }); }
       return p;
     };
@@ -101,6 +105,12 @@ export class Theatre {
       this.front = 0;
       // Close enough that nothing shows between them, and wide enough for the widest screen.
       for (let j = -12; j < 13; j++) for (let i = 0; i < 16; i++) { const k = Math.abs(i * 7 + j * 13) % 5; this.wall.push({ sprite: h.objects.addChild(new PixiSprite({ texture: h.atlas.get(`wall:${k}`, () => wallSprite(k)).texture, zIndex: 8e5 + ((i * 5 + j * 11) % 9) })), x: i * WALL.wide * 0.5 + ((j * 37) % 23) + Math.sin(j * 1.3) * 16, y: j * WALL.tall * 0.42 }); }
+    }
+    for (const q of this.sky.splice(0)) q.destroy();
+    if (shot?.stars) {
+      // Behind the first who looks up, and before everything that stands further back. Wide and high enough for the widest screen.
+      const [first] = this.players, x = Math.round(first.a - first.b), y = Math.round((first.a + first.b) / 2 - (h.height(first.a, first.b) ?? 0)) - 6;
+      for (let i = -9; i < 10; i++) for (let row = 0; row < 7; row++) { const kind = (i + 12) % SKY.kinds; this.sky.push(h.objects.addChild(new PixiSprite({ texture: h.atlas.get(`sky:${kind}:${row}`, () => skySprite(kind, row), { tint: 4, tight: false }).texture, zIndex: first.a + first.b - 14, x: x + i * SKY.wide, y: y - (row + 1) * SKY.tall }))); }
     }
     this.moon?.destroy(); this.moon = null;
     if (shot?.moon) { const [a, b, z] = shot.moon, e = h.atlas.get("moon", moonSprite, { tint: 4 }); this.moon = h.objects.addChild(new PixiSprite({ texture: e.texture, zIndex: 9e5, x: Math.round((a - b) * TILE) - e.ax, y: Math.round(((a + b) / 2) * TILE - z) - e.ay })); }
@@ -175,10 +185,10 @@ export class Theatre {
     p.frame = p.goal ? 1 + (Math.floor((p.gone / 11) * 2) % 4) : 0;
     const floor = p.afloat ? 0 : h.height(p.a, p.b) ?? p.h - (act.z ?? 0), wet = act.z ? 0 : h.depth(p.a, p.b);
     p.h = floor + (act.z ?? 0);
-    const beast = typeof p.who === "string" && (p.who === "buffalo" || p.who === "deer" || p.who === "stag" || p.who === "fawn");
+    const beast = BEASTS.includes(p.who);
     if (beast) {
-      const kind = p.who as string, graze = !p.goal && (this.beat + i * 40) % 90 > 50, f = p.goal ? 1 + (Math.floor(p.gone / 5) % 4) : graze ? GRAZE : 0;
-      const e = kind === "buffalo" ? h.atlas.get(`beast:buffalo:${p.dir}:${f}:${i % 2}`, () => buffaloSprite(p.dir, f, i % 2)) : h.atlas.get(`beast:deer:${p.dir}:${f}:${LOOKS[kind] ?? 0}`, () => beastSprite("deer", p.dir, f, LOOKS[kind] ?? 0));
+      const kind = p.who as string, graze = !p.goal && (this.beat + i * 40) % 90 > 50, f = p.goal ? 1 + (Math.floor(p.gone / 5) % 4) : graze ? GRAZE : 0, look = (i % 2) + (act.look ? 2 : 0);
+      const e = kind === "buffalo" ? h.atlas.get(`beast:buffalo:${p.dir}:${f}:${look}`, () => buffaloSprite(p.dir, f, look)) : h.atlas.get(`beast:deer:${p.dir}:${f}:${LOOKS[kind] ?? 0}`, () => beastSprite("deer", p.dir, f, LOOKS[kind] ?? 0));
       p.body.sprite.texture = e.texture;
       p.body.sprite.position.set(Math.round(p.a - p.b) - e.ax, Math.round((p.a + p.b) / 2 - p.h) - e.ay);
       p.body.sprite.zIndex = p.a + p.b;

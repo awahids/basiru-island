@@ -1,7 +1,7 @@
 import type { Season } from "../art/palette";
 import { L } from "../lang";
 import { ashOn, seedLost } from "./ash";
-import { ask, one, p } from "./script";
+import { ask, later, one, p } from "./script";
 import type { Page } from "./tale";
 import type { PersonId, Story } from "./story";
 
@@ -164,9 +164,9 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
   edge: ({ four }) => [
     p(null, "It is one of those evenings when the light comes in sideways. Mika stands at the edge of the field and holds up one finger, which means: not a word.", "Sore ini cahaya datang dari samping. Mika berdiri di pinggir sawah dan mengangkat satu jari, artinya: jangan bersuara."),
     one(four.picks.law, {
-      ban: p(null, "They come out of the trees one after another. Behind you stand the hunters, without bows. They mend nets now. The oldest one counts under his breath, and at seven he has to stop and wipe his nose.", "Mereka keluar dari pepohonan satu per satu. Di belakangmu berdiri para pemburu, tanpa busur. Sekarang mereka memperbaiki jala. Yang tertua menghitung pelan, dan pada hitungan ketujuh dia harus berhenti dan mengusap hidung."),
-      born: p("haru", "Seven! I've written it all down. Three were born, so three may be hunted, and I'm supposed to say which. ...I haven't said it yet. I'm allowed to think about it.", "Tujuh! Sudah kucatat semua. Yang lahir tiga, jadi yang boleh diburu tiga, dan aku yang harus bilang yang mana. ...Belum kubilang. Aku boleh mikir dulu."),
-      share: p(null, "Seven. They eat the outer row, from left to right, as if somebody had read them the contract. Not one of them touches the second.", "Tujuh ekor. Mereka makan baris paling luar, dari kiri ke kanan, seperti ada yang sudah membacakan perjanjiannya. Tidak satu pun menyentuh baris kedua."),
+      ban: p(null, "First come the doe and her fawn. Then five more, from behind the mountain, where no arrow ever followed them. The hunters stand behind you without bows. The oldest one counts under his breath, and at seven he has to stop and wipe his nose.", "Mula-mula induk itu dan anaknya. Lalu lima lagi, dari balik gunung, tempat yang tidak pernah dikejar panah. Di belakangmu berdiri para pemburu, tanpa busur. Yang tertua menghitung pelan, dan pada hitungan ketujuh dia harus berhenti dan mengusap hidung."),
+      born: p("haru", "Seven! Our two, and five who had only been hiding behind the mountain. I've written it all down. One was born, so one may be hunted, and I'm supposed to say which. ...I haven't said it yet. I'm allowed to think about it.", "Tujuh! Dua yang kita kenal, dan lima yang ternyata cuma sembunyi di balik gunung. Sudah kucatat semua. Yang lahir satu, jadi yang boleh diburu satu, dan aku yang harus bilang yang mana. ...Belum kubilang. Aku boleh mikir dulu."),
+      share: p(null, "Seven: the doe, her fawn, and five who dared to come back from behind the mountain. They eat the outer row, from left to right, as if somebody had read them the contract. Not one of them touches the second.", "Tujuh ekor: induk itu, anaknya, dan lima yang berani pulang dari balik gunung. Mereka makan baris paling luar, dari kiri ke kanan, seperti ada yang sudah membacakan perjanjiannya. Tidak satu pun menyentuh baris kedua."),
     }),
     p("mika", "I sowed the outer row twice as thick. By mistake.", "Baris luar kutanam dua kali lebih rapat. Tidak sengaja."),
     p(null, "It doesn't look like a mistake. It looks very straight.", "Tidak kelihatan seperti tidak sengaja. Lurus sekali."),
@@ -221,7 +221,7 @@ const BEATS: Record<FourBeat, (s: Now) => Page[]> = {
       both: p(null, "Eleven people come up the beach with full teacups on their heads. Nine cups arrive. Salim and Kenji blame each other for the other two, and seem to enjoy it.", "Sebelas orang naik dari pantai dengan cangkir teh penuh di atas kepala. Yang sampai sembilan. Salim dan Kenji saling menyalahkan soal dua sisanya, dan kelihatannya mereka senang."),
     }),
     ...(crew.rank > 0 ? [p("laila", "See the red in her shawl? That's from the four blankets of the ash winter. I unpicked them in spring. Some threads are allowed to come to the feast after all.", "Lihat benang merah di selendangnya? Itu dari empat selimut musim abu. Kubongkar lagi waktu musim semi. Ada benang yang akhirnya boleh ikut pesta.")] : []),
-    p(null, "In the musala it grows quiet. Naya's uncle has come from the city to give her away. He has practised his one sentence since Tuesday, and he says it without a mistake.", "Di dalam musala suasana jadi hening. Paman Naya datang dari kota untuk menjadi wali. Sejak Selasa dia melatih satu kalimat itu, dan dia mengucapkannya tanpa salah."),
+    p(null, "In front of the musala it grows quiet. Naya's uncle has come from the city to give her away. He has practised his one sentence since Tuesday, and he says it without a mistake.", "Di halaman musala suasana jadi hening. Paman Naya datang dari kota untuk menjadi wali. Sejak Selasa dia melatih satu kalimat itu, dan dia mengucapkannya tanpa salah."),
     p(null, "Udin answers in a single breath, as he should. Pak Hamid turns to the witnesses. \"Valid,\" say Pak Rahman and Pak Salim. Only then does Udin remember to breathe in.", "Udin menjawab dalam satu tarikan napas, sebagaimana mestinya. Pak Hamid menoleh kepada para saksi. \"Sah,\" kata Pak Rahman dan Pak Salim. Baru setelah itu Udin ingat menarik napas."),
     p("rahman", "In the book, under the old ash year, it says: fourteen families left. My grandfather left the line after that empty. I think I may fill it in now.", "Di buku, pada tahun abu yang lama, tertulis: empat belas keluarga pergi. Kakekku membiarkan baris setelahnya kosong. Kurasa sekarang boleh kuisi."),
     p(null, "\"One came back,\" he writes. Then he looks at Naya, and at Udin, and at the buffalo. He crosses it out, and writes: \"They have met.\"", "\"Satu kembali,\" tulisnya. Lalu dia memandang Naya, dan Udin, dan kerbau itu. Dia mencoretnya, dan menulis: \"Mereka sudah bertemu.\""),
@@ -316,16 +316,26 @@ const AIMS: Partial<Record<FourStep, string>> = {
   naya: L("Talk to Naya by the musala", "Bicara dengan Naya di dekat musala"), night: L("Come to the musala after dark", "Datang ke musala setelah gelap"),
   deer: L("Find the last deer in the woods to the west, and stand still", "Cari rusa terakhir di hutan sebelah barat, lalu berdiri diam"), law: L("Talk to Mika at the fields", "Bicara dengan Mika di sawah"),
   groom: L("Sail to Baramaya and talk to Udin", "Berlayar ke Baramaya dan bicara dengan Udin"), aunt: L("Talk to Ina Siti at the rice barns", "Bicara dengan Ina Siti di lumbung padi"), yes: L("Talk to Naya by the musala", "Bicara dengan Naya di dekat musala"),
-  dish: L("Bring Nami 4 fish and 8 rice. She is cooking by the eating house", "Bawakan Nami 4 ikan dan 8 padi. Dia memasak di dekat warung"), wed: L("Go to the musala. Everyone is there", "Pergi ke musala. Semua orang sudah di sana"),
+  dish: L("Bring Nami 4 fish and 8 rice. She is cooking on the home island, in front of the eating house", "Bawakan Nami 4 ikan dan 8 padi. Dia memasak di pulau asal, di depan warung"), wed: L("Go to the musala. Everyone is there", "Pergi ke musala. Semua orang sudah di sana"),
   hilal: L("Climb the hill on Arunika and look for the new moon", "Naik ke bukit Arunika dan cari bulan baru"), table: L("Talk to Pak Hamid: the table needs {all} food", "Temui Pak Hamid: mejanya butuh {all} pangan"), eid: L("Go to the musala. It is Eid", "Pergi ke musala. Hari ini Lebaran"),
 };
 const ASKED: Record<string, string> = { isamu: L("Sail to Quiet Isle and ask Isamu", "Berlayar ke Pulau Sunyi dan tanya Isamu"), udin: L("Sail to Baramaya and ask Udin", "Berlayar ke Baramaya dan tanya Udin"), ren: L("Sail to Harbor Isle and ask Ren", "Berlayar ke Pulau Bandar dan tanya Ren") };
-/** What the story asks for now, or null while it only waits. */
+/** What the story asks for now, or what it waits for. */
 export function fourAim(s: Pick<Story, "four" | "ash">): { text: string; vars: Record<string, number> } | null {
   if (!fourMay(s) || ashOn(s)) return null;
-  const { at, picks } = s.four, text = at === "ask" ? ASKED[picks.teacher!] : AIMS[at];
+  const { at, picks } = s.four, c = cue(s), text = c && "wait" in c.by ? later(FOUR_SEASON[c.scene], c.by.from) : at === "ask" ? ASKED[picks.teacher!] : AIMS[at];
   return text ? { text, vars: { all: TABLE } } : null;
 }
+/** Where the story waits for the player if no person has it, in tiles. The map marks it. */
+export function fourSpot(s: Pick<Story, "four" | "ash">, musala: { a: number; b: number }): { a: number; b: number } | null {
+  const by = fourMay(s) ? cue(s)?.by : null;
+  return !by ? null : "deer" in by ? WOODS : "go" in by ? (by.go === "hill" ? { a: 136, b: 59 } : musala) : null;
+}
+/** The clearing in the west where the last deer lives. No house stands before it. */
+export const WOODS = { a: 33.4, b: 90.6 };
+/** The rice the deer ate, 19 rows of 5 pixels, in tiles. It stays gone until the woods have a law. */
+export const EATEN = { a0: 58, a1: 66, b0: 84.05, b1: 90 };
+export const eaten = (s: Pick<Story, "four" | "ash">): boolean => fourMay(s) && ["deer", "law"].includes(s.four.at);
 /** The answers so far, for the journal. */
 export const fourAnswers = (s: Now): string[] => (Object.entries(PICKED) as [FourBeat, FourPick][]).flatMap(([b, k]) => (s.four.picks[k] ? BEATS[b](s).at(-1)!.choices!.filter((c) => c.id === s.four.picks[k]).map((c) => c.text) : []));
 /** The season each story opens in. */

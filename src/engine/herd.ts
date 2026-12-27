@@ -1,6 +1,7 @@
 import type { Sprite as PixiSprite } from "pixi.js";
 import { hash } from "../art/noise";
 import { asleep } from "./daily";
+import { WOODS } from "./four";
 import { Walker, type Ground } from "./walker";
 import { ARUNIKA, HARBOR, Mat, QUIET, RACE, type Prop } from "./world";
 
@@ -31,9 +32,9 @@ export const about = (game: number, all: number): number => Math.max(1, Math.cei
 const PACE = { buffalo: { walk: 16, run: 74 }, deer: { walk: 20, run: 104 }, rabbit: { walk: 26, run: 86 } }, SHY = { buffalo: 0, deer: 74, rabbit: 44 };
 /** kind, how many, the middle of where they live in tiles, how far around it, on the first island or not */
 const WILD: [Animal["kind"], number, number, number, number, boolean][] = [
-  ["deer", 3, 40, 62, 9, true], ["deer", 2, 73, 72, 7, true], ["rabbit", 3, 44, 79, 8, true], ["rabbit", 3, 72, 92, 9, true], ["rabbit", 2, 59, 53, 5, true],
+  ["deer", 3, WOODS.a, WOODS.b, 6, true], ["deer", 2, 73, 72, 7, true], ["rabbit", 3, 44, 79, 8, true], ["rabbit", 3, 72, 92, 9, true], ["rabbit", 2, 59, 53, 5, true],
   // The fawn of the last deer. It is only there once the player has seen it.
-  ["deer", 1, 41, 63, 3, true],
+  ["deer", 1, WOODS.a + 1, WOODS.b + 1, 3, true],
   ["deer", 5, ARUNIKA.a + 3, ARUNIKA.b + 6, 9, false], ["rabbit", 3, QUIET.a, QUIET.b + 3, 7, false], ["rabbit", 3, HARBOR.a - 6, HARBOR.b + 3, 7, false], ["deer", 4, 225, 76, 9, false], ["rabbit", 3, 238, 60, 8, false],
 ];
 
@@ -82,7 +83,7 @@ export class Herd {
     const young = this.beasts[FAWN], wild = this.beasts.filter((b) => b.hunted && b !== young), want = about(e.game, wild.length);
     // Nobody hunts the fawn, and nobody hunts while it is about the last one.
     young.here = e.fawn;
-    if (e.last) for (const b of wild) b.here = b === this.beasts[0];
+    if (e.last) for (const b of wild) if (b.kind === "deer") b.here = b === this.beasts[0];
     let now = wild.filter((b) => b.here).length;
     this.pause -= dt;
     // Each hunter follows one animal: the closest.

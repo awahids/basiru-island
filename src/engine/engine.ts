@@ -19,7 +19,7 @@ import { Chunks } from "./chunks";
 import { ashOn, ashScene, blind, busy, gloom, grey, HEARS, HEAVES, lame, landing, LIFTS, LOADS, mayBegin, NEAR, POT, SIXTH, smokes, STRAIGHT, turn, whereIs, type AshScene } from "./ash";
 import { asleep, DAY_SECONDS, duty, EAVES, pace, PLACE, PLACE_AWAY, postBy, ROOFS, shiftRate, type Duty, type Stand } from "./daily";
 import { PRESENT } from "./dakon";
-import { cue, DISH, fasting, fourMay, fourTurn, fourWhere, past, TABLE, type FourScene, FOUR_SEASON, fourSeason } from "./four";
+import { cue, DISH, EATEN, eaten, fasting, fourMay, fourSpot, fourTurn, fourWhere, past, TABLE, type FourScene, FOUR_SEASON, fourSeason } from "./four";
 import { Herd } from "./herd";
 import { goals, mayGrow, RANKS } from "./village";
 import { difference, load, save, setTile, tileOf, type Edit } from "./edits";
@@ -39,7 +39,7 @@ import { seasonOf } from "./reel";
 import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
-import { AWAY, BLOWS, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, idle, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
+import { AWAY, BLOWS, brimText, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, idle, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
 import { drought, SETTING, YEAR_GAIN, yearCue, yearsMay, yearTurn, type Goods, type YearBeat, type YearScene, yearSeason } from "./years";
 import { free } from "../cloud";
 import { ITEMS_AT, JOBS_AT, levelFor, needs, total } from "./level";
@@ -256,7 +256,7 @@ export class Engine {
   private touched = 0;
   private seen: Placed[] = [];
   private viewKey = "";
-  private lit = false;
+  private lit = false; /** Every lamp is out, for a picture of the story. */ private dark = false;
   private nextId = 0;
   /** The tree or rock being worked, and what was picked clean by hand today. */
   private cutting: { id: number; left: number; wait: number; a: number; b: number } | null = null; private gathered = new Set<number>();
@@ -658,6 +658,8 @@ export class Engine {
     if (this.aside) { this.aside = false; this.body.sprite.visible = true; }
     const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && !this.store.getState().scene && (x || y);
     const l = Math.hypot(x + y, y - x) || 1;
+    // On a long course the sail fills: twice as fast until the pier is near.
+    if (this.sailing) w.pace = this.knots * (w.way.length > 14 && !blind(this.story.ash) ? 2 : 1);
     if (this.team.race) this.ride(dt, y || x); else w.update(dt, walking ? { a: (x + y) / l, b: (y - x) / l } : null);
     this.drawTeam(dt);
     if (Math.floor(w.steps) !== before && (!this.sailing || Math.floor(w.steps) % 5 === 0)) this.sound.play(this.sailing ? "oar" : "step");
@@ -681,7 +683,7 @@ export class Engine {
       this.flag.position.set(Math.round(goal.a - goal.b) - t.ax, Math.round((goal.a + goal.b) / 2 - (this.ground.at(goal.a, goal.b) ?? 0)) - t.ay);
     }
     const lights = this.gradeMesh.shader!.resources.grade.uniforms.uLights as Float32Array;
-    lights.set([px, py - 8, 34, 1]);
+    lights.set([px, py - 8, 34, +!this.dark]);
   }
   /** The boat rocks with the water: one pixel, slowly. */
   private bob(): number { return this.still.matches ? 0 : Math.round(Math.sin(this.clock * 1.7)); }
@@ -786,7 +788,8 @@ export class Engine {
     const w = this.walker, pier = this.world.piers[this.story.pier];
     this.sailing = true;
     w.ground = this.sea;
-    Object.assign(w, { a: pier.boat.a * TILE, b: pier.boat.b * TILE, h: 0, way: [], pace: blind(this.story.ash) ? 90 : this.site().up.includes("lighthouse") ? 150 : 118, dir: pier.turn ? 0 : 2 });
+    Object.assign(w, { a: pier.boat.a * TILE, b: pier.boat.b * TILE, h: 0, way: [], dir: pier.turn ? 0 : 2 });
+    this.knots = blind(this.story.ash) ? 90 : this.site().up.includes("lighthouse") ? 150 : 118;
     w.settle();
     this.follow ??= { x: 0, y: -14 };
     this.sound.play("splash");
@@ -895,7 +898,7 @@ export class Engine {
     const went = !!first && !!now && shifted(first, now), from = first ?? { ...at, facing: 0 }, to = went ? now! : from;
     const out = relocate(shot, from, to);
     if (shot.flood) return went && out.at[0] > 66 && out.at[0] < 98 && out.at[1] > 60 && out.at[1] < 94 && !this.ground.at(out.at[0] * TILE, out.at[1] * TILE) ? out : shot;
-    const spots = [out.at, ...(out.cast ?? []).filter(([, , , act]) => !act?.z && (act?.sit ?? 0) < 5).map(([, a, b]) => [a, b]), ...(out.props ?? []).map(([, a, b]) => [a, b])] as [number, number][];
+    const spots = [out.at, ...(out.cast ?? []).filter(([, , , act]) => !act?.z && (act?.sit ?? 0) < 5).flatMap(([, a, b, act]) => (act?.to ? [[a, b], act.to] : [[a, b]])), ...(out.props ?? []).map(([, a, b]) => [a, b])] as [number, number][];
     if (!went && !spots.some(([a, b]) => this.changedAt(a, b))) return shot;
     // The step aside that leaves the fewest people in a wall, in the water or below the cliff.
     let best = { bad: Infinity, a: 0, b: 0, level: 0 };
@@ -923,8 +926,8 @@ export class Engine {
   private dayOf(id: PersonId, k: number): Duty {
     if (ashOn(this.story) || this.moved(id)) return "post";
     // A greeting or an offer can wait until morning; a piece of the story cannot.
-    const told = this.sceneFor(id), { hour } = this.store.getState(), s = this.story.people[id];
-    if (told && told !== "chat" && told !== "boat" && !told.startsWith("hello:")) return "post";
+    const { hour } = this.store.getState(), s = this.story.people[id];
+    if (this.tells(id)) return "post";
     if (!asleep(hour) && !this.wet && s.taken && progress(this.story, id, this.nearHome).have >= requestOf(id, s.stage).need.n) return "post";
     const d = duty("resident", hour, k, fasting(this.story.four));
     if (this.wet && (d === "post" || d === "play" || d === "shop")) return "shelter";
@@ -972,6 +975,8 @@ export class Engine {
       if (p.day !== day) { p.day = day; p.rest = Math.random() * 2.5; w.way = []; }
       if (!near) {
         p.body.shade.visible = false;
+        // Whoever the story needs is there, also from another island.
+        if (this.tells(p.id)) { const h = this.homeOf(p.id); if (Math.hypot(w.a - h.a * TILE, w.b - h.b * TILE) > 80) this.bringHome(p.id); continue; }
         // On their way out of sight, or into it.
         if (lame(this.story.ash, p.id)) w.way = []; else if (w.way.length) w.update(dt, null); else if ((p.rest -= dt) <= 0 && this.thought < THINK) { const at = trip ?? this.homeOf(p.id); p.rest = 5; if (Math.hypot(w.a - at.a * TILE, w.b - at.b * TILE) > (day === "home" ? 12 : 50)) this.send(w, { a: at.a * TILE, b: at.b * TILE }, 16000, STROLL, trip ? SOON : undefined); }
         continue;
@@ -979,10 +984,10 @@ export class Engine {
       const close = Math.hypot(me.a - w.a, me.b - w.b);
       p.met = close < 26 ? p.met + dt : 0;
       // Whoever is on the way somewhere greets and goes on, so that nobody is held up by a player on the stairs.
-      if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
+      if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id || this.called === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
         if (lame(this.story.ash, p.id)) w.way = []; else if (!w.way.length && (p.rest -= dt) <= 0 && this.thought < THINK) {
           p.rest = 3 + Math.random() * 7;
-          const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
+          const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.tells(p.id) ? 0 : this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
           this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000, STROLL, trip ? SOON : undefined);
           // No long detours, such as around a terrace.
           let long = 0, at: Spot = w;
@@ -1008,8 +1013,12 @@ export class Engine {
         p.mark.zIndex = 9e5;
       } else if (dialog?.person !== p.id) this.sign(p.mark, w, w.way.length ? null : rest && !trip ? "sleep" : day === "eat" ? "eat" : day === "shop" ? "shop" : null, i);
     }
+    // Whoever was tapped waits, and speaks when the player gets there.
+    if (this.called && !me.way.length) { const id = this.called, { w } = this.people.find((p) => p.id === id)!; this.called = null; if (this.idle && Math.hypot(me.a - w.a, me.b - w.b) < 24) this.talk(id); }
     if (dialog) { const { w } = this.people.find((p) => p.id === dialog.person)!; if (Math.hypot(me.a - w.a, me.b - w.b) > 46) this.hangUp(); }
   }
+  /** Has a piece of the story for the player, or waits for something. They stay where they are. */
+  private tells(id: PersonId): boolean { const told = this.sceneFor(id); return this.awaits(id) || (!!told && !["chat", "ash:stay", "boat"].includes(told) && !told.startsWith("hello:")); }
   /** The story waits for something the player brings to this person. */
   private awaits(id: PersonId): boolean {
     const { ash } = this.story, due = fourMay(this.story) ? cue(this.story) : null;
@@ -1709,7 +1718,7 @@ export class Engine {
   /** Into the store, as far as there is room. */
   private bring(what: "wood" | "stone", n: number): boolean {
     const { story } = this, { crew } = story, cap = room(this.site()), has = crew[what];
-    if (has >= cap) { this.sound.play("blocked"); this.toast(t("The store is full")); return false; }
+    if (has >= cap) { this.sound.play("blocked"); this.toast(brimText(crew, this.site(), [what])); return false; }
     this.tell({ ...story, crew: { ...crew, [what]: Math.min(cap, has + n) } });
     this.toast(t(what === "wood" ? "+{n} wood. {all} in the store" : "+{n} stone. {all} in the store", { n: Math.floor(Math.min(cap, has + n)) - Math.floor(has), all: Math.floor(Math.min(cap, has + n)) }));
     return true;
@@ -1724,7 +1733,7 @@ export class Engine {
   private startCut(p: Placed): void {
     const { crew } = this.story, tree = isTimber(p.prop.item), w = this.walker;
     if (tree && crew.forest < 10) { this.sound.play("blocked"); this.toast(t("The forest is bare. Plant trees before you cut more")); return; }
-    if (crew[tree ? "wood" : "stone"] >= room(this.site())) { this.sound.play("blocked"); this.toast(t("The store is full")); return; }
+    if (crew[tree ? "wood" : "stone"] >= room(this.site())) { this.sound.play("blocked"); this.toast(brimText(crew, this.site(), [tree ? "wood" : "stone"])); return; }
     w.way = [];
     w.dir = (Math.round((Math.atan2(p.prop.b * TILE - w.b, p.prop.a * TILE - w.a) / (Math.PI * 2)) * 8) + 8) % 8;
     this.cutting = { id: p.prop.id, left: BLOWS[crew.kit[tree ? "axe" : "pick"]], wait: 0.25, a: w.a, b: w.b };
@@ -1783,7 +1792,7 @@ export class Engine {
   }
   private fetch(what: Shared): void {
     const { story } = this, { crew } = story, short = BUY[what] - story.coins;
-    if (short > 0 || crew[what] + 10 > room(this.site())) { this.sound.play("blocked"); this.toast(short > 0 ? t("{name}: {n} more coins needed", { name: t({ wood: "Wood", stone: "Stone", food: "Food" }[what]), n: short }) : t("The store is full")); return; }
+    if (short > 0 || crew[what] + 10 > room(this.site())) { this.sound.play("blocked"); this.toast(short > 0 ? t("{name}: {n} more coins needed", { name: t({ wood: "Wood", stone: "Stone", food: "Food" }[what]), n: short }) : brimText(crew, this.site(), [what])); return; }
     this.tell({ ...story, coins: story.coins - BUY[what], crew: { ...crew, [what]: crew[what] + 10 } }, 2);
     this.sound.play("coin");
   }
@@ -1861,10 +1870,13 @@ export class Engine {
     const better = JOB_IDS.find((j) => skillOf(r.crew.skill[j]) > skillOf(story.crew.skill[j]));
     if (better) { this.sound.play("catch"); this.toast(t("{job}: skill {n}. They get more done now", { job: t(JOBS[better].name), n: skillOf(r.crew.skill[better]) })); }
     // Say what is wrong once, not every day.
-    const say: Partial<Record<Note, string>> = { tools: "Some hands have no tool and rest. Make one under Crew", unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "The store is full" };
+    const say: Partial<Record<Note, string>> = { tools: "Some hands have no tool and rest. Make one under Crew", unpaid: "Not enough coins for wages. Some hands rest", hungry: "The food has run out. Some hands rest", bare: "The forest is bare. Plant trees before you cut more", scarce: "Few animals are left. The hunters rest until there are more", full: "Full" };
     const trouble = r.notes.filter((n) => say[n]), key = trouble.join();
-    if (key !== this.notes && trouble.length && !r.notes.includes("done")) this.toast(t(say[trouble[0]]!));
+    if (key !== this.notes && trouble.length && !r.notes.includes("done")) this.toast(trouble[0] === "full" ? brimText(r.crew, this.site()) : t(say[trouble[0]]!));
     this.notes = key;
+    // What no longer fits goes to the families, so a full store and an island short of food do not stay side by side.
+    const { rule } = this.story;
+    if (rule.on && rule.food < 60 && r.crew.food >= room(this.site()) - 0.5) this.tell({ ...this.story, rule: calm(change(rule, { food: 1 })) }, 0);
   }
   /** The days that passed while the page was closed, up to a limit. */
   private catchUp(): void {
@@ -2017,7 +2029,7 @@ export class Engine {
   /** Buffalo, deer and rabbits. */
   private moveHerd(dt: number): void {
     const { hour, tool } = this.store.getState(), hunters = this.hands.filter((h) => h.job === "hunter" && h.duty === "work").map((h) => h.w), live = tool.kind === "look";
-    this.herd.step(dt, { walker: this.walker, hunters, hour, game: this.story.crew.game, calm: gloom(this.story.ash) < 1, last: this.story.four.at === "deer", fawn: past(this.story.four, "law"), seen: (a, b, m) => this.inView(a, b, m), mat: (a, b) => this.terrain.mat(a, b), caught: (w) => this.life.dust(w.a - w.b, (w.a + w.b) / 2 - w.h, 6) });
+    this.herd.step(dt, { walker: this.walker, hunters, hour, game: this.story.crew.game, calm: gloom(this.story.ash) < 1, last: ["deer", "law", "edge"].includes(this.story.four.at), fawn: past(this.story.four, "law"), seen: (a, b, m) => this.inView(a, b, m), mat: (a, b) => this.terrain.mat(a, b), caught: (w) => this.life.dust(w.a - w.b, (w.a + w.b) / 2 - w.h, 6) });
     this.watchDeer(dt);
     for (const b of this.herd.beasts) {
       const { w } = b, shot = this.before ? this.theatre.shot : null, on = b.here && this.inView(w.a, w.b, 40) && (live || b.kind !== "buffalo") && !(shot?.cast && Math.hypot(w.a / TILE - shot.at[0], w.b / TILE - shot.at[1]) < 7);
@@ -2249,7 +2261,7 @@ export class Engine {
     }
     const heart = this.placed.get(HEART)!.prop;
     if (Math.hypot(w.a - heart.a * TILE, w.b - heart.b * TILE) < 24) out.splice(this.story.tale.step === 3 ? 0 : out.length, 0, { id: "lantern" });
-    if (Math.hypot(w.a - RACE.a0 * TILE, w.b - RACE.b * TILE) < 52 && !this.team.run) out.push({ id: "race" });
+    if (Math.hypot(w.a - RACE.a0 * TILE, w.b - RACE.b * TILE) < 52 && !this.team.run && !this.tells("udin")) out.push({ id: "race" });
     for (const p of this.seen) if (p.prop.item === "umaLengge" && Math.hypot(w.a - p.prop.a * TILE, w.b - p.prop.b * TILE) < 27) { out.push({ id: "store" }); break; }
     for (const p of this.seen) if (isWork(p.prop.item) && !isDone(this.story.crew, p.prop.item) && p.prop.item === this.site().open) {
       const f = footprintOf(p.prop.item, p.prop.facing), x = w.a - p.prop.a * TILE, y = w.b - p.prop.b * TILE;
@@ -2687,15 +2699,19 @@ export class Engine {
     for (const e of s.reverse()) this.write(e, "before");
   }
   private tapped = -1; private hints = 3;
+  /** Who was tapped and waits for the player. */
+  private called: PersonId | null = null;
+  private knots = 118;
   private tap(e: PointerEvent): void {
     if (this.fishing) { this.reel(); return; }
     // While racing, a tap above or below the team steers it.
     if (this.team.race) { this.nudge(this.worldAt(e).y < (this.team.a + this.team.b) / 2 ? -1 : 1); return; }
     if (this.store.getState().dialog) { this.hangUp(); return; }
     // Tapping a person walks over to them.
+    this.called = null;
     const spot = this.worldAt(e), person = this.sailing ? undefined : this.people.find((p) => isHere(this.story, p.id) && !p.inside && Math.abs(p.w.a - p.w.b - spot.x) < 9 && Math.abs((p.w.a + p.w.b) / 2 - p.w.h - 11 - spot.y) < 15);
     if (person) {
-      if (Math.hypot(person.w.a - this.walker.a, person.w.b - this.walker.b) < 24) this.talk(person.id); else this.walker.goTo(person.w.a + 6, person.w.b + 12);
+      if (Math.hypot(person.w.a - this.walker.a, person.w.b - this.walker.b) < 24) this.talk(person.id); else if (this.walker.goTo(person.w.a + 6, person.w.b + 12)) this.called = person.id;
       return;
     }
     const { x, y } = this.worldAt(e), id = this.objectAt(x, y, e.pointerType === "mouse" ? 0 : 5), p = this.placed.get(id);
@@ -2955,7 +2971,7 @@ export class Engine {
     this.paletteSource.update();
     this.gradeMesh.shader!.resources.grade.uniforms.uGlow = this.grade.glow;
     this.hourWritten = hour;
-    const lit = this.grade.glow > 0.3;
+    const lit = this.grade.glow > 0.3 && !this.dark;
     if (lit !== this.lit) { this.lit = lit; this.dressAll(); }
   }
   private arrived(season: Season): string { return t({ spring: "Spring has come", summer: "Summer has come", autumn: "Autumn has come", winter: "Winter has come" }[season]); }
@@ -3003,6 +3019,9 @@ export class Engine {
     }
     // Ash lies on every island for as long as it falls, and longest on Baramaya. In a picture it depends on the picture.
     const ash = shot ? !!shot.grey || (shot.ash ?? 0) >= 0.7 || (!shot.memory && this.wasGrey) : this.wasGrey || gloom(this.story.ash) === 1, land = ash ? "ash" : (this.before ? shot?.dry : drought(this.story)) ? "dry" : null;
+    if (ready && !!shot?.out !== this.dark) { this.dark = !!shot?.out; this.writeGrade(); this.viewKey = ""; }
+    const gone = shot?.eaten || eaten(this.story) ? EATEN : null;
+    if (ready && gone !== this.terrain.eaten) { this.chunks.eat(gone); const { a0, a1, b0, b1 } = EATEN; this.chunks.invalidate((a0 - b1) * TILE, ((a0 + b0) / 2) * TILE, (a1 - b0) * TILE, ((a1 + b1) / 2) * TILE); this.editing = Math.max(this.editing, 20); }
     if (ready && land !== this.cover) { this.cover = land; this.writeGrade(); }
     // No music while nobody can see; only the trough.
     if (thick < 1) this.sound.score({ hour: this.store.getState().hour, season, rain: this.climate.rain });
@@ -3054,7 +3073,7 @@ export class Engine {
   }
   private where(): Whereabouts {
     const w = this.walker, you = { a: w.a / TILE, b: w.b / TILE }, k = devicePixelRatio / this.scale, vw = this.host.clientWidth * k, vh = this.host.clientHeight * k;
-    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { const told = isHere(this.story, p.id) ? this.sceneFor(p.id) : null; return this.awaits(p.id) || told && told !== "chat" && told !== "ash:stay" && !told.startsWith("hello:") && (told !== "boat" || this.story.tale.chapter === 2); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
+    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { return isHere(this.story, p.id) && (this.tells(p.id) || (this.story.tale.chapter === 2 && this.sceneFor(p.id) === "boat")); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })).concat(fourSpot(this.story, this.nowAt(MUSALA_AT, this.musala)) ?? []), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {
@@ -3120,7 +3139,7 @@ export class Engine {
       const near = p.x > ix - 160 && p.x < ix + w + 90 && p.y > iy - 90 && p.y < iy + h + 130;
       if (near) {
         seen.push(p);
-        if (isWork(p.prop.item) ? isDone(this.story.crew, p.prop.item) : p.prop.item === "sixthBarn" ? p.prop.variant === HEAVES : p.prop.item !== "heartLantern" || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
+        if (this.dark) { /* no light */ } else if (isWork(p.prop.item) ? isDone(this.story.crew, p.prop.item) : p.prop.item === "sixthBarn" ? p.prop.variant === HEAVES : p.prop.item !== "heartLantern" || p.prop.variant) for (const l of lampsOf(p.prop.item, p.prop.facing)) { const x = p.x + l.a - l.b, y = p.y + (l.a + l.b) / 2 - l.z; lamps.push([Math.hypot(x - cx, y - cy), [x, y, l.r, 1]]); }
       }
       if (near === p.shown) continue;
       p.shown = near;

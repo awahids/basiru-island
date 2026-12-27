@@ -1,5 +1,5 @@
 import type { ItemId } from "../art/registry";
-import type { FourPick } from "./four";
+import { WOODS, type FourPick } from "./four";
 import { ROAD, SIXTH } from "./ash";
 import { postBy, type Stand } from "./daily";
 import { DAM_AT } from "./dam";
@@ -20,7 +20,7 @@ export type Act = {
   /** Held above the ground, such as somebody who is carried. */
   z?: number;
   /** Carried over the head, or beside them. */
-  hold?: ItemId; look?: number;
+  hold?: ItemId; /** Which design of it; for a buffalo: with ribbons. */ look?: number;
   /** Rows of legs that cannot be seen: seated, asleep, or in the water. */
   sit?: number;
   pace?: number;
@@ -58,18 +58,21 @@ export type Shot = {
   level?: number;
   /** The first green in the ash. */
   sprouts?: [number, number][];
+  /** No lamp is lit anywhere. */ out?: true;
+  /** People look up: the sky stands behind them. */ stars?: true;
+  /** The rice the deer took is gone. */ eaten?: true;
   petals?: true; shake?: true; wide?: true;
   sound?: "drum" | "splash" | "trough" | "thunder" | "catch" | "place" | "oar";
 };
 type Pages = (Shot | 0)[];
 /** 0 keeps the picture of the page before. */
-type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four" | "years">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
+type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four" | "years" | "people">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
 
 // --- places and people -------------------------------------------------------------------------------------
 const PLAZA: [number, number] = [50.4, 49.8], HEART: [number, number] = [49, 50], HALL: [number, number] = [62.4, 68.6], STORE: [number, number] = [44.6, 84.6], BEACH: [number, number] = [54, 110.4], PIER: [number, number] = [46.6, 111.4];
 /** Haru's house by the lower fields, and the way in front of it. */
 const DOOR: [number, number] = [81.2, 79.4], FIELD: [number, number] = [60, 90.6], POND: [number, number] = [61.8, 55.4];
-const GRAN = 32, RIKU = 33, SAMSU = 31, HUNTER = 24, KID = 25;
+const BRIDE = 37, GROOM = 38, GRAN = 32, RIKU = 33, SAMSU = 31, HUNTER = 24, KID = 25;
 /** People of the islands who have no name in the story. */
 const FOLK = [16, 17, 34, 18, 19, 35, 20, 21], REEF = [35, 26, 34, 16, 28, 21, 35, 18, 27, RIKU];
 /** A half circle that is open toward the viewer. */
@@ -242,8 +245,8 @@ const EXTRA: Record<string, (c: Pick<Ctx, "m">) => Shot> = {
   "ash:noon:hamid": ({ m }) => ({ at: [m.a + 3, m.b - 0.4], hour: 13, ash: 1, cast: [["hamid", m.a + 2.9, m.b - 1.2, { dir: 4, lamp: true }], [27, m.a + 4.2, m.b + 0.6, { dir: 5 }]], sound: "drum" }),
   "ash:board:daeng": () => ({ at: [46.8, 109.6], hour: 13, ash: 1, cast: [["daeng", 46.2, 108.6, { dir: 0, hold: "book", lamp: true }], ["me", 47.6, 107.6, { dir: 3 }]], boats: [{ a: 46.5, b: 116.6, dir: 2, lamp: true, load: true }] }),
   "ash:winter:laila": () => ({ at: [62.4, 68.8], hour: 19, ash: 0.45, sky: "snow", props: [["campfire", 62.4, 69]], cast: [["laila", 63.6, 70.2, { dir: 4 }], ...crowd(REFUGE, HALL, 2.6, { sit: 3 })] }),
-  "four:wed:laila": ({ m }) => guests(m, {}, [["naya", m.a + 3.9, m.b + 0.7, { dir: 0 }], ["laila", m.a + 4.6, m.b + 1.6, { dir: 5 }], ["udin", m.a + 3.9, m.b - 0.7, { dir: 1 }]]),
-  "four:wed:ren": ({ m }) => guests(m, {}, [["ren", m.a + 4.2, m.b + 0.2, { dir: 0 }], ["naya", m.a + 3.4, m.b + 1.2, { dir: 0 }], ["udin", m.a + 3.4, m.b - 0.8, { dir: 0 }]]),
+  "four:wed:laila": ({ m }) => guests(m, {}, [[BRIDE, m.a + 4.9, m.b + 0.7, { dir: 0 }], ["laila", m.a + 5.2, m.b + 1.9, { dir: 5 }], [GROOM, m.a + 4.6, m.b - 0.9, { dir: 0 }]]),
+  "four:wed:ren": ({ m }) => guests(m, {}, [["ren", m.a + 5.2, m.b + 0.3, { dir: 4 }], [BRIDE, m.a + 4.9, m.b + 0.7, { dir: 0 }], [GROOM, m.a + 4.6, m.b - 0.9, { dir: 0 }]]),
   "four:eid:daeng": () => ({ at: [48, 113.6], hour: 7.4, wide: true, boats: [{ a: 46.5, b: 117, dir: 6 }, { a: 51, b: 117.4, dir: 6 }, { a: 42, b: 117.6, dir: 6 }, { a: 55.6, b: 116.6, dir: 6, small: true }, { a: 59.6, b: 117, dir: 6, small: true }, { a: 48.6, b: 121.6, dir: 6 }, { a: 44, b: 122, dir: 6 }], cast: [["daeng", 46.4, 112, { dir: 2, hold: "book" }]] }),
 };
 /** Consequences that are told before a scene begins, by the answer that caused them. */
@@ -391,31 +394,31 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
 // --- four seasons ------------------------------------------------------------------------------------------------
 const school = (m: Ctx["m"], more: Partial<Shot> = {}): Shot => ({ at: [m.a + 3.4, m.b], hour: 10, sky: "clear", props: [["bench", m.a + 3.6, m.b + 2, 0, 0]], cast: [[25, m.a + 3, m.b - 1.4, { dir: 0, sit: 4 }], [26, m.a + 3, m.b - 0.6, { dir: 0, sit: 4 }], [27, m.a + 3, m.b + 0.4, { dir: 0, sit: 4 }], [28, m.a + 3, m.b + 1.2, { dir: 0, sit: 4 }], [SAMSU, m.a + 3.8, m.b + 2.6, { dir: 1, sit: 7 }]], ...more });
 const FEAST: Who[] = ["mika", "haru", "jiro", "kenji", "sayo", "isamu", "salim", "goro", "nami", "yuki", "ren", "rahman", "siti", 17, 34, 26, 35, 16];
-const guests = (m: Ctx["m"], more: Partial<Shot> = {}, front: Actor[] = []): Shot => ({ at: [m.a + 4.6, m.b + 0.4], cast: [...front, ...FEAST.filter((w) => !front.some((f) => f[0] === w)).map((w, i): Actor => [w, m.a + 5 + (i % 4) * 1.1 + Math.abs(i / 4 - 2) * 0.2, m.b - 3.4 + Math.floor(i / 4) * 1.7 + (i % 2) * 0.4, { dir: 4 }])], ...more });
-const woods: [number, number] = [41, 61.4];
+const guests = (m: Ctx["m"], more: Partial<Shot> = {}, front: Actor[] = []): Shot => ({ at: [m.a + 4.6, m.b + 0.4], cast: [...front, ...FEAST.filter((w) => !front.some((f) => f[0] === w)).map((w, i): Actor => [w, m.a + 6.2 + (i % 4) * 1.1 + Math.abs(i / 4 - 2) * 0.2, m.b - 3.4 + Math.floor(i / 4) * 1.7 + (i % 2) * 0.4, { dir: 4 }])], ...more });
+const woods: [number, number] = [WOODS.a, WOODS.b], near: Actor = ["me", WOODS.a + 3.6, WOODS.b + 0.9, { dir: 4 }];
 const FOUR: Record<string, (c: Ctx) => Pages> = {
   cloud: ({ m }) => [school(m), 0, 0, school(m, { cast: [...school(m).cast!, ["hamid", m.a + 4.8, m.b + 1.6, { dir: 3 }]] }), 0, { at: [46.8, 109.6], hour: 18, memory: true, cast: [["naya", 46.5, 111.6, { to: [46.5, 108], pace: 8 }], ["haru", 46.8, 106.6, { dir: 2 }]], props: [["boxes", 47.8, 109], ["boxes", 48.6, 107.6]] }],
   naya: ({ m }) => [two("naya", m.a + 4.4, m.b + 0.6), 0, school(m, { cast: [...school(m).cast!, ["naya", m.a + 5, m.b + 0.6, { dir: 4 }]] }), two("naya", m.a + 4.4, m.b + 0.6)],
   ask: ({ s }) => { const t = (s.four.picks.teacher ?? "isamu") as FourPick & PersonId; return ({ udin: [two(t, 206.6, 97), { at: [206.6, 97], memory: true, props: [["cart", 206.4, 97]], cast: [["udin", 206.6, 98, { dir: 1, sit: 7 }]] }, two(t, 206.6, 97), 0], ren: [two(t, 87, 161), 0, 0, 0], isamu: [two(t, 150, 131.6), { at: [150, 131.6], hour: 21, memory: true, cast: [["isamu", 150, 131.6, { dir: 1, sit: 4 }]] }, two(t, 150, 131.6), 0] } as Record<string, Pages>)[t] ?? [two(t, 150, 131.6), 0, 0, 0]; },
-  night: ({ m, s, from }) => { const t = (s.four.picks.teacher ?? "isamu") as PersonId, kids = school(m).cast!.slice(0, 4), dark: Shot = { at: [m.a + 3.6, m.b], hour: 21, cast: [...kids, [SAMSU, m.a + 3.9, m.b + 0.1, { dir: 0, sit: 4 }], ["naya", m.a + 5, m.b, { dir: 4 }], [t, m.a + 4.6, m.b - 1.8, { dir: 3, sit: 4 }], ["me", m.a + 5.2, m.b + 1.6, { dir: 4 }]] }; return from.map((_f, i): Shot | 0 => (i === 0 ? { ...dark, props: [["paperLantern", m.a + 4.4, m.b + 0.6]] } : i === 1 ? dark : i === from.length - 1 ? { at: [49, 72.6], hour: 21.6, cast: [["me", 48.6, 69.4, { to: [48.4, 76], pace: 6 }], [SAMSU, 49.1, 69.4, { to: [48.9, 76], pace: 6, ...(s.four.picks.dark === "lamp" ? { lamp: true as const } : {}) }]] } : 0)); },
+  night: ({ m, s, from }) => { const t = (s.four.picks.teacher ?? "isamu") as PersonId, kids = school(m).cast!.slice(0, 4), dark: Shot = { at: [m.a + 3.6, m.b], hour: 21, sky: "clear", out: true, cast: [...kids, [SAMSU, m.a + 3.9, m.b + 0.1, { dir: 0, sit: 4 }], ["naya", m.a + 5, m.b, { dir: 4 }], [t, m.a + 4.6, m.b - 1.8, { dir: 3, sit: 4 }], ["me", m.a + 5.2, m.b + 1.6, { dir: 4 }]] }; return from.map((_f, i): Shot | 0 => (i === 0 ? { ...dark, out: undefined, props: [["paperLantern", m.a + 4.4, m.b + 0.6]] } : i === 1 ? dark : i === 3 ? { ...dark, stars: true, cast: ([25, 26, SAMSU, 27, 28, "naya", t, "me"] as Who[]).map((w, k): Actor => [w, m.a + 3.4 + k * 0.45, m.b + 5.6 - k * 0.45, { dir: 5 }]) } : i === from.length - 1 ? { at: [49, 72.6], hour: 21.6, sky: "clear", cast: [["me", 48.6, 69.4, { to: [48.4, 76], pace: 6 }], [SAMSU, 49.1, 69.4, { to: [48.9, 76], pace: 6, ...(s.four.picks.dark === "lamp" ? { lamp: true as const } : {}) }]] } : 0)); },
   after: ({ m }) => [school(m), school(m, { cast: [...school(m).cast!.slice(0, 4), [SAMSU, m.a + 4.8, m.b + 1, { dir: 1 }], ["naya", m.a + 5, m.b - 0.8, { dir: 3 }]] }), 0, { at: [m.a + 4.4, m.b + 0.6], cast: [["naya", m.a + 4, m.b + 0.2, { dir: 1 }], ["hamid", m.a + 5, m.b - 0.6, { dir: 2 }], ["me", m.a + 5.4, m.b + 1.4, { dir: 5 }]], props: [["book", m.a + 4.8, m.b + 0.6]] }, 0],
   rows: () => [
-    { at: [64.6, 91], cast: [["mika", 64.4, 90.6, { dir: 0 }], ["me", 64.4, 92, { dir: 7 }], ["haru", 64.4, 89.2, { dir: 1 }]] },
-    { at: woods, hour: 18, memory: true, cast: [["deer", woods[0], woods[1], { dir: 1 }]] },
-    { at: [64.6, 91], cast: [["mika", 64.4, 90.6, { dir: 1 }], ["haru", 64.4, 89.4, { dir: 2 }], ["hamid", 64.4, 93, { dir: 6 }], ["me", 64.4, 92, { dir: 7 }], [HUNTER, 64.4, 94, { dir: 6 }], [HUNTER, 64.4, 95, { dir: 6 }]] }, 0, 0, 0],
+    { at: [64.6, 91], eaten: true, cast: [["mika", 64.4, 90.6, { dir: 0 }], ["me", 64.4, 92, { dir: 7 }], ["haru", 64.4, 89.2, { dir: 1 }]] },
+    { at: woods, hour: 18, memory: true, cast: [["deer", woods[0] - 0.8, woods[1] + 0.8, { dir: 7 }]] },
+    { at: [64.6, 91], eaten: true, cast: [["mika", 64.4, 90.6, { dir: 1 }], ["haru", 64.4, 89.4, { dir: 2 }], ["hamid", 64.4, 93, { dir: 6 }], ["me", 64.4, 92, { dir: 7 }], [HUNTER, 64.4, 94, { dir: 6 }], [HUNTER, 64.4, 95, { dir: 6 }]] }, 0, 0, 0],
   deer: () => [
-    { at: woods, hour: 17.6, cast: [["deer", woods[0], woods[1], { dir: 1 }], ["me", 44.4, 61.6, { dir: 4 }]] }, 0,
-    { at: woods, hour: 17.6, cast: [["deer", woods[0], woods[1], { dir: 1 }], ["fawn", woods[0] + 1, woods[1] + 0.6, { dir: 1, to: [woods[0] + 1.8, woods[1] + 1.6], pace: 5 }], ["me", 44.4, 61.6, { dir: 4 }]] }, 0],
-  law: () => [{ at: [64.6, 91], cast: [["mika", 64.4, 90.6, { dir: 1 }], ["me", 64.4, 92.2, { dir: 6 }]] }, { at: [64.6, 91], cast: [["mika", 64.4, 90.6, { dir: 1, sit: 4 }], ["me", 64.4, 92.2, { dir: 6 }]] }, { at: YARD, memory: true, props: [["book", YARD[0] + 0.6, YARD[1]]] }, { at: [64.6, 91], cast: [["mika", 64.4, 90.6, { dir: 1, sit: 4 }], ["me", 64.4, 92.2, { dir: 6 }], [HUNTER, 64.4, 94, { dir: 6 }], [27, 64.4, 95, { dir: 6 }]] }, 0],
-  edge: () => { const eve: Shot = { at: [66.4, 87.4], hour: 17.8, cast: [["mika", 64.4, 90.6, { dir: 7 }], ["me", 64.4, 91.8, { dir: 7 }], ["haru", 64.4, 93, { dir: 7 }]] }; return [eve, { ...eve, cast: [...eve.cast!, ["deer", 70, 83, { to: [67, 85.6], pace: 7 }], ["stag", 73, 85.6, { to: [69.6, 88.4], pace: 7 }], ["fawn", 69.4, 84.6, { to: [66, 86.8], pace: 8 }], ["deer", 74, 83.8, { to: [70.6, 86], pace: 7 }], [HUNTER, 63.6, 95, { dir: 7 }]] }, 0, 0]; },
+    { at: woods, hour: 17.6, cast: [["deer", woods[0] - 0.8, woods[1] + 0.8, { dir: 7 }], near] }, 0,
+    { at: woods, hour: 17.6, cast: [["deer", woods[0] - 0.8, woods[1] + 0.8, { dir: 7 }], ["fawn", woods[0] - 0.4, woods[1] + 1.2, { to: [woods[0] + 0.9, woods[1] + 0.9], pace: 5 }], near] }, 0],
+  law: ({ s }) => [{ at: [64.6, 91], eaten: true, cast: [["mika", 64.4, 90.6, { dir: 1 }], ["me", 64.4, 92.2, { dir: 6 }]] }, { at: [64.6, 91], eaten: true, ...(s.people.mika.stage > 1 ? { props: [["fence", 63.6, 90.4, 0, 0]] as Shot["props"] } : {}), cast: [["mika", 64.4, 90.6, s.people.mika.stage > 1 ? { dir: 1, sit: 4, z: 8 } : { dir: 1, sit: 4 }], ["me", 64.4, 92.2, { dir: 6 }]] }, { at: YARD, memory: true, props: [["book", YARD[0] + 0.6, YARD[1]]] }, { at: [64.6, 91], eaten: true, cast: [["mika", 64.4, 90.6, { dir: 1, sit: 4 }], ["me", 64.4, 92.2, { dir: 6 }], [HUNTER, 64.4, 94, { dir: 6 }], [27, 64.4, 95, { dir: 6 }]] }, 0],
+  edge: () => { const eve: Shot = { at: [66.4, 87.4], hour: 17.8, cast: [["mika", 64.4, 90.6, { dir: 7 }], ["me", 64.4, 91.8, { dir: 7 }], ["haru", 64.4, 93, { dir: 7 }]] }; return [eve, { ...eve, cast: [...eve.cast!, ["deer", 70, 85, { to: [67, 87], pace: 7 }], ["fawn", 70, 86.4, { to: [66.4, 88.2], pace: 8 }], ["stag", 73.4, 87.4, { to: [69.2, 89.4], pace: 7 }], ["deer", 73, 83.4, { to: [69.4, 84.6], pace: 7 }], ["deer", 74, 85.4, { to: [70.6, 86.6], pace: 7 }], ["stag", 74, 91, { to: [70.8, 90.6], pace: 7 }], ["deer", 76, 86.6, { to: [72.4, 88], pace: 7 }], [HUNTER, 63.6, 95, { dir: 7 }]] }, 0, 0]; },
   rice: () => [{ at: [50, 72.8], cast: [["udin", 48.6, 72.6, { dir: 6 }], ["haru", 51, 74, { dir: 5 }], ["me", 52, 73.4, { dir: 4 }], ["jiro", 50, 75.4, { dir: 6 }]] }, 0, 0, { at: [46.6, 66.6], cast: [["naya", 46.4, 66.4, { dir: 1 }], [25, 45.6, 67.8, { dir: 0, sit: 4 }], ["haru", 48.4, 68, { dir: 5 }]] }],
   groom: () => [{ at: [206.6, 97], cast: [["udin", 206, 96.6, { dir: 1 }], ["buffalo", 204.6, 95.6, { dir: 0 }], ["buffalo", 208.4, 95.6, { dir: 3 }], ["me", 207.2, 97.8, { dir: 5 }]] }, { at: [215, 101], memory: true, cast: [["buffalo", 212, 100.6, { to: [219, 100.6], pace: 30 }], ["buffalo", 212, 101.6, { to: [219, 101.6], pace: 30 }], ["udin", 211.2, 101.1, { to: [218.2, 101.1], pace: 30, z: 4 }]] }, { at: [206.6, 97], cast: [["udin", 206, 96.6, { dir: 1 }], ["buffalo", 204.6, 95.6, { dir: 0 }], ["buffalo", 208.4, 95.6, { dir: 3 }], ["me", 207.2, 97.8, { dir: 5 }]] }, 0],
   aunt: () => [two("siti", ...BARN), { at: [205, 103.6], hour: 9, memory: true, cast: row([22, 34, 35, 26, 16, 21], 204, 99, 0.1, 1.2, { dir: 6, to: [204.6, 98], pace: 6, hold: "sacks" }), sound: "drum" }, { at: HALL, hour: 16, memory: true, props: [["longTable", 62.4, 68.8]], cast: [...row([17, 34, "jiro", 19], 61, 67.6, 1.1, 0, { dir: 2, sit: 4 }), ...row([20, 22, 18], 61.4, 70.2, 1.1, 0, { dir: 6, sit: 4 })] }, two("siti", ...BARN)],
   yes: ({ m }) => [two("naya", m.a + 4.4, m.b + 0.6), { at: [206.6, 97], memory: true, cast: [["udin", 206.4, 97, { dir: 1 }], ["buffalo", 208, 96, { dir: 3 }]] }, { at: BEACH, memory: true, hour: 17, cast: row([22, 34, 35, 26], 52, 109.6, 1.3, 0.2, { dir: 0, to: [58, 110.6], pace: 6 }) }, two("naya", m.a + 4.4, m.b + 0.6)],
   dish: () => { const cook: Shot = { at: [58.8, 71.2], props: [["bigPot", 59.8, 71.4]], cast: [["nami", 58.8, 71, { dir: 0 }], ["me", 60.6, 72.4, { dir: 5 }]] }; return [cook, { at: POT, hour: 17, ash: 0.45, memory: true, props: [["bigPot", 51.8, 90]], cast: [["nami", 51, 89.6, { dir: 0 }], ...crowd(REFUGE, POT, 2.6, { sit: 3 })] }, cook]; },
   wed: ({ m }) => {
-    const pair: Actor[] = [["naya", m.a + 3.9, m.b + 0.7, { dir: 6 }], ["udin", m.a + 3.9, m.b - 0.7, { dir: 2 }], ["hamid", m.a + 3, m.b, { dir: 0 }]];
-    return [{ at: [48.4, 100], wide: true, hour: 9, cast: [...row(["siti", "salim", 22, "goro", 34, 35, "isamu", 16, 21, 26], 47, 97, -0.1, 1.05, { dir: 6, to: [47.8, 96], pace: 8, hold: "sacks" }), ["buffalo", 48.6, 98, { to: [49.4, 95], pace: 8 }], ["buffalo", 48.4, 100.4, { to: [49.2, 97.4], pace: 8 }]], petals: true, sound: "drum" },
+    const pair: Actor[] = [[BRIDE, m.a + 4.9, m.b + 0.7, { dir: 0 }], [GROOM, m.a + 4.6, m.b - 0.9, { dir: 0 }], ["hamid", m.a + 3.1, m.b + 0.1, { dir: 0 }]];
+    return [{ at: [47, 97.6], hour: 9, cast: [...row(["siti", "salim", 22, "goro", 34, 35, "isamu", 16, 21, 26], 47.4, 93.6, -0.12, 1.05, { dir: 6, hold: "sacks" }).map(([w, a, b, act]): Actor => [w, a, b, { ...act, to: [a + 0.1, b - 2.4], pace: 8 }]), ["buffalo", 45.6, 98.6, { to: [45.9, 95.6], pace: 8, look: 1 }], ["buffalo", 45.4, 101.6, { to: [45.7, 98.6], pace: 8, look: 1 }]], petals: true, sound: "drum" },
       guests(m, { props: [["longTable", m.a + 5.4, m.b + 5, 0, 0]] }, pair), guests(m, {}, pair), 0, { ...guests(m, { props: [["book", m.a + 4.4, m.b - 1.8]] }, [...pair, ["rahman", m.a + 4, m.b - 2.4, { dir: 0 }]]) }, 0, guests(m, { petals: true, sound: "catch" }, [...pair, ["sayo", m.a + 5.2, m.b + 0.4, { dir: 4, hold: "umbrella" }]])];
   },
   moon: ({ m }) => [{ at: [m.a + 4, m.b + 0.6], hour: 18, cast: [["hamid", m.a + 3.8, m.b + 0.2, { dir: 1 }], ["naya", m.a + 5.4, m.b + 0.4, { dir: 4 }], ["me", m.a + 4.8, m.b + 1.8, { dir: 5 }]] }, 0, 0, { at: [136, 59], hour: 18.6, memory: true, cast: [["salim", 136, 59, { dir: 4 }]] }],

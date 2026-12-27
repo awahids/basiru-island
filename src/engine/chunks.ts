@@ -52,6 +52,11 @@ export class Chunks {
     for (const s of this.workers) s.w.postMessage({ type: "tile", k, mat, level, fresh, shore } satisfies Ask);
   }
 
+  /** Rice that is gone for the story only. */
+  eat(eaten: Terrain["eaten"]): void {
+    this.terrain.eaten = eaten;
+    for (const s of this.workers) s.w.postMessage({ type: "eaten", eaten } satisfies Ask);
+  }
   /** World pixel rectangle on screen. Returns how much of it is drawn, 0..1. */
   update(x: number, y: number, w: number, h: number, budget: number, all = false): number {
     this.tick++;

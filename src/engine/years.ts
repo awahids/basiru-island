@@ -3,7 +3,7 @@ import { L } from "../lang";
 import { ashOn } from "./ash";
 import type { Meter } from "./rule";
 import type { PersonId, Story } from "./story";
-import { ask, one, p } from "./script";
+import { ask, one, p, later } from "./script";
 import type { Page } from "./tale";
 
 /** Part five: the years after the four seasons. The calendar only goes forward; nothing that has happened comes again. A year of guests, a year without rain, a year to hand the island on, and then one small thing each spring until there is nothing left to tell.
@@ -343,10 +343,11 @@ const AIMS: Partial<Record<YearStep, string>> = {
 };
 const BRING: Record<string, string> = { back: L("Bring Old Jiro 12 food from the store, to buy the beach back", "Bawakan Pak Jiro 12 pangan dari Gudang, untuk membeli kembali pantai"), share: L("Bring Old Jiro 10 wood for racks on wheels", "Bawakan Pak Jiro 10 kayu untuk rak beroda"), keep: L("Bring Kenji 6 wood and 8 stone for the gate", "Bawakan Kenji 6 kayu dan 8 batu untuk gerbang") };
 const CISTERN = L("Bring Kenji 12 stone for the rain box", "Bawakan Kenji 12 batu untuk kotak hujan"), THIRD: Record<string, string> = { aoi: L("Ask Aoi if she would lead", "Tanya Aoi apakah dia mau memimpin"), kenji: L("Ask Kenji if he would lead", "Tanya Kenji apakah dia mau memimpin") };
-/** What the story asks for now, or null while it only waits. */
+/** What the story asks for now, or what it waits for. */
 export function yearAim(s: Pick<Story, "years" | "four" | "ash" | "rule">): string | null {
   if (!yearsMay(s) || ashOn(s)) return null;
-  const { at, picks } = s.years;
+  const { at, picks } = s.years, c = yearCue(s);
+  if (c && ("wait" in c.by || "spring" in c.by)) return "wait" in c.by ? later(SETTING[c.scene]?.season, c.by.from) : L("Next part: the coming spring. Wait on the home island", "Babak berikutnya: musim semi tahun depan. Tunggu di pulau asal");
   return at === "racks" ? BRING[picks.beach ?? "share"] : at === "cistern" ? CISTERN : at === "third" ? THIRD[third(s)] : AIMS[at] ?? null;
 }
 /** The answers so far, for the journal. */

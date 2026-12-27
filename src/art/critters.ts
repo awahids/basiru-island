@@ -44,7 +44,7 @@ function hat(ca: number, cb: number, z0: number, r: number, tall: number): Solid
 export const DIRECTIONS = 8;
 export const WALK_FRAMES = 4;
 /** Frame 0 stands; 1..4 are the walk. */
-type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[]; /** A headscarf instead of hair. */ veil?: number[]; /** A flat cap. */ cap?: number[] };
+type Outfit = { coat: number[]; legs: number[]; scarf: number[] | null; hat: boolean; hair: number[]; /** A headscarf instead of hair. */ veil?: number[]; /** A flat cap. */ cap?: number[]; /** Gold on the head, for a wedding. */ crown?: true };
 /** 0 is the player; the others are the people of the village. */
 export const OUTFITS: Outfit[] = [
   { coat: R.roof, legs: R.stone, scarf: R.lacquer, hat: true, hair: R.bark },
@@ -81,7 +81,7 @@ export const OUTFITS: Outfit[] = [
   { coat: R.sakura, legs: R.maple, scarf: null, hat: false, hair: R.bark, veil: R.sakura },
   // 29 the keeper of the musala, 30 the teacher, 31 Samsu.
   { coat: R.plaster, legs: R.conifer, scarf: null, hat: false, hair: R.plaster, cap: R.roof },
-  { coat: R.water, legs: R.roof, scarf: null, hat: false, hair: R.bark, veil: R.plaster },
+  { coat: R.sand, legs: R.roof, scarf: null, hat: false, hair: R.bark, veil: R.water },
   { coat: R.maple, legs: R.roof, scarf: null, hat: false, hair: R.bark },
   // 32 on: only in scenes. Haru's grandmother, Riku, and two who have no name.
   { coat: [R.roof[1], R.sakura[0], R.sakura[1], R.sakura[2]], legs: R.stone, scarf: R.plaster, hat: false, hair: R.plaster },
@@ -90,6 +90,9 @@ export const OUTFITS: Outfit[] = [
   { coat: R.stone, legs: R.bark, scarf: R.sand, hat: false, hair: R.bark },
   // 36 the sailors, in striped blue and white with a red cap.
   { coat: R.plaster, legs: R.water, scarf: R.water, hat: false, hair: R.bark, cap: R.lacquer },
+  // 37 the bride and 38 the groom, in red and gold.
+  { coat: R.paper, legs: R.lacquer, scarf: null, hat: false, hair: R.bark, veil: R.lacquer, crown: true },
+  { coat: R.paper, legs: R.lacquer, scarf: R.lacquer, hat: false, hair: R.bark, cap: R.lacquer, crown: true },
 ];
 export const SAILOR = 36, HUNTER = 24, KID = 25, KIDS = 4, SAMSU = 31;
 const globe = egg;
@@ -112,6 +115,7 @@ export function villagerSprite(dir: number, frame: number, who = 0): Sprite {
     ...(o.veil ? [egg(...at(-0.9, 0), 14.9 + bob, 3.4, 3.3, pick(o.veil)), egg(...at(-0.5, 0), 11.2 + bob, 3.3, 2.2, pick(o.veil))] : [egg(...at(-0.8, 0), 14.6 + bob, 3, 3, hair, -1)]),
     ...(o.veil ? [] : o.cap ? [box(-2.7, 2.7, -2.7, 2.7, 16 + bob, 19.2 + bob, (_a, _b, _z, f) => pick(o.cap!)[f === "top" ? 3 : f === "left" ? 2 : 1])] : o.hat ? [hat(-fa * 0.4, -fb * 0.4, 16.2 + bob, 4.9, 3.4)] : [egg(...at(-0.5, 0), 16 + bob, 3.1, 2, hair, -1), egg(...at(-2.6, 0), 17.4 + bob, 1.4, 1.5, hair, -1)]),
   ];
+  if (o.crown) for (const [f, s] of [[0.6, 0], [0, 1.7], [0, -1.7]]) solids.push(egg(...at(f, s), 19.6 + bob - Math.abs(s) * 0.5, 0.9, 2, pick(R.paper), -1));
   // Eyes sit low under the brim so they show in this steep view.
   for (const s of [1.25, -1.25]) { const [x, y] = at(3.1, s); solids.push(egg(x, y, 13.3 + bob, 0.62, 0.9, [bark[0], bark[0], bark[0], bark[0], bark[0]])); }
   const s = render(solids, 26, 36, 13, 29);
@@ -226,7 +230,7 @@ export function boltSprite(variant: number): Sprite {
   return { bmp, ax: foot, ay: h - 3 };
 }
 
-/** A water buffalo around (0, cb), facing `turn` (radians from +a). Design 1 is a pale one. */
+/** A water buffalo around (0, cb), facing `turn` (radians from +a). Design 1 is a pale one; 2 and 3 are the same two with ribbons. */
 function buffaloParts(cb: number, turn: number, variant: number, stride: number, eat = false): Solid[] {
   const hide = variant % 2 ? [R.plaster[0], R.plaster[1], R.plaster[2], R.plaster[3], R.plaster[3]] : [R.roof[0], R.stone[0], R.stone[1], R.stone[1], R.stone[2]], horn = [R.wood[2], R.wood[3], R.sand[2], R.sand[3], R.sand[3]];
   const e = (a: number, b: number, z: number, r: number, rz: number, ramp = hide, bias = 0) => egg(a * c - b * s, cb + a * s + b * c, z, r, rz, ramp, bias), c = Math.cos(turn), s = Math.sin(turn), low = eat ? 7.6 : 0, up = Math.abs(stride) * 1.2;
@@ -237,6 +241,7 @@ function buffaloParts(cb: number, turn: number, variant: number, stride: number,
     ...(eat ? [e(9.4, 0, 8, 3, 3.2)] : []), e(11.5, 0, 11.5 + up - low, 3.3, 3.2), e(14.2, 0, 9.8 + up - low, 2.2, 2, hide, -1),
     ...[-1, 1].flatMap((k) => [e(11, k * 3, 14.2 + up - low, 1.2, 1.2, horn), e(9.4, k * 4.6, 15.2 + up - low, 1.1, 1.1, horn), e(7.4, k * 5.2, 16.4 + up - low, 0.9, 1, horn)]),
     e(-11.2, 0, 8 + up, 0.9, 3.4, hide, -1),
+    ...(variant > 1 ? [e(8.6, 0, 12.6 + up - low, 1.5, 4.4, R.lacquer, 1), ...[-1, 1].flatMap((k) => [e(9.4, k * 4.6, 17 + up - low, 1.5, 1.5, R.lacquer, 1), e(8.4, k * 5.6, 12.6 + up - low, 0.9, 3, R.lacquer)])] : []),
   ];
 }
 export const buffaloSolids = (variant: number): Solid[] => buffaloParts(0, 0, variant, 0);

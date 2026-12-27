@@ -1,5 +1,6 @@
 import type { Season } from "../art/palette";
 import type { ItemId } from "../art/registry";
+import { t } from "../lang";
 import { JOBS_AT, TOP } from "./level";
 
 /** Hired hands. Each works in the open, eats from the shared store and is paid at the end of the day, or rests. */
@@ -134,6 +135,7 @@ export function build(c: Crew, open: WorkId | null, n: number): { crew: Crew; st
   return { crew: { ...c, wood: Math.max(0, c.wood - steps * wood), stone: Math.max(0, c.stone - steps * stone), works: { ...c.works, [open]: done + steps } }, steps };
 }
 
+const KINDS = { food: "Food", wood: "Wood", stone: "Stone" } as const;
 /** Is there anything for this job to do now? Otherwise its hands rest, and are not paid. */
 export function idle(j: JobId, c: Crew, s: Site): Note | "none" | null {
   const cap = room(s), full = (what: "food" | "wood" | "stone") => c[what] >= cap - 0.5;
@@ -145,6 +147,8 @@ export function idle(j: JobId, c: Crew, s: Site): Note | "none" | null {
   return c.food < 1 && !["fisher", "farmer", "hunter"].includes(j) ? "hungry" : null;
 }
 export type Note = "tools" | "hungry" | "unpaid" | "bare" | "scarce" | "full" | "done";
+/** Says what there is no more room for. */
+export const brimText = (c: Crew, s: Site, what: readonly (keyof typeof KINDS)[] = (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((g) => c[g] >= room(s) - 0.5)): string => t("No more room in the store for: {what}", { what: what.map((g) => t(KINDS[g]).toLowerCase()).join(", ") }) + (what.includes("food") ? `. ${t("What is left over goes to the families")}` : "");
 /** One working day. Whoever has nothing to do, nothing to eat or no pay rests, and costs nothing. */
 export function workday(c: Crew, coins: number, s: Site): { crew: Crew; coins: number; notes: Note[] } {
   let crew: Crew = { ...c, skill: { ...c.skill }, tools: { ...c.tools }, wear: { ...c.wear }, cut: Object.fromEntries(Object.entries(c.cut).filter(([, d]) => c.day + 1 - d < GROWN)), day: c.day + 1, helped: false }, purse = coins;

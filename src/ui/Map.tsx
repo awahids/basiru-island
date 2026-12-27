@@ -59,7 +59,10 @@ export function BigMap({ close }: { close: () => void }) {
   const act = useStore((s) => s.act), owned = useStore((s) => s.story.boat), [sailing] = useState(() => !!act?.where().sailing);
   return (
     <section className="glass panel map" id="map" aria-label={t("Map")}>
-      <div className="chart" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = X0 + ((e.clientX - r.left) / r.width) * W, y = Y0 + ((e.clientY - r.top) / r.height) * H; act?.look({ a: y + x / 2, b: y - x / 2 }); }}>
+      <div className="chart" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), x = X0 + ((e.clientX - r.left) / r.width) * W, y = Y0 + ((e.clientY - r.top) / r.height) * H, a = y + x / 2, b = y - x / 2;
+        // At sea the whole picture of an island leads there, not only its name.
+        const near = PLACES.map((p, i) => ({ i, d: Math.hypot(p.a - a, p.b - b) })).sort((p, q) => p.d - q.d)[0];
+        if (sailing) { if (near.d < 60) { act?.sail(near.i); close(); } } else act?.look({ a, b }); }}>
         <Picture />
         {PLACES.map((p, i) => <button key={p.name} style={at(p)} onClick={(e) => { e.stopPropagation(); if (sailing) act?.sail(i); else act?.look("see" in p && act.where().view.w < 1500 ? p.see : p); close(); }}>{t(p.name)}</button>)}
       </div>

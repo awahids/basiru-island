@@ -5,12 +5,14 @@ import type { World } from "./world";
 /** Draws ground pieces off the main thread, from its own copy of the tiles. */
 export type Ask =
   | { type: "world"; world: Omit<World, "props"> }
+  | { type: "eaten"; eaten: Terrain["eaten"] }
   | { type: "tile"; k: number; mat: number; level: number; fresh: number; shore: boolean }
   | { type: "bake"; key: string; cx: number; cy: number };
 
 let terrain: Terrain | null = null;
 self.onmessage = ({ data }: MessageEvent<Ask>) => {
   if (data.type === "world") terrain = new Terrain({ ...data.world, props: new Map() });
+  else if (data.type === "eaten") terrain!.eaten = data.eaten;
   else if (data.type === "tile") {
     const n = terrain!.world.size;
     setTile(terrain!.world, data.k, data);

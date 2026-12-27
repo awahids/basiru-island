@@ -312,3 +312,12 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - A red sign is a piece of the story, also while somebody waits for something to be brought (`awaits`).
 - After a cast the key stays with the fish until the player walks away, and does nothing for a second (`angler`, `dry`).
 - `npm run check` fails if a boat of the stage begins or ends on land.
+
+## Four seasons, looked at once more
+
+- While the story only waits, the goal says for what: `later` in `script.ts`, used by `fourAim` and `yearAim`. It is never empty before the last page.
+- `WOODS` is the clearing where the last deer lives and is seen; `EATEN` are the 19 rows she took, which stay gone until the woods have a law (`Terrain.eaten`, also told to the bake workers).
+- Seven deer: the doe, her fawn, and five from behind the mountain. Only the first two are about until the evening at the field.
+- Whoever has a piece of the story stands still (`tells`). A tap on somebody makes them wait and speaks to them on arrival (`called`). There is no race while Udin has something to say.
+- The map marks places too (`fourSpot`), and at sea the whole picture of an island leads there. On a long course the boat is twice as fast.
+- A full store says of what, and food that no longer fits goes to the families.
