@@ -14,7 +14,7 @@ export function LevelPill({ on, onClick }: { on: boolean; onClick: () => void })
 export function LevelPanel() {
   const story = useStore((s) => s.story), { level } = story, have = total(story), next = STEPS[level];
   return (
-    <section className="glass panel bag crew level" id="level" aria-label={t("Level of the island")}>
+    <section className="panel bag crew level" id="level" aria-label={t("Level of the island")}>
       <h2>{t("Level {n}", { n: level })} <small>{next === undefined ? t("Everything is open") : t("{n} of {all} points", { n: Math.min(have, next), all: next })}</small></h2>
       {next !== undefined && <i className="bar"><b style={{ width: `${Math.min(100, (Math.max(0, have - STEPS[level - 1]) / (next - STEPS[level - 1])) * 100)}%` }} /></i>}
       <ol className="levels">{STEPS.map((_, i) => i + 1).map((n) => {

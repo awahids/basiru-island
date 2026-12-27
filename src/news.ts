@@ -1,0 +1,52 @@
+import { L } from "./lang";
+
+/** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
+ *  Major: a new era, or old saves cannot come along. Minor: a new story, island or feature. Patch: repairs. `npm run check` compares this with package.json and CHANGELOG.md. */
+export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "1.1.0", date: "2026-12-27", lines: [
+    L("The game can be installed, and also opens without a connection.", "Game bisa dipasang sebagai aplikasi, dan tetap terbuka tanpa internet."),
+    L("Tidier screen: five named buttons below, the map top right, and one place for everything about the island.", "Layar lebih rapi: lima tombol bernama di bawah, peta di kanan atas, dan satu tempat untuk semua urusan pulau."),
+    L("Building has its own bar with eraser, undo and redo. Tap Done to go back to the story.", "Membangun punya baris alat sendiri: hapus, urung, dan ulang. Ketuk Selesai untuk kembali ke cerita."),
+    L("A phone on its side shows more of the island.", "HP yang dimiringkan menampilkan lebih banyak pulau."),
+  ] },
+  { v: "1.0.2", date: "2026-12-27", lines: [
+    L("Four seasons: the fawn can be seen, the lamps go out for the lesson in the dark, and bride and groom wear red and gold.", "Empat musim: anak rusa terlihat, lampu padam saat pelajaran gelap, dan pengantin memakai merah emas."),
+    L("While the story waits, the goal says for which season.", "Saat cerita menunggu, tujuannya menyebut musim apa."),
+    L("Boats are twice as fast on long trips.", "Perahu dua kali lebih cepat di perjalanan jauh."),
+  ] },
+  { v: "1.0.1", date: "2026-12-27", lines: [
+    L("The ash year: Baramaya stays grey until the first green, and smoke stands over the mountain.", "Tahun Abu: Baramaya tetap kelabu sampai tunas pertama, dan asap berdiri di atas gunung."),
+    L("Escape skips a scene only when pressed twice.", "Esc baru melewati adegan setelah ditekan dua kali."),
+  ] },
+  { v: "1.0.0", date: "2026-12-26", lines: [
+    L("Five islands with one story, from the first letter to the years after.", "Lima pulau dengan satu cerita, dari surat pertama sampai tahun-tahun sesudahnya."),
+    L("Levels, hands, a shared store and a goods harbour.", "Level, pekerja, gudang bersama, dan pelabuhan barang."),
+  ] },
+];
+export const VERSION = NEWS[0].v;
+
+const SEEN = "basiru-news";
+/** Has this player not seen the news yet? Somebody who has only just begun has nothing to compare it with. */
+export function unread(begun: boolean): boolean {
+  try {
+    const seen = localStorage.getItem(SEEN);
+    if (!seen && !begun) markRead();
+    return begun && seen !== VERSION;
+  } catch { return false; }
+}
+export const markRead = (): void => { try { localStorage.setItem(SEEN, VERSION); } catch { /* not kept */ } };
+
+/** Calls back once when the server has another version than this page. Looks when the player comes back to it, at most every ten minutes. */
+export function watchVersion(found: () => void): () => void {
+  // The one-file build has no server of its own.
+  if (process.env.NODE_ENV !== "production" || !document.querySelector('link[rel="manifest"]')) return () => {};
+  let last = Date.now(), done = false;
+  const look = async () => {
+    if (done || document.hidden || Date.now() - last < 6e5) return;
+    last = Date.now();
+    try { const r = await fetch("/version.txt", { cache: "no-store" }), v = r.ok ? (await r.text()).trim() : ""; if (/^\d+\.\d+\.\d+$/.test(v) && v !== VERSION && !done) { done = true; found(); } } catch { /* no connection */ }
+  };
+  const i = setInterval(() => void look(), 6e4), now = () => void look();
+  document.addEventListener("visibilitychange", now);
+  return () => { done = true; clearInterval(i); document.removeEventListener("visibilitychange", now); };
+}

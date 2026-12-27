@@ -1,0 +1,59 @@
+# Changelog
+
+What changes in Basiru Island, newest first, after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Three numbers: the first for a new era or when old saves cannot come along, the second for new stories, islands and features, the third for repairs. Players read a shorter version in the menu (`src/news.ts`); `npm run check` fails when the two and `package.json` disagree.
+
+Versions before 1.1.0 were numbered afterwards, from the history of the repository.
+
+## [1.1.0] - 2026-12-27
+
+### Added
+- The game can be installed on phones and computers, opens without a connection, and explains how under Menu.
+- Version numbers, this file, "what is new" in the menu with a dot until it is read, and a notice when a newer version is online.
+- A switch for the small map, and zoom in the menu.
+
+### Changed
+- Five named buttons below: Build, Bag, Island, Time, Menu. Crew, store, harbour, council and level are tabs of Island; journal and bag are tabs of Bag.
+- Building has its own bar with eraser, undo, redo and Done. The story waits until Done.
+- The small map sits top right, and nothing lies over it. The zoom buttons are only shown with a mouse.
+- Every panel opens in the same sheet with a name, a way out and a darker ground. On a phone on its side it stands beside the island, and Android's back button closes it.
+- The menu is sorted: account, sound and picture, install, news, and what cannot be undone last.
+
+### Fixed
+- Gaps between the buttons top left no longer swallow taps.
+- An open page can still load its parts after a new version went online.
+
+## [1.0.2] - 2026-12-27
+
+### Changed
+- Four seasons: the last deer lives in a clearing, the eaten rice is gone, lamps go out and stars come out for the lesson in the dark, bride and groom can be told apart, buffalo wear ribbons.
+- The goal says which season the story waits for. The map marks places too, and an island is reached by tapping its picture.
+- Boats are twice as fast on long courses. Whoever has something to tell stands still.
+
+### Fixed
+- The number of deer, a store that was full while food was short, and Naya's portrait.
+
+## [1.0.1] - 2026-12-27
+
+### Changed
+- The ash year: Baramaya stays grey until the first green, smoke stands over the mountain, ash can be seen in every season.
+- Escape skips a scene only when pressed twice.
+
+### Fixed
+- What the audit and two play tests found: stuck at the boat, seasons going back, favours undone, buffalo on the race course.
+
+## [1.0.0] - 2026-12-26
+
+### Added
+- Five islands with one story in five parts, every scene played on the island, in Indonesian and English.
+- Hired hands with homes and tools, a shared store, a goods harbour, levels.
+- Guests play for 30 minutes; a login with Google keeps one save per account.
+
+## [0.2.0] - 2026-12-25
+
+### Added
+- Leading the island for a year, Arunika and Baramaya, the ash year, four seasons, the musala, animals, congklak, the map.
+
+## [0.1.0] - 2026-12-24
+
+### Added
+- The first island: shrine, river, mountain, villagers, fishing and rice, building, weather and seasons, the main story, generated music.

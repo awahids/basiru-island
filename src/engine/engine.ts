@@ -3036,9 +3036,9 @@ export class Engine {
 
   private keepSky(): void {
     this.keepAt = this.frame;
-    const { hour, passing, season, weather, zoom, music, light, lang, autoSeason } = this.store.getState(), { tip } = this.world.piers[this.story.pier];
+    const { hour, passing, season, weather, zoom, music, mini, light, lang, autoSeason } = this.store.getState(), { tip } = this.world.piers[this.story.pier];
     // At sea the last pier is remembered, where the boat will be again.
-    keep({ hour, passing, season, weather, autoSeason, age: this.seasonAge, zoom, music, light, lang, spot: this.sailing ? { a: tip.a * TILE, b: tip.b * TILE } : { a: this.walker.a, b: this.walker.b } });
+    keep({ hour, passing, season, weather, autoSeason, age: this.seasonAge, zoom, music, mini, light, lang, spot: this.sailing ? { a: tip.a * TILE, b: tip.b * TILE } : { a: this.walker.a, b: this.walker.b } });
   }
   /** Turn the light mode on by itself after ten slow seconds, once, unless the player already chose. */
   private watchPace(dt: number): void {

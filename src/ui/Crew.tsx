@@ -17,11 +17,6 @@ const WARN: Record<Note, string | null> = { tools: "Some hands have no tool and 
 const GOAL: Record<Goal["what"], string> = { works: "Public works finished", favours: "Favours done", welfare: "How everyone is doing" };
 const signed = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
 
-export function CrewPill({ on, onClick }: { on: boolean; onClick: () => void }) {
-  const crew = useStore((s) => s.story.crew);
-  return <button className="glass purse" aria-label={t("Crew, {n} hands", { n: headcount(crew) })} title={t("Crew")} aria-expanded={on} aria-controls="crew" aria-pressed={on} onClick={onClick}><Icon name="hammer" />{headcount(crew)}</button>;
-}
-
 /** What a thing takes from the shared store. Red where there is too little. */
 export function Cost({ wood, stone }: { wood: number; stone: number }) {
   const crew = useStore((s) => s.story.crew);
@@ -46,7 +41,7 @@ export function StorePanel({ port }: { port: () => void }) {
   if (!act) return null;
   const site = act.site(), cap = room(site);
   return (
-    <section className="glass panel bag crew" id="store" aria-label={t("Store")}>
+    <section className="panel bag crew" id="store" aria-label={t("Store")}>
       <h2>{t("Store")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
       <div className="chips"><button onClick={port}><Icon name="boat" /> {t("Send goods to the other islands")}</button></div>
       <ul className="boxes">
@@ -66,10 +61,6 @@ export function StorePanel({ port }: { port: () => void }) {
     </section>
   );
 }
-export function StorePill({ on, onClick }: { on: boolean; onClick: () => void }) {
-  return <button className="glass purse" aria-label={t("Store")} title={t("Store")} aria-expanded={on} aria-controls="store" aria-pressed={on} onClick={onClick}><Icon name="crate" /></button>;
-}
-
 /** Hired hands, the shared store, and what they build. */
 export function CrewPanel({ close, store }: { close: () => void; store: () => void }) {
   const story = useStore((s) => s.story), { crew, coins } = story, act = useStore((s) => s.act), set = useStore((s) => s.set), passing = useStore((s) => s.passing);
@@ -80,7 +71,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
   const site = act.site(), cap = room(site), n = headcount(crew), next = workday(crew, coins, site), stands = (w: (typeof WORK_IDS)[number]) => site.up.includes(w) || site.open === w;
   const left = goals(story, site);
   return (
-    <section className="glass panel bag crew" id="crew" aria-label={t("Crew")}>
+    <section className="panel bag crew" id="crew" aria-label={t("Crew")}>
       <h2>{t(RANKS[crew.rank].name)} <small>{left ? t("Next: {name}", { name: t(RANKS[crew.rank + 1].name) }) : t("Ships come here on purpose")}</small></h2>
       {left && <ul className="meters goals">{left.map((g) => <li key={g.what} data-level={g.have >= g.need ? "high" : "mid"}><span>{t(GOAL[g.what])}</span><i><b style={{ width: `${Math.min(100, (g.have / g.need) * 100)}%` }} /></i><output>{Math.min(g.have, g.need)}/{g.need}</output></li>)}</ul>}
       {left && <p>{t(crew.rank ? "A harbour town has work for 24 hands, a harbour master, and a town gate to build." : "A village has work for 16 hands, a weaver, and a berugak to build.")}</p>}

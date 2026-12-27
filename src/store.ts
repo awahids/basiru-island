@@ -103,12 +103,14 @@ type State = {
   dakon: boolean;
   /** Escape was pressed once in a scene. */
   leaving: boolean;
-  /** The panel with things to build is open. */
+  /** The player builds: the bar below has the tools for it, and the story waits. */
   building: boolean;
   /** Somebody asked at the harbour: its panel opens. */
   harbour: boolean;
   canUndo: boolean; canRedo: boolean;
   sound: boolean; music: boolean;
+  /** The small map in the corner is shown. */
+  mini: boolean;
   lang: Lang;
   /** Less decoration for slow devices. Null until measured or chosen. */
   light: boolean | null;
@@ -131,8 +133,8 @@ const heard = () => { try { return localStorage.getItem(SOUND) !== "off"; } catc
 export const rememberSound = (on: boolean) => { try { localStorage.setItem(SOUND, on ? "on" : "off"); } catch { /* not kept */ } };
 
 /** What the sky looked like, where the villager stood, and the settings: kept apart from the island and the story. */
-type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
-const KEPT = "pixel-island-sky", NEW: Kept = { hour: 9, passing: true, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, light: null, lang: homeLang(), spot: null };
+type Kept = Pick<State, "hour" | "passing" | "season" | "autoSeason" | "weather" | "zoom" | "music" | "mini" | "light" | "lang"> & { /** Seconds this season has lasted. */ age: number; spot: { a: number; b: number } | null };
+const KEPT = "pixel-island-sky", NEW: Kept = { hour: 9, passing: true, season: "spring", autoSeason: true, age: 0, weather: "auto", /** With a mouse the island opens wide, also in a side panel; under a finger things stay bigger. */ zoom: typeof matchMedia !== "undefined" && matchMedia("(pointer: fine)").matches ? 1 : 2, music: true, mini: true, light: null, lang: homeLang(), spot: null };
 export function recall(): Kept {
   try {
     const old = JSON.parse(localStorage.getItem(KEPT) ?? "{}") as Partial<Kept> & { wide?: true; hours?: true };
@@ -142,7 +144,7 @@ export function recall(): Kept {
     if (!old.hours) delete old.passing;
     const k = { ...NEW, ...old };
     const ok = ["en", "id"].includes(k.lang) && Number.isFinite(k.hour) && k.hour >= 0 && k.hour < 24 && ["spring", "summer", "autumn", "winter"].includes(k.season) && ["auto", "clear", "rain", "snow", "windy"].includes(k.weather)
-      && STEPS.includes(k.zoom) && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
+      && STEPS.includes(k.zoom) && Number.isFinite(k.age) && [k.passing, k.autoSeason, k.music, k.mini, k.light ?? false].every((v) => typeof v === "boolean") && (k.spot === null || (Number.isFinite(k.spot.a) && Number.isFinite(k.spot.b)));
     return ok ? k : NEW;
   } catch { return NEW; }
 }

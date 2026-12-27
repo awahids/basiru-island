@@ -141,14 +141,14 @@ function Reel() {
     </details>
   );
 }
+/** The story so far. */
+export const JournalPanel = () => <section className="panel bag" id="journal" aria-label={t("Journal")}><Journal /><Reel /></section>;
 /** Coins, open requests, and what is in the bag. */
 export function Bag() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), rate = act?.rate() ?? 1, spare = sale(story, rate);
   const open = PERSON_IDS.filter((id) => story.people[id].taken);
   return (
-    <section className="glass panel bag" id="bag" aria-label={t("Bag")}>
-      <Journal />
-      <Reel />
+    <section className="panel bag" id="bag" aria-label={t("Bag")}>
       <h2>{t("Requests")}</h2>
       {open.length ? <ul>{open.map((id) => { const r = requestOf(id, story.people[id].stage), p = act!.progress(id); return <li key={id}><b>{t(PEOPLE[id].name)}</b> {needText(r.need)} {p.have}/{p.need}<span><Coin /> {r.coins}</span></li>; })}</ul>
         : <p>{t("Nobody is waiting for you. Look for people with a speech mark.")}</p>}
@@ -169,7 +169,7 @@ export function Bag() {
 
 export function Purse({ on, onClick }: { on: boolean; onClick: () => void }) {
   const coins = useStore((s) => s.story.coins);
-  return <button className="glass purse" aria-label={t("Bag, {n} coins", { n: coins })} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Icon name="bag" /><Coin />{free() ? "∞" : coins}</button>;
+  return <button className="glass purse" aria-label={t("Bag, {n} coins", { n: coins })} aria-expanded={on} aria-controls="bag" aria-pressed={on} onClick={onClick}><Coin />{free() ? "∞" : coins}</button>;
 }
 const METER_ICONS: Record<Meter, IconName> = { food: "bowl", purse: "coin", joy: "smile", nature: "tree" };
 const level = (v: number) => (v < 30 ? "low" : v < 60 ? "mid" : "high");
@@ -191,7 +191,7 @@ export function Council() {
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   const made = NODE_IDS.filter((id) => rule.picks[id]);
   return (
-    <section className="glass panel bag council" id="council" aria-label={t("The island council")}>
+    <section className="panel bag council" id="council" aria-label={t("The island council")}>
       <h2>{t("The island council")} <small>{t("Year {n}", { n: yearOf(story) })}</small></h2>
       <ul className="meters">{METERS.map((m) => <li key={m} data-level={level(rule[m])}><Icon name={METER_ICONS[m]} /><span>{t(METER_NAMES[m])}</span><i><b style={{ width: `${rule[m]}%` }} /></i><output>{rule[m]}</output></li>)}</ul>
       {rule.end

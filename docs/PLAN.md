@@ -328,3 +328,11 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `out/sw.js` is written after the build, with every hashed file. The page itself comes from the network first, so a deploy shows at once; the kept copy is only for when there is no connection. Nothing from Supabase is kept.
 - It answers with a copy of the kept file (`new Response`), or the bake workers lose the settings in their address.
 - A phone on its side gets low, wide words (`@media (max-height: 480px)`).
+
+## Screen, menu and versions
+
+- Below: Build, Bag, Island, Time, Menu (`Hud.tsx`), in reach of the thumb and with their names. What can be done here stands right above it, or bottom right on a phone on its side. Top left how the island is doing and the goal, top right the small map; nothing lies over it.
+- One sheet for all panels (`.sheet`): name or tabs, a way out, a body that scrolls. `STORY` and `ISLE` say which panels share one. A new panel needs an id in `Panel`, a tab or a title, and its content.
+- `building` in the store is the whole time between Build and Done. The bar changes, the story waits.
+- Nothing to tap is smaller than 44 pixels.
+- A new version: `package.json`, `CHANGELOG.md`, two to five lines in `src/news.ts`. `npm run check` compares them. The dot on Menu shows until the news were opened (`basiru-news`); an open page asks `version.txt` now and then (`watchVersion`).

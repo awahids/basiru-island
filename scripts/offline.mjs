@@ -6,7 +6,8 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 const files = readdirSync("out/_next/static", { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !f.name.endsWith(".woff")).map((f) => `/${f.parentPath}/${f.name}`.replaceAll("\\", "/").replace("/out/", "/")).sort();
 const name = `basiru-${createHash("sha256").update(files.join() + readFileSync("out/index.html")).digest("hex").slice(0, 12)}`;
 writeFileSync("out/sw.js", `const NAME = ${JSON.stringify(name)}, FILES = ${JSON.stringify(files)};
-addEventListener("install", (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll([new Request("/", { cache: "reload" }), ...FILES])).then(() => skipWaiting())));
+// It takes over once every page of the old version is closed: until then that page may still need its own files.
+addEventListener("install", (e) => e.waitUntil(caches.open(NAME).then((c) => c.addAll([new Request("/", { cache: "reload" }), ...FILES]))));
 addEventListener("activate", (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((n) => n.startsWith("basiru-") && n !== NAME).map((n) => caches.delete(n)))).then(() => clients.claim())));
 addEventListener("fetch", (e) => {
   const { request: r } = e, url = new URL(r.url);
@@ -18,4 +19,5 @@ addEventListener("fetch", (e) => {
   else if (FILES.includes(url.pathname)) e.respondWith(caches.match(url.pathname).then((hit) => (hit ? new Response(hit.body, hit) : fetch(r))));
 });
 `);
+writeFileSync("out/version.txt", JSON.parse(readFileSync("package.json", "utf8")).version);
 console.log(`sw.js: ${files.length} files, ${name}`);

@@ -12,7 +12,7 @@ const STEPS = {
 export function InstallMenu() {
   const offer = useSyncExternalStore(onOffer, offered, () => null), on = device();
   if (settled()) return null;
-  return <details className="install">
+  return <details className="fold install">
     <summary>{t("Install as an app")}</summary>
     <p>{t("It gets its own icon, fills the screen, and also opens without a connection.")}</p>
     {offer ? <div className="chips"><button className="go" onClick={install}>{t("Install now")}</button></div> : <ol>{STEPS[on].map((s) => <li key={s}>{t(s)}</li>)}</ol>}

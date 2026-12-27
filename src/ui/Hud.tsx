@@ -6,20 +6,21 @@ import { PRESET_HOURS, type TimeOfDay } from "../engine/grade";
 import type { Weather } from "../engine/weather";
 import { t } from "../lang";
 import { MAX_ZOOM, MIN_ZOOM, useStore, type Brush, type Tool } from "../store";
-import { AccountMenu, GuestPill } from "./Account";
-import { InstallMenu } from "./Install";
+import { GuestPill } from "./Account";
 import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { costOf, isWork, ROOMS, WORKS } from "../engine/crew";
-import { Cost, CrewPanel, CrewPill, StorePanel, StorePill } from "./Crew";
+import { Cost, CrewPanel, StorePanel } from "./Crew";
 import { HarborPanel } from "./Harbor";
 import { LevelPanel, LevelPill } from "./Level";
 import { needs } from "../engine/level";
 import { Dakon } from "./Dakon";
 import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
+import { Menu } from "./Menu";
+import { unread, watchVersion } from "../news";
 import { drawThumb } from "./thumbs";
-import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, SceneCard, ToastLine, Welfare } from "./Village";
+import { Aim, Bag, Coin, Council, DialogBox, Prompts, Purse, JournalPanel, SceneCard, ToastLine, Welfare } from "./Village";
 
 const WEATHERS: Weather[] = ["auto", "clear", "rain", "snow", "windy"];
 const SEASONS: Season[] = ["spring", "summer", "autumn", "winter"];
@@ -61,7 +62,7 @@ function TimeSlider() {
 function SkyPanel() {
   const season = useStore((s) => s.season), auto = useStore((s) => s.autoSeason), passing = useStore((s) => s.passing), weather = useStore((s) => s.weather), set = useStore((s) => s.set);
   return (
-    <section className="glass panel" id="sky" aria-label={t("Time, weather and season")}>
+    <section className="panel" id="sky" aria-label={t("Time, weather and season")}>
       <TimeSlider />
       <div className="row">
         <span />
@@ -92,12 +93,11 @@ function Card({ name, what, on, onPick, price, wait, cost, beds }: { /** Hands t
   useEffect(() => { drawThumb(ref.current!, JSON.parse(key), season); }, [key, season]);
   return <button className="card" data-locked={!!(price || wait)} title={name} aria-pressed={on} onClick={onPick}><span><canvas ref={ref} /></span>{price && !wait ? <em aria-label={t("{name}, costs {n} coins", { name, n: price })}><Coin /> {price}</em> : wait ? <>{name}<em className="wait">{wait}</em></> : name}{cost && cost[0] + cost[1] > 0 && <Cost wood={cost[0]} stone={cost[1]} />}{beds && <span className="cost"><span><Icon name="person" />{beds}</span></span>}</button>;
 }
-function BuildPanel({ tab, setTab }: { tab: Tab; setTab: (tab: Tab) => void }) {
+function BuildPanel({ tab }: { tab: Tab }) {
   const story = useStore((s) => s.story), { rank } = story.crew, { owned } = story, tool = useStore((s) => s.tool), set = useStore((s) => s.set), act = useStore((s) => s.act);
   const pick = (tool: Tool, on: boolean) => set({ tool: on ? { kind: "look" } : tool, selected: null });
   return (
-    <section className="glass inventory" id="build" aria-label={t("Build")}>
-      <div className="tabs" role="group" aria-label={t("Category")}>{TABS.map((c) => <button key={c} aria-pressed={c === tab} onClick={() => setTab(c)}>{t(c)}</button>)}</div>
+    <section className="inventory" id="build" aria-label={t("Build")}>
       <div className="cards">
         {tab === "Paths" || tab === "Terrain"
           ? BRUSHES[tab].map(([brush, name]) => {
@@ -119,7 +119,7 @@ const Act = ({ icon, k, children, onClick, label }: { icon: IconName; k?: string
 
 /** What you can do right now, as tappable buttons. */
 function ContextBar() {
-  const { tool, selected, act, set } = useStore();
+  const { tool, selected, act, set, building } = useStore();
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches), press = touch ? "Tap" : "Click";
   if (!act) return null;
   const item = tool.kind === "item" ? tool.item : selected?.item;
@@ -134,102 +134,95 @@ function ContextBar() {
   }
   const home = selected && act.lodgers(selected.id);
   if (selected) return <div className="glass context"><p>{t(def(selected.item).name)}{home ? <em> {t("{n}/{of} hands", home)}</em> : <small> {t("drag to move")}</small>}</p>{edit}<Act icon="bin" onClick={act.remove} label={t("Remove")}>{!touch && t("remove")}</Act>{close}</div>;
+  if (building) return <div className="glass context"><p>{t(touch ? "Pick something under Build, or tap a thing to move it" : "Pick something under Build, or click a thing to move it")}</p></div>;
   return <Prompts touch={touch} />;
 }
 
-function Menu({ close }: { close: () => void }) {
-  const act = useStore((s) => s.act), music = useStore((s) => s.music), light = useStore((s) => s.light), lang = useStore((s) => s.lang), set = useStore((s) => s.set);
-  const [sure, setSure] = useState<"island" | "story" | null>(null), [speed, setSpeed] = useState<string | null>(null), [busy, setBusy] = useState(false), alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const test = () => {
-    setBusy(true); setSpeed(t("Measuring for five seconds..."));
-    void act?.measure().then((m) => { if (alive.current) { setBusy(false); setSpeed(t("{fps} frames per second, slowest {slow} ms, {via}, {size}", m)); } });
-  };
-  return (
-    <section className="glass panel menu" id="menu" aria-label={t("Menu")}>
-      <div className="chips" role="group" aria-label={t("Language")}>
-        <button lang="id" aria-pressed={lang === "id"} onClick={() => set({ lang: "id" })}>Bahasa Indonesia</button>
-        <button lang="en" aria-pressed={lang === "en"} onClick={() => set({ lang: "en" })}>English</button>
-      </div>
-      <div className="chips">
-        <button aria-pressed={music} onClick={() => set({ music: !music })}>{t("Music")}</button>
-        <button aria-pressed={!!light} onClick={() => set({ light: !light })}>{t("Light mode")}</button>
-        <button disabled={busy} onClick={test}>{t("Speed test")}</button>
-      </div>
-      {speed && <p role="status" className="speed">{speed}</p>}
-      <AccountMenu />
-      <InstallMenu />
-      {sure
-        ? <div className="chips"><button onClick={() => { if (sure === "island") act?.reset(); else act?.newStory(); close(); }} aria-pressed="true">{t(sure === "island" ? "Yes, clear the island" : "Yes, new story")}</button><button onClick={() => setSure(null)}>{t("Never mind")}</button></div>
-        : <div className="chips"><button onClick={() => setSure("island")}>{t("Clear my island")}</button><button onClick={() => setSure("story")}>{t("Begin the story again")}</button></div>}
-      {sure === "story" && <p>{t("The letter comes again and everyone meets you anew. Your island, coins and bag stay.")}</p>}
-      {sure === "island" && <p>{t("Everything you changed goes back. Your story, coins and bag stay. Undo can still bring the island back until you leave.")}</p>}
-    </section>
-  );
+type Panel = "build" | "journal" | "bag" | "level" | "council" | "crew" | "store" | "port" | "map" | "sky" | "menu";
+/** Panels that belong together share one sheet, with a tab for each. */
+const STORY = [["journal", "Journal"], ["bag", "Bag"]] as const, ISLE = [["council", "Council"], ["crew", "Crew"], ["store", "Store"], ["port", "Harbour"], ["level", "Level"]] as const;
+const TITLES: Partial<Record<Panel, string>> = { map: "Map", sky: "Time and season", menu: "Menu" };
+
+function Tool({ icon, label, name, on, onClick, controls, disabled, dot }: { icon: IconName; label: string; /** Written under the icon. */ name?: string; on?: boolean; onClick: () => void; controls?: Panel; disabled?: boolean; /** Something new is behind it. */ dot?: boolean }) {
+  return <button aria-label={label} title={label} aria-pressed={on} aria-expanded={controls ? on : undefined} aria-controls={controls} disabled={disabled} onClick={onClick}><Icon name={icon} />{name && <small>{name}</small>}{dot && <i className="dot" />}</button>;
 }
 
-type Panel = "build" | "sky" | "menu" | "bag" | "council" | "map" | "crew" | "store" | "port" | "level" | null;
-/** On a small screen these cover the button that opened them, so they bring their own way out. */
-const TALL = new Set<Panel>(["bag", "council", "crew", "store", "port", "level"]);
 export function Hud() {
-  const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set);
-  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), sound = useStore((s) => s.sound), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon), harbour = useStore((s) => s.harbour);
+  const zoom = useStore((s) => s.zoom), ready = useStore((s) => s.ready), setZoom = useStore((s) => s.setZoom), set = useStore((s) => s.set), mini = useStore((s) => s.mini), building = useStore((s) => s.building);
+  const tool = useStore((s) => s.tool), selected = useStore((s) => s.selected), act = useStore((s) => s.act), prompts = useStore((s) => s.prompts), dialog = useStore((s) => s.dialog), lang = useStore((s) => s.lang), notice = useStore((s) => s.notice), scene = useStore((s) => s.scene), dakon = useStore((s) => s.dakon), harbour = useStore((s) => s.harbour), leads = useStore((s) => s.story.rule.on);
   const canUndo = useStore((s) => s.canUndo), canRedo = useStore((s) => s.canRedo);
-  const [panel, setPanel] = useState<Panel>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true);
+  const [panel, setPanel] = useState<Panel | null>(null), [tab, setTab] = useState<Tab>("Nature"), [hint, setHint] = useState(true), [news, setNews] = useState(false), [newer, setNewer] = useState(false);
   // On small screens the inventory steps aside once something is picked, so there is room to place it.
   const busy = tool.kind !== "look";
   useEffect(() => {
-    if (busy && innerHeight < 860 && innerWidth < 700) setPanel((p) => (p === "build" ? null : p));
+    if (busy && ((innerHeight < 860 && innerWidth < 700) || innerHeight < 480)) setPanel((p) => (p === "build" ? null : p));
     if (busy || selected || prompts.length) setHint(false);
     if (dialog || scene || dakon) setPanel(null);
   }, [busy, tool, selected, prompts, dialog, scene, dakon]);
   useEffect(() => { if (harbour) { setPanel("port"); setHint(false); set({ harbour: false }); } }, [harbour, set]);
-  // Nothing of the story opens while somebody is choosing what to build. Escape closes whatever is open.
-  useEffect(() => { set({ building: panel === "build" }); if (!panel) return; const key = (e: KeyboardEvent) => { if (e.key === "Escape") setPanel(null); }; addEventListener("keydown", key); return () => removeEventListener("keydown", key); }, [panel, set]);
+  const done = () => { set({ building: false, tool: { kind: "look" }, selected: null }); setPanel(null); };
+  // Escape closes what is open, then puts the tools away. It looks before the engine does, which lets go of a tool or a thing with the same key.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key !== "Escape") return; const s = useStore.getState(); if (panel) setPanel(null); else if (s.building && s.tool.kind === "look" && !s.selected) done(); };
+    addEventListener("keydown", key, true);
+    // Android's back button closes a panel too, instead of the game.
+    const back = panel && "CloseWatcher" in window ? new (window as unknown as { CloseWatcher: new () => EventTarget & { destroy(): void } }).CloseWatcher() : null, shut = () => setPanel(null);
+    back?.addEventListener("close", shut);
+    return () => { removeEventListener("keydown", key, true); back?.removeEventListener("close", shut); back?.destroy(); };
+  }, [panel]);
+  useEffect(() => { if (ready) setNews(unread(useStore.getState().story.tale.step > 0)); }, [ready]);
+  useEffect(() => watchVersion(() => setNewer(true)), []);
   // Subscribing here redraws every text when the language changes.
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   const [touch] = useState(() => matchMedia("(pointer: coarse)").matches);
   if (!ready) return <Loading />;
   const open = (p: Panel) => { setPanel(panel === p ? null : p); setHint(false); };
-  const Tool = ({ icon, label, on, onClick, controls, disabled }: { icon: IconName; label: string; on?: boolean; onClick: () => void; controls?: string; disabled?: boolean }) =>
-    <button aria-label={label} title={label} aria-pressed={on} aria-expanded={controls ? on : undefined} aria-controls={controls} disabled={disabled} onClick={onClick}><Icon name={icon} /></button>;
+  const isle = ISLE.filter(([id]) => id !== "council" || leads), group = STORY.some(([id]) => id === panel) ? STORY : isle.some(([id]) => id === panel) ? isle : null;
+  const body = panel === "journal" ? <JournalPanel /> : panel === "bag" ? <Bag /> : panel === "council" ? <Council /> : panel === "crew" ? <CrewPanel close={() => setPanel(null)} store={() => setPanel("store")} /> : panel === "store" ? <StorePanel port={() => setPanel("port")} /> : panel === "port" ? <HarborPanel crew={() => setPanel("crew")} /> : panel === "level" ? <LevelPanel />
+    : panel === "build" ? <BuildPanel tab={tab} /> : panel === "sky" ? <SkyPanel /> : panel === "map" ? <BigMap close={() => setPanel(null)} /> : panel === "menu" ? <Menu close={() => setPanel(null)} fresh={news} read={() => setNews(false)} /> : null;
   return (
     <>
       <SceneCard touch={touch} />
       {dakon && <Dakon />}
-      <div className="glass bar zoom" role="group" aria-label={t("Zoom")}>
-        <Tool icon="plus" label={t("Zoom in")} disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} />
-        <Tool icon="minus" label={t("Zoom out")} disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} />
-        <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
-      </div>
-      {!scene && <MiniMap on={panel === "map"} onClick={() => open("map")} />}
-      <div className="corner"><div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} /><Welfare on={panel === "council"} onClick={() => open("council")} /><CrewPill on={panel === "crew"} onClick={() => open("crew")} /><StorePill on={panel === "store"} onClick={() => open("store")} /></div>{notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}{panel !== "bag" && panel !== "council" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <Aim onClick={() => open("bag")} />}{!panel && <GuestPill onClick={() => open("menu")} />}<ToastLine /></div>
-      <div className="hud">
-        {dialog ? <DialogBox touch={touch} /> : panel !== "bag" && panel !== "council" && panel !== "map" && panel !== "crew" && panel !== "store" && panel !== "port" && panel !== "level" && <ContextBar />}
-        {hint && !panel && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
-        {panel && TALL.has(panel) && <button className="shut" aria-label={t("Close")} title={t("Close")} onClick={() => setPanel(null)}><Icon name="close" /></button>}
-        {panel === "bag" && <Bag />}
-        {panel === "council" && <Council />}
-        {panel === "crew" && <CrewPanel close={() => setPanel(null)} store={() => setPanel("store")} />}
-        {panel === "store" && <StorePanel port={() => setPanel("port")} />}
-        {panel === "level" && <LevelPanel />}
-        {panel === "port" && <HarborPanel crew={() => setPanel("crew")} />}
-        {panel === "build" && <BuildPanel tab={tab} setTab={setTab} />}
-        {panel === "sky" && <SkyPanel />}
-        {panel === "map" && <BigMap close={() => setPanel(null)} />}
-        {panel === "menu" && <Menu close={() => setPanel(null)} />}
-        <div className="glass bar" role="toolbar" aria-label={t("Island tools")}>
-          <Tool icon="house" label={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
-          <Tool icon="eraser" label={t("Eraser")} on={tool.kind === "erase"} onClick={() => { set({ tool: tool.kind === "erase" ? { kind: "look" } : { kind: "erase" }, selected: null }); setPanel(null); }} />
-          <Tool icon="undo" label={t("Undo")} disabled={!canUndo} onClick={() => act?.undo()} />
-          <Tool icon="redo" label={t("Redo")} disabled={!canRedo} onClick={() => act?.redo()} />
-          <i />
-          <Tool icon="sun" label={t("Time, weather and season")} controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
-          <Tool icon={sound ? "sound" : "mute"} label={t(sound ? "Mute sound" : "Turn sound on")} onClick={() => set({ sound: !sound })} />
-          <Tool icon="menu" label={t("Menu")} controls="menu" on={panel === "menu"} onClick={() => open("menu")} />
+      <div className="side">
+        {!building && (mini ? <MiniMap on={panel === "map"} onClick={() => open("map")} /> : <div className="glass bar"><Tool icon="chart" label={t("Map")} controls="map" on={panel === "map"} onClick={() => open("map")} /></div>)}
+        <div className="glass bar zoom" role="group" aria-label={t("View")}>
+          {/* Two fingers do this on a touch screen; the menu has it as well. */}
+          {!touch && <><Tool icon="plus" label={t("Zoom in")} disabled={zoom >= MAX_ZOOM} onClick={() => setZoom(zoom + 1)} /><Tool icon="minus" label={t("Zoom out")} disabled={zoom <= MIN_ZOOM} onClick={() => setZoom(zoom - 1)} /></>}
+          <Tool icon="person" label={t("Go to the villager")} onClick={() => act?.find()} />
         </div>
+      </div>
+      <div className="corner">
+        <div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} />{!building && <Welfare on={panel === "council"} onClick={() => open("council")} />}</div>
+        {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
+        {!building && !panel && <Aim onClick={() => open("journal")} />}
+        {!building && !panel && <GuestPill onClick={() => open("menu")} />}
+        {newer && !building && !panel && <button className="glass aim matter" onClick={() => location.reload()}>{t("A new version is ready. Tap to load it")}</button>}
+        <ToastLine />
+      </div>
+      <div className="hud">
+        {panel ? <section className={`glass sheet for-${panel}`}>
+          <header>{group ? <div className="tabs" role="group" aria-label={t(group === STORY ? "Bag" : "Island")}>{group.map(([id, name]) => <button key={id} aria-pressed={id === panel} aria-controls={id} onClick={() => setPanel(id)}>{t(name)}</button>)}</div> : panel === "build" ? <div className="tabs" role="group" aria-label={t("Category")}>{TABS.map((c) => <button key={c} aria-pressed={c === tab} onClick={() => setTab(c)}>{t(c)}</button>)}</div> : <h2>{t(TITLES[panel]!)}</h2>}
+            <button className="shut" aria-label={t("Close")} title={t("Close")} onClick={() => setPanel(null)}><Icon name="close" /></button></header>
+          <div className="body" key={panel}>{body}</div>
+        </section> : dialog ? <DialogBox touch={touch} /> : <ContextBar />}
+        {hint && !panel && !building && <p className="glass hint">{t(touch ? "Tap the ground to walk. People with a speech mark need help." : "Walk with WASD or click the ground. People with a speech mark need help.")}</p>}
+        {building
+          ? <div className="glass bar nav" role="toolbar" aria-label={t("Tools for building")}>
+            <Tool icon="house" label={t("Build")} name={t("Build")} controls="build" on={panel === "build"} onClick={() => open("build")} />
+            <Tool icon="eraser" label={t("Eraser")} name={t("Erase")} on={tool.kind === "erase"} onClick={() => { set({ tool: tool.kind === "erase" ? { kind: "look" } : { kind: "erase" }, selected: null }); setPanel(null); }} />
+            <Tool icon="undo" label={t("Undo")} name={t("undo")} disabled={!canUndo} onClick={() => act?.undo()} />
+            <Tool icon="redo" label={t("Redo")} name={t("redo")} disabled={!canRedo} onClick={() => act?.redo()} />
+            <Tool icon="check" label={t("Done building")} name={t("Done")} onClick={done} />
+          </div>
+          : <div className="glass bar nav" role="toolbar" aria-label={t("Island tools")}>
+            <Tool icon="house" label={t("Build")} name={t("Build")} controls="build" onClick={() => { set({ building: true, selected: null }); setPanel("build"); setHint(false); }} />
+            <Tool icon="bag" label={t("Bag and journal")} name={t("Bag")} controls="bag" on={group === STORY} onClick={() => (group === STORY ? setPanel(null) : open("bag"))} />
+            <Tool icon="isle" label={t("Crew, store, harbour and level")} name={t("Island")} controls="crew" on={group === isle} onClick={() => (group === isle ? setPanel(null) : open("crew"))} />
+            <Tool icon="sun" label={t("Time, weather and season")} name={t("Time")} controls="sky" on={panel === "sky"} onClick={() => open("sky")} />
+            <Tool icon="menu" label={t("Menu")} name={t("Menu")} controls="menu" on={panel === "menu"} dot={news} onClick={() => open("menu")} />
+          </div>}
       </div>
     </>
   );
 }
-

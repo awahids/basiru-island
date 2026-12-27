@@ -17,6 +17,7 @@ import { gradeAt, PALETTE_ROWS, writePalette } from "../src/engine/grade";
 import { BAR, bar, scaleOf } from "../src/engine/music";
 import { readdirSync, readFileSync } from "node:fs";
 import { ID } from "../src/id";
+import { NEWS, VERSION } from "../src/news";
 import { gaps } from "../src/engine/script";
 import { missing, setLang, t as tr, words } from "../src/lang";
 import { change, crisis, decide, freshRule, METERS, NODE_IDS, NODES, relieve, rulePages, ruleSeason, support, verdict, type Rule } from "../src/engine/rule";
@@ -282,6 +283,14 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert(hunt(1).low > 60 && !hunt(1).scarce); assert(hunt(5).low < 20 && hunt(5).scarce); assert(about(80, 13) === 13 && about(15, 13) < 4 && about(0, 13) === 1);
   const s = freshStory(), { hunter: _h, ...hands } = { ...s.crew.hands, fisher: 2 }, { hunter: _j, ...skill } = s.crew.skill, { game: _g, ...crew } = { ...s.crew, hands, skill }; store.set("pixel-island-story", JSON.stringify({ ...s, coins: 55, crew })); const now = loadStory(); assert(now.coins === 55 && now.crew.hands.hunter === 0 && now.crew.hands.fisher === 2 && now.crew.game === 80);
   const w = seededWorld(); for (const item of ["warung", "playground", "shrine", "musala"]) assert([...w.props.values()].some((p) => p.item === item)); assert([...w.props.values()].filter((p) => p.item === "lapak").length === 2);
+}
+
+// One version number everywhere, newest first, and short news in both languages.
+{
+  const log = [...readFileSync("CHANGELOG.md", "utf8").matchAll(/^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d\d-\d\d)$/gm)].map(([, v, d]) => `${v} ${d}`), rank = (v: string) => v.split(".").reduce((n, x) => n * 1000 + Number(x), 0);
+  assert.equal((JSON.parse(readFileSync("package.json", "utf8")) as { version: string }).version, VERSION, "package.json and src/news.ts name different versions");
+  assert.deepEqual(NEWS.map((n) => `${n.v} ${n.date}`), log.slice(0, NEWS.length), "CHANGELOG.md and src/news.ts disagree");
+  assert(log.every((x, i) => !i || rank(x.split(" ")[0]) < rank(log[i - 1].split(" ")[0])) && NEWS.every((n) => n.lines.length > 0 && n.lines.length < 6 && n.lines.every((l) => l.length < 140 && ID[l].length < 140)));
 }
 
 // Four seasons: from the first cloud to the feast, with every answer; both languages fit the card.

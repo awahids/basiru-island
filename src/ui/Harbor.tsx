@@ -21,7 +21,7 @@ export function HarborPanel({ crew }: { crew: () => void }) {
   if (!act) return null;
   const { trips } = story.trade, stock = stockNow(story.trade, now), hands = story.crew.hands.sailor, free = Math.max(0, ashore(story)), why = refusal(story, to, good, n, now), way = act.voyage(to, n), first = Math.min(...trips.map((x) => whereIs(x, now).home));
   return (
-    <section className="glass panel bag crew port" id="port" aria-label={t("Goods harbour")}>
+    <section className="panel bag crew port" id="port" aria-label={t("Goods harbour")}>
       <h2>{t("Goods harbour")} <small>{hands ? t("{n} of {all} sailors here", { n: free, all: hands }) : t("no sailor yet")}</small></h2>
       {trips.length > 0 && <ul className="trips">{trips.map((x) => { const at = whereIs(x, now); return <li key={x.berth}>
         <div><Icon name="boat" /><b>{t(PLACES[x.to].name)}</b><small>{x.n} {t(STORE[x.good][1]).toLowerCase()}</small><output><Coin /> {x.pay}</output></div>
