@@ -569,46 +569,49 @@ function archipelago(old: World): World {
   terrace(w, hills);
   return w;
 }
-/** The mountain of Baramaya, for its smoke: the middle of the crater, and how high the rim stands in pixels. */
-export const VOLCANO = { a: 212, b: 57.4, h: 120 };
-/** The hilltop of Arunika, wide enough for everybody who comes to look for the moon. */
+/** The mountain of Baramaya, for its smoke: its middle, and how high the crater lies over the sea in pixels. */
+export const VOLCANO = { a: 212, b: 57.4, h: 118 };
+/** The shoulder of the mountain of Arunika, wide enough for everybody who comes to look for the moon. */
 const LOOKOUT = { a: 136.9, b: 59.1 };
+/** What rises over the terraces: the two mountains, and a crag on those of the lower hills that have room for one. */
+const PEAK_AT = { volcano: VOLCANO, greenPeak: { a: 146, b: 59.5 } } as const;
+export const isPeak = (item: ItemId): boolean => item === "volcano" || item === "greenPeak" || item === "crag";
 /** Tiles that changed when the cones became terraces. */
-export const onTerraces = (a: number, b: number): boolean => Math.hypot(a - 136.5, b - 57.5) < 9 || [[212, 57.4, 11], [205.7, 85.3, 6], [218.7, 91.2, 5], [226.4, 87.1, 5.2], [221.4, 111, 4.8], [229.5, 49.8, 5.4], [239.9, 43, 5.6], [248.4, 65.1, 4.6], [235.8, 30.9, 4.6], [201, 65.7, 3.6]].some(([x, y, r]) => Math.hypot(a - x, b - y) < r);
+export const onTerraces = (a: number, b: number): boolean => Math.hypot(a - 136.5, b - 57.5) < 9 || Math.hypot(a - 146, b - 59.5) < 9 || [[212, 57.4, 11], [205.7, 85.3, 6], [218.7, 91.2, 5], [226.4, 87.1, 5.2], [221.4, 111, 4.8], [229.5, 49.8, 5.4], [239.9, 43, 5.6], [248.4, 65.1, 4.6], [235.8, 30.9, 4.6], [201, 65.7, 3.6]].some(([x, y, r]) => Math.hypot(a - x, b - y) < r);
 
 /** Cut the hills of the southern islands into terraces with walls and stairs, like those of the first island. */
 function terrace(w: World, hills: Hill[]): void {
   const { size: n, mat, level, props } = w, at = (i: number, j: number) => j * n + i, all = [...props.values()];
   const PLANTS = ["bush", "flowers", "rocks", "cedar", "pine", "palm", "mangrove", "sakura"], built = all.filter((p) => !PLANTS.includes(p.item) && p.item !== "buffalo" && isWarm(p.a, p.b));
-  const top = (h: Hill) => Math.max(1, Math.round(h.h / 24)), far = (h: Hill, a: number, b: number) => Math.hypot(a - h.a, b - h.b), tiles: number[] = [];
+  const far = (h: { a: number; b: number }, a: number, b: number) => Math.hypot(a - h.a, b - h.b), tiles: number[] = [];
   const volcano = hills.find((h) => h.r === 9)!;
   for (let j = 2; j < n - 2; j++) for (let i = 2; i < n - 2; i++) {
-    const a = i + 0.5, b = j + 0.5, k = at(i, j);
-    if (!hills.some((h) => far(h, a, b) < h.r * 1.2)) continue;
-    // The old way up the mountain gives way to stairs.
-    if (mat[k] === Mat.Path && far(volcano, a, b) < 8.4) mat[k] = Mat.Savanna;
+    const k = at(i, j);
+    if (!onTerraces(i + 0.5, j + 0.5)) continue;
+    // The old way up the mountain ends at its foot.
+    if (mat[k] === Mat.Path && far(volcano, i + 0.5, j + 0.5) < 8.4) mat[k] = Mat.Savanna;
     if (mat[k] === Mat.Savanna) tiles.push(k);
   }
   const low = (i: number, j: number) => { for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if ([Mat.Path, Mat.Mud].includes(mat[at(i + p, j + q)])) return true; return built.some((p) => Math.abs(p.a - i - 0.5) < 2.6 && Math.abs(p.b - j - 0.5) < 2.6); };
   const flat = new Set(tiles.filter((k) => low(k % n, Math.floor(k / n))));
+  // Low, broad steps of uneven width: the summit above them makes the mountain, not a stack of walls.
+  const crags = hills.filter((h) => h !== volcano && h.a > 180 && h.h > 44), cramped = (h: Hill) => crags.includes(h) && tiles.some((k) => flat.has(k) && far(h, (k % n) + 0.5, Math.floor(k / n) + 0.5) < 2.6);
+  // A crag among houses or beside a road stands on the level ground.
+  const ledge = (h: Hill) => (cramped(h) ? 0 : h.h < 30 ? 1 : 2);
+  const skirts = [{ ...PEAK_AT.volcano, r: 6.6, step: 1.3, top: 2 }, { ...PEAK_AT.greenPeak, r: 5.4, step: 1.9, top: 2 }, ...hills.filter((h) => h.a > 180 && h !== volcano).map((h) => ({ a: h.a, b: h.b, r: crags.includes(h) ? 3.4 : h.r * 0.42, step: crags.includes(h) ? 1.1 : 1.5, top: ledge(h) })).filter((s) => s.top)];
   for (const k of tiles) {
-    const a = (k % n) + 0.5, b = Math.floor(k / n) + 0.5;
+    const a = (k % n) + 0.5, b = Math.floor(k / n) + 0.5, wild = (fbm(a / 4.5, b / 4.5, 811) - 0.5) * 3;
     let l = 0;
-    for (const h of hills) {
-      const d = far(h, a, b) / h.r + (fbm(a / 5, b / 5, 811) - 0.5) * 0.34;
-      l = Math.max(l, Math.min(top(h), Math.ceil((1 - d) * (top(h) + 0.6))));
-    }
-    if (((a - LOOKOUT.a) / 3.7) ** 2 + ((b - LOOKOUT.b) / 2.9) ** 2 < 1) l = 4;
-    // The rim, and the hollow it stands round.
-    const deep = far(volcano, a, b);
-    if (deep < 3.3) l = deep < 1.9 ? 5 : 6;
+    for (const s of skirts) { const d = far(s, a, b) - s.r; l = Math.max(l, d < 0 ? s.top : Math.min(s.top, Math.ceil(s.top - (d + wild) / s.step))); }
+    if (((a - LOOKOUT.a) / 3.7) ** 2 + ((b - LOOKOUT.b) / 2.9) ** 2 < 1) l = 3;
     // Toward the beach the walls step back unevenly, or the coast would cut them straight.
-    if (l > 1 && [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n].some((q) => mat[k + q] < Mat.Grass)) l -= noise(a / 1.7, b / 1.7, 815) > 0.5 ? 2 : 1;
-    if (flat.has(k)) l = 0;
+    if (l && l < 3 && [1, -1, n, -n, n + 1, -n - 1, n - 1, 1 - n].some((q) => mat[k + q] < Mat.Grass)) l -= noise(a / 1.7, b / 1.7, 815) > 0.5 ? 2 : 1;
+    if (flat.has(k) || l < 0) l = 0;
     level[k] = l;
-    const bare = deep < 10 ? 0.42 : a < 180 ? 0.62 : 1;
-    if (l >= 5 || deep < 1.8 || (l >= 3 && noise(a / 3, b / 3, 812) > bare)) mat[k] = Mat.Rock;
+    if (l > 1 && far(volcano, a, b) < 10 && noise(a / 3, b / 3, 812) > 0.55) mat[k] = Mat.Rock;
   }
+  // No posts and no slivers: ground that stands out over three of its neighbours sinks to theirs.
+  for (let pass = 0; pass < 3; pass++) for (const k of tiles) { const by = [1, -1, n, -n].map((q) => level[k + q]).sort((x, y) => x - y); if (level[k] > by[2]) level[k] = by[2]; }
   // --- one flight for each hill, from its top to the foot
   const lane = (turn: 0 | 1, along: number, across: number) => (turn ? at(along, across) : at(across, along));
   const flight = (h: { a: number; b: number }, turns: (0 | 1)[], wide: number): boolean => {
@@ -629,18 +632,22 @@ function terrace(w: World, hills: Hill[]): void {
     return false;
   };
   flight(LOOKOUT, [1, 0], 1.75);
-  flight({ a: volcano.a + 2.4, b: volcano.b }, [1, 0], 1.75);
+  flight(PEAK_AT.greenPeak, [0, 1], 1.75);
+  flight(volcano, [1, 0], 1.75);
   for (const h of hills) if (h.a > 180 && h !== volcano) flight(h, [1, 0], 1.25);
 
+  const peaks: [ItemId, number, number, number][] = [["volcano", VOLCANO.a, VOLCANO.b, 0], ["greenPeak", PEAK_AT.greenPeak.a, PEAK_AT.greenPeak.b, 0], ...crags.map((h, i): [ItemId, number, number, number] => ["crag", h.a, h.b, i % 3])];
+  const underPeak = (a: number, b: number) => peaks.some(([item, x, y]) => Math.hypot(a - x, b - y) < def(item).footprint.a1 / TILE * 1.33 + 0.4);
   // What stood on a slope and would now hang over an edge, or stand on the stairs, is gone. The rest stands on its ledge.
   const even = (a: number, b: number) => { const i = Math.floor(a), j = Math.floor(b); for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) if (level[at(i + p, j + q)] !== level[at(i, j)] || !mat[at(i + p, j + q)]) return false; return true; };
   const onStairs = (a: number, b: number) => w.stairs.some((s) => { const [v, u] = s.turn ? [a - s.a, b - s.b] : [b - s.b, a - s.a]; return Math.abs(u) < s.width / 2 + 0.9 && v > -1.6 && v < s.steps / 4 + 1.6; });
-  for (const p of all) if (PLANTS.includes(p.item) && onTerraces(p.a, p.b) && (!even(p.a, p.b) || onStairs(p.a, p.b))) props.delete(p.id);
+  for (const p of all) if (PLANTS.includes(p.item) && onTerraces(p.a, p.b) && (!even(p.a, p.b) || onStairs(p.a, p.b) || underPeak(p.a, p.b))) props.delete(p.id);
   let next = 11 * LATER;
+  for (const [item, a, b, variant] of peaks) { props.set(next, { id: next, item, a, b, variant, facing: 0 }); next++; }
   for (const k of tiles) {
     const i = k % n, j = Math.floor(k / n), h = hash(i, j, 813), a = i + 0.5, b = j + 0.5, l = level[k];
     const room = [1, -1, n, -n].every((q) => level[k + q] === l), item: ItemId | null = mat[k] === Mat.Rock ? (h < 0.12 ? "rocks" : null) : h < 0.12 ? "rocks" : h < 0.4 ? "bush" : h < 0.6 ? "flowers" : h < 0.7 && even(a, b) ? "pine" : null;
-    if (!l || !item || !room || onStairs(a, b) || far(volcano, a, b) < 3.4 || (Math.abs(a - LOOKOUT.a) < 4 && Math.abs(b - LOOKOUT.b) < 3.2) || [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < 1.5)) continue;
+    if (!l || !item || !room || onStairs(a, b) || underPeak(a, b) || (Math.abs(a - LOOKOUT.a) < 4 && Math.abs(b - LOOKOUT.b) < 3.2) || [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < 1.5)) continue;
     props.set(next, { id: next, item, a, b, variant: Math.floor(hash(i, j, 814) * 2.99), facing: 0 }); next++;
   }
 }

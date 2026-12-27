@@ -342,8 +342,9 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `LOW` in `years.ts` is how far rivers, the lake and the pond draw back; `Engine.low` moves there and back slowly, and the water shaders (`uLow`, `uBed`, `uCrack`, the same in GLSL and WGSL) draw the bed. The ground itself does not change, so nobody walks there.
 - `WATERED` is the one field with river water (`Terrain.watered`, also told to the bake workers), unless the wells were given it. The mill stands still and no koi are seen while the water is low.
 
-## Terraces in the south
+## Mountains in the south
 
 - `terrace` in `world.ts` runs last. The islands are still sown by the old smooth cones (`hillAt`), so every seeded object keeps its number; then the cones become levels, one flight of stairs each where there is room, and only plants that would hang over an edge go. New plants count from 11 million.
-- Nothing is smooth any more: `level` is the whole height of the ground.
+- A stack of terraces alone looked like a tower. So the ground has two low steps at most (three at the lookout) and the mountain is one sprite on top (`src/art/peaks.ts`, items `volcano`, `greenPeak`, `crag`): a raised surface with ridges, drawn once. `isPeak` keeps old saves from removing it.
+- `level` is the whole height of the ground; the rock is solid and cannot be climbed.
 - `steps` in a save says that it was made after this change. In older ones ground edits on the hills are dropped and things there move to level ground (`edits.ts`).

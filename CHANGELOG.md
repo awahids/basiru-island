@@ -7,7 +7,8 @@ Versions before 0.1.5 were numbered afterwards, from the history of the reposito
 ## [0.1.7] - 2026-12-27
 
 ### Changed
-- The smooth cones of Arunika and Baramaya are terraces with walls and stairs, like the hills of the first island. The mountain of Baramaya has a rim to walk round its crater, and the lookout of Arunika room for everybody.
+- The smooth cones of Arunika and Baramaya are mountains now: rock with ridges and gullies over low, uneven terraces with stairs, as on the first island. Baramaya has an open crater, Arunika a green peak beside its lookout, and five lower hills a crag. The rock itself cannot be climbed.
+- The snow peak of the first island is drawn about eighteen times faster, with the same pixels, so the picture halts less when it first comes into view.
 - The low hills there can be shaped like any other ground.
 - Old saves keep everything. What stood on a slope moves to the nearest level ground.
 

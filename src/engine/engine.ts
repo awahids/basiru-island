@@ -769,8 +769,8 @@ export class Engine {
     const f = this.still.matches ? 0 : (this.frame >> 2) % 8, e = this.atlas.get(`plume:${f}`, () => plumeSprite(f));
     this.plume.visible = true;
     this.plume.texture = e.texture;
-    this.plume.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2 - v.h * 0.86) - e.ay);
-    this.plume.zIndex = a + b + 40;
+    this.plume.position.set(Math.round(a - b) - e.ax, Math.round((a + b) / 2 - v.h) - e.ay);
+    this.plume.zIndex = a + b + 180;
   }
   /** Is the player at the goods harbour? */
   private get atPort(): boolean { const a = this.walker.a / TILE, b = this.walker.b / TILE; return Math.hypot(a - PORT_AT.a, b - PORT_AT.b) < 4.8 || Math.hypot(a - PORT_PIER.a, b - PORT_PIER.b) < 5.4; }
@@ -1510,7 +1510,7 @@ export class Engine {
     if (!("go" in c.by)) return;
     const at = this.nowAt(MUSALA_AT, this.musala), late = hour < c.by.from ? hour + 24 : hour;
     if (late < c.by.from || late >= c.by.to) return;
-    if (c.by.go === "hill" ? s.pier === 3 && w.h >= 72 : !s.pier && Math.hypot(w.a / TILE - at.a, w.b / TILE - at.b) < 6.5) this.open(c.scene);
+    if (c.by.go === "hill" ? s.pier === 3 && w.h >= 60 : !s.pier && Math.hypot(w.a / TILE - at.a, w.b / TILE - at.b) < 6.5) this.open(c.scene);
   }
   // --- the years after ----------------------------------------------------------------------------------
 
@@ -2246,7 +2246,7 @@ export class Engine {
     const { story } = this, dock = this.world.piers[story.pier].tip;
     if (story.boat && Math.hypot(w.a - dock.a * TILE, w.b - dock.b * TILE) < 30) out.push({ id: "board" });
     if (story.tale.chapter === 1 && w.h >= PEAK * LEVEL) out.push({ id: "view" });
-    if (story.ash.at === "hill" && story.pier === 3 && w.h >= 72) out.push({ id: "view" });
+    if (story.ash.at === "hill" && story.pier === 3 && w.h >= 60) out.push({ id: "view" });
     if (story.ash.at === "load" && !story.pier && story.ash.load < LOADS[story.ash.picks.noon ?? "half"] && Math.hypot(w.a - dock.a * TILE, w.b - dock.b * TILE) < 110) out.unshift({ id: "load" });
     if (story.ash.at === "raise" && story.ash.picks.gather && story.ash.up < HEAVES && Math.hypot(w.a - SIXTH.a * TILE, w.b - SIXTH.b * TILE) < 80) out.push({ id: "heave" });
     const person = this.people.filter((p) => isHere(story, p.id) && !p.inside).map((p) => ({ id: p.id, d: Math.hypot(p.w.a - w.a, p.w.b - w.b) })).sort((p, q) => p.d - q.d)

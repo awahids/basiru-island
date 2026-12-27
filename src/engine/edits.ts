@@ -1,5 +1,5 @@
 import { ITEMS } from "../art/registry";
-import { onMountain, onTerraces, PEAK, SIZE, type Prop, type Tile, type World } from "./world";
+import { onMountain, isPeak, onTerraces, PEAK, SIZE, type Prop, type Tile, type World } from "./world";
 
 /** One reversible change. A command is a list of them: one click, stroke or drag. */
 export type Edit =
@@ -50,7 +50,7 @@ function freeGround(w: World, p: Prop, steep: (a: number, b: number) => boolean)
     if (a < 8 || b < 8 || a > n - 8 || b > n - 8 || steep(a, b)) continue;
     let ok = true;
     for (let y = -room; y <= room + 1 && ok; y++) for (let x = -room; x <= room + 1 && ok; x++) { const k = Math.floor(b + y) * n + Math.floor(a + x); ok = (w.mat[k] === 2 || w.mat[k] === 8) && w.level[k] === w.level[Math.floor(b) * n + Math.floor(a)]; }
-    if (ok && props.every((q) => Math.hypot(q.a - a, q.b - b) > room + 1)) return { a, b };
+    if (ok && props.every((q) => Math.hypot(q.a - a, q.b - b) > (isPeak(q.item) ? 7 : room) + 1)) return { a, b };
   }
   return p;
 }
@@ -73,12 +73,12 @@ export function load(w: World): "none" | "loaded" | "damaged" {
     // For one short version an oval island lay here; now it is open sea, and Baramaya lies in the south-east.
     const gone = (a: number, b: number) => d.size === 192 && a > 122 && b < 42;
     for (const [q, mat, level, fresh] of d.tiles) if (!gone(q % d.size, Math.floor(q / d.size))) if ((d.peak || !onMountain(q % d.size, Math.floor(q / d.size))) && (d.steps || !onTerraces(q % d.size, Math.floor(q / d.size)))) setTile(w, Math.floor(q / d.size) * w.size + (q % d.size), { mat, level, fresh });
-    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, !d.peak && onMountain(p.a, p.b) ? { ...p, ...freeGround(w, p, onMountain) } : !d.steps && onTerraces(p.a, p.b) && !level(w, p) ? { ...p, ...freeGround(w, p, (a, b) => onFlight(w, a, b)) } : p);
+    for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, !d.peak && onMountain(p.a, p.b) ? { ...p, ...freeGround(w, p, onMountain) } : !d.steps && onTerraces(p.a, p.b) && (!level(w, p) || [...w.props.values()].some((q) => isPeak(q.item) && Math.hypot(q.a - p.a, q.b - p.b) < 7)) ? { ...p, ...freeGround(w, p, (a, b) => onFlight(w, a, b)) } : p);
     // What was added to the island later makes room for what the player had already built there. Only that: never one of their own things.
     const mine = d.props.filter((p): p is Prop => typeof p !== "number");
-    if (mine.length) for (const [id, q] of w.props) if (seeded.has(id) && mine.some((p) => p !== q && p.id !== id && Math.hypot(p.a - q.a, p.b - q.b) < 3)) w.props.delete(id);
+    if (mine.length) for (const [id, q] of w.props) if (seeded.has(id) && !isPeak(q.item) && mine.some((p) => p !== q && p.id !== id && Math.hypot(p.a - q.a, p.b - q.b) < 3)) w.props.delete(id);
     // The same where the ground was changed under them.
-    for (const [id, q] of w.props) if (seeded.has(id) && id >= 8e6 && d.tiles.some(([k, m]) => m !== 2 && m !== 8 && Math.hypot((k % d.size) + 0.5 - q.a, Math.floor(k / d.size) + 0.5 - q.b) < 2.5)) w.props.delete(id);
+    for (const [id, q] of w.props) if (seeded.has(id) && !isPeak(q.item) && id >= 8e6 && d.tiles.some(([k, m]) => m !== 2 && m !== 8 && Math.hypot((k % d.size) + 0.5 - q.a, Math.floor(k / d.size) + 0.5 - q.b) < 2.5)) w.props.delete(id);
     return "loaded";
   } catch { return "damaged"; }
 }

@@ -4,8 +4,8 @@ import { L } from "./lang";
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
   { v: "0.1.7", date: "2026-12-27", lines: [
-    L("The hills of Arunika and Baramaya are terraces now, with stone walls and stairs, like the ones at home.", "Gunung dan bukit di Arunika dan Baramaya sekarang berundak, dengan tebing batu dan tangga, seperti di pulau utama."),
-    L("The mountain of Baramaya has a crater you can walk around.", "Gunung Baramaya punya kawah yang bisa dikelilingi."),
+    L("Arunika and Baramaya have real mountains now: ridges and bare rock over low terraces, white in winter.", "Arunika dan Baramaya sekarang punya gunung sungguhan: punggungan dan batu gundul di atas undakan rendah, putih di musim dingin."),
+    L("The mountain of Baramaya has an open crater. Stairs lead up to the foot of the rock.", "Gunung Baramaya punya kawah terbuka. Ada tangga sampai ke kaki batunya."),
   ] },
   { v: "0.1.6", date: "2026-12-27", lines: [
     L("The dry year: river and lake are low, with cracked mud along the banks. One field by the river stays green.", "Musim kering: sungai dan danau ikut surut, tepinya lumpur retak. Satu petak di tepi sungai tetap hijau."),

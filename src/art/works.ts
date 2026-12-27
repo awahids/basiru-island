@@ -122,7 +122,14 @@ export function lilySprite(variant: number): Sprite {
 export const CREST = { r: 56, tall: 134 };
 /** Rock needles leaning together, as a height over the ground plane. */
 const needles: [number, number, number, number][] = [[-2, -5, 134, 53], [25, 9, 84, 32], [-27, 17, 70, 30], [5, 31, 48, 23], [-32, -20, 78, 24], [32, -18, 62, 24]];
+/** Heights already worked out, a quarter of a unit apart: drawing asks for each of them many times. */
+const known = new Float32Array((CREST.r * 8 + 1) ** 2).fill(-1);
 function crest(a: number, b: number): number {
+  if (Math.hypot(a, b) > CREST.r) return 0;
+  const k = Math.round((b + CREST.r) * 4) * (CREST.r * 8 + 1) + Math.round((a + CREST.r) * 4);
+  return known[k] < 0 ? (known[k] = needle(a, b)) : known[k];
+}
+function needle(a: number, b: number): number {
   const wa = a + (noise(a / 9, b / 9, 601) - 0.5) * 9, wb = b + (noise(a / 9, b / 9, 602) - 0.5) * 9;
   let top = 0;
   for (const [ca, cb, h, r] of needles) {
@@ -130,7 +137,7 @@ function crest(a: number, b: number): number {
     const x = Math.abs(wa - ca), y = Math.abs(wb - cb), d = Math.max(Math.max(x, y), (x + y) * 0.74) / r;
     if (d < 1) top = Math.max(top, h * (1 - d) ** 1.18);
   }
-  return Math.hypot(a, b) > CREST.r ? 0 : top;
+  return top;
 }
 export function crestSolids(): Solid[] {
   return [{

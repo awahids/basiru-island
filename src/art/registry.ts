@@ -7,6 +7,7 @@ import { FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
+import { PEAKS, peakSprite, type Peak } from "./peaks";
 import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, PORT, portSolids, sakaSolids, siteSolids, sixthSolids } from "./works";
 import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
@@ -63,6 +64,8 @@ function built(name: string, category: Category, footprint: Footprint, tall: num
   };
 }
 const tree = { category: "Nature" as Category, frames: SWAY_FRAMES, facings: 1, lights: [] as Lamp[] } satisfies Partial<SpriteDef>;
+/** A mountain. Its foot is round, so the square that stops a walker is smaller than the drawing. */
+const mountain = (name: string, looks: Peak[]): SpriteDef => ({ name, category: "Story", footprint: round(Math.round(looks[0].r * 0.75)), variants: looks.length, frames: 1, facings: 1, lights: [], draw: (o) => peakSprite(looks[o.variant], o.winter) });
 /** One layer of the bridge. */
 const bridge = (part: "floor" | "near") => built("", "Decor", slab(BRIDGE.long, BRIDGE.wide), 40, () => bridgeSolids(part)).draw;
 const pierPart = (part: "floor" | "near") => built("", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids(part)).draw;
@@ -153,6 +156,9 @@ const REGISTRY = {
   umbrella: built("Umbrella", "Story", round(8), 30, () => umbrellaSolids(), { facings: 1, solid: [], shades: undefined }),
   /** The top of the mountain. Not offered in Build, and nobody can move it. */
   crest: built("The peak", "Story", round(CREST.r), CREST.tall, crestSolids, { facings: 1, shades: undefined }),
+  volcano: mountain("The mountain of Baramaya", [PEAKS.volcano]),
+  greenPeak: mountain("The mountain of Arunika", [PEAKS.green]),
+  crag: mountain("Crag", [PEAKS.crag, { ...PEAKS.crag, seed: 890 }, { ...PEAKS.crag, seed: 900 }]),
   // What stands in for a tree or a rock that was cut, until it is whole again. Never an object of its own.
   stump: built("Stump", "Story", round(6), 10, () => stumpSolids(), { facings: 1 }),
   sapling: { ...tree, name: "Sapling", category: "Story", footprint: round(5), frames: 1, variants: 1, draw: (o) => cedarSprite(o, true) },

@@ -298,7 +298,7 @@ const BEATS: Record<string, (c: Ctx) => Pages> = {
     { at: HEART, hour: 20, cast: [["sayo", 49.9, 50, { dir: 0 }], ["me", 51.2, 49.2, { dir: 2 }], ["kenji", 51.4, 50.4, { dir: 4, hold: "book" }]] }, 0],
   salim: () => [two("salim", ...SALIM), { at: [ARUNIKA.a - 18, ARUNIKA.b - 6], hour: 5.6, memory: true, cast: [["salim", ARUNIKA.a - 18, ARUNIKA.b - 6, { dir: 0 }]] }, two("salim", ...SALIM)],
   smoke: () => [
-    { at: [136, 59], hour: 5.6, cast: [["me", 136, 59, { dir: 0 }]] }, { at: [213, 58], hour: 5.7, wide: true, plume: true, props: [["campfire", 211.7, 57.1]] }, { at: [213, 58], hour: 6.6, plume: true, wide: true, shake: true, sound: "thunder" },
+    { at: [136, 59], hour: 5.6, cast: [["me", 136, 59, { dir: 0 }]] }, { at: [206.6, 51.6], hour: 5.7, wide: true, plume: true, props: [["campfire", 204.8, 50.2]] }, { at: [206.6, 51.6], hour: 6.6, plume: true, wide: true, shake: true, sound: "thunder" },
     two("salim", ...SALIM, { hour: 7 }), 0],
   book: () => [
     { at: YARD, cast: [["rahman", YARD[0], YARD[1] - 0.4, { dir: 1 }], ["me", YARD[0] + 1.4, YARD[1] + 0.8, { dir: 5 }], ["deer", YARD[0] - 4, YARD[1] + 3, { dir: 2 }]] },
