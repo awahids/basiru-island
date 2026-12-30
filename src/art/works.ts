@@ -506,3 +506,24 @@ export const flagSolids = (a: number, b: number): Solid[] => [
   box(a - 0.8, a + 0.8, b - 0.8, b + 0.8, 0, 46, (_a, _b, _z, f) => R.plaster[f === "left" ? 3 : 1]),
   decal("b", b, (p, z) => (p > a + 0.8 && p < a + 14 && z > 36 + Math.sin(p * 0.5) * 0.8 && z < 45 + Math.sin(p * 0.5) * 0.8 ? (z > 40.5 + Math.sin(p * 0.5) * 0.8 ? R.lacquer[2] : R.plaster[4]) : 0)),
 ];
+
+export const WEIR = { long: 104, deep: 14 };
+/** A weir across the river: stone at both ends, boards between posts, three gates with cranks on a walkway. Stage 0 is staked out, 1 has its posts. */
+export function weirSolids(stage: number): Solid[] {
+  const { wood, bark, stone, water, paper } = R, L = WEIR.long / 2;
+  const pier = (a0: number, a1: number, h: number) => box(a0, a1, -7, 7, -4, h, (a, b, z, f) => (f === "top" ? (cell(a, b, 6, 6, 311).edge < 0.16 ? stone[2] : stone[4]) : cell(f === "left" ? a : b, z, 7, 4, 312).edge < 0.16 ? stone[0] : stone[f === "left" ? 3 : 1]));
+  const pole = (a: number, b: number, h: number) => box(a - 1.6, a + 1.6, b - 1.6, b + 1.6, -4, h, (_a, _b, z, f) => (z < 1 ? bark[0] : f === "top" ? wood[4] : wood[f === "left" ? 3 : 1]));
+  const ends = [pier(-L, -L + 14, stage ? 12 : 4), pier(L - 14, L, stage ? 12 : 4)];
+  if (!stage) return [...ends, ...[-24, 0, 24].map((a) => pole(a, 0, 7)), decal("b", 1.8, (a, z) => (Math.abs(a) < L - 14 && Math.abs(z - 6) < 0.6 ? paper[mod(Math.floor(a), 6) < 3 ? 3 : 1] : 0))];
+  const posts = [-37, -13, 13, 37].flatMap((a) => [pole(a, -4, 22), pole(a, 5, 22)]);
+  if (stage === 1) return [...ends, ...posts, box(-37, 37, 4.4, 5.6, 14, 15.6, (_a, _b, _z, f) => wood[f === "top" ? 4 : 3])];
+  const wall = box(-L + 12, L - 12, -1.4, 1.4, -4, 13, (a, _b, z, f) => (f === "top" ? wood[4] : z < 2.4 ? water[4] : z < 4 ? bark[1] : mod(Math.floor(z), 4) === 0 ? wood[0] : wood[(f === "left" ? 2 : 1) + (cell(a, z, 13, 4, 313).id > 0.55 ? 1 : 0)]));
+  const gate = (a: number): Solid[] => [
+    // The gate stands a hand's breadth open, and water runs out below it.
+    decal("b", 2, (x, z) => (Math.abs(x - a) > 8 || z > 15 || z < -3 ? 0 : z < 3.4 ? (mod(Math.floor(x * 1.3), 3) ? water[4] : paper[4]) : Math.abs(x - a) > 6.8 || mod(Math.floor(z), 5) === 0 ? bark[1] : bark[mod(Math.floor(x), 4) ? 2 : 3])),
+    box(a - 1, a + 1, 0, 2, 15, 27, (_a, _b, _z, f) => wood[f === "top" ? 4 : 2]),
+    decal("b", 3.4, (x, z) => { const r = Math.hypot(x - a, z - 27), w = Math.atan2(z - 27, x - a); return r < 5.6 && (r > 4.4 || r < 1.2 || Math.abs(Math.sin(w * 2)) < 0.24) ? (r > 4.4 ? wood[4] : wood[2]) : 0; }),
+  ];
+  const walk = box(-L + 8, L - 8, -6, -1.6, 13, 14.6, (a, _b, _z, f) => (f === "top" ? (mod(Math.floor(a), 5) ? wood[4] : wood[2]) : wood[f === "left" ? 2 : 1]));
+  return [...ends, walk, wall, ...posts, ...[-25, 0, 25].flatMap(gate)];
+}

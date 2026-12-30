@@ -368,3 +368,8 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - Nothing is eaten while the page is closed.
 - Scenes are called `life:…`. `lifeCue` says which comes by itself, `lifeScene` who has a page of the cookbook. They wait behind every other story.
 - `npm run check` plays four years with seven kinds of village: with jars or a storehouse eight hands get through, with neither they go hungry.
+
+## The weir (`src/engine/water.ts`)
+
+- Item `weir`: a public work that is placed like a bridge (`on: "span"`). `tide` is one day of water and runs inside `day`; `flow` is what the fields bear and goes into `Site.flow`.
+- A year without rain is `drought` in `years.ts`: nothing flows in, and the weir can still feed the fields for a while.

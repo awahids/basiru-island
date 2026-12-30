@@ -4,6 +4,17 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.10] - 2026-12-30
+
+### Added
+- The weir, a public work that goes across a river. It holds water back, and the council says where it goes: to the rice, to the wells, nowhere, or into the sea.
+- Who has the crank is a choice with consequences: Mika wastes less on the fields, Jiro opens before it runs over, by turns everybody is content.
+- Three scenes: the river in summer, the crank, and the night when it runs over.
+
+### Changed
+- Summers are dry once the player leads: farmers bring home a third less, unless the weir feeds the fields. In the year without rain it saves the harvest.
+- A weir that runs over costs a tenth of the food and wood in the store.
+
 ## [0.1.9] - 2026-12-30
 
 ### Added

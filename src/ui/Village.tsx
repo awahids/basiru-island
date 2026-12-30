@@ -1,4 +1,5 @@
 "use client";
+import { dammed, DRAW, GATE_DOES, GATE_NAMES, GATES, inflow, runs } from "../engine/water";
 import { living } from "../engine/living";
 import { useEffect, useRef, useState } from "react";
 import { free } from "../cloud";
@@ -184,6 +185,19 @@ export function Welfare({ on, onClick }: { on: boolean; onClick: () => void }) {
     </button>
   );
 }
+/** Where the water behind the weir goes. */
+function WaterGate() {
+  const story = useStore((s) => s.story), act = useStore((s) => s.act), season = useStore((s) => s.season), { water } = story;
+  if (!act || !dammed(story)) return null;
+  const { rain, parched } = act.sky(), more = inflow(season, rain, parched), high = water.level > 80;
+  return <>
+    <h2>{t("The weir")} <small>{t(parched ? "No rain comes" : "About {n} a day come in", { n: more })}</small></h2>
+    <ul className="meters"><li data-level={high ? "mid" : level(water.level)}><Icon name="drop" /><span>{t("Water")}</span><i><b style={{ width: `${water.level}%` }} /></i><output>{Math.round(water.level)}</output></li></ul>
+    <div className="chips pick">{GATES.map((g) => <button key={g} aria-pressed={g === water.to} onClick={() => act.gate(g)}>{t(GATE_NAMES[g])}{DRAW[g] > 0 && <small> {g === "rice" && water.key === "mika" ? 9 : DRAW[g]}</small>}</button>)}</div>
+    <p>{t(GATE_DOES[water.to])}{!runs(story) && ` ${t("There is not enough water for it now.")}`}</p>
+    {high && water.key !== "jiro" && water.to !== "open" && <p className="warn">{t("Nearly full. If it runs over, the store gets wet.")}</p>}
+  </>;
+}
 /** The four measures, what people say, and what was decided. */
 export function Council() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), { rule } = story, matter = act?.matter();
@@ -203,6 +217,7 @@ export function Council() {
           </>}
       <div className="chips"><button disabled={story.crew.food < 10 || rule.food > 90} onClick={() => act?.give("store")}>{t("Take 10 food from the store")}</button><button disabled={story.rice < 10} onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button disabled={story.coins < 50} onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
       <p>{t(living(story) && story.life.at !== "count" ? "Everybody eats from the store. Rations show how full the bowls are; with food from the store you fill them at once." : "The council hands out rations: that is Rations above. The food in the store is for your hands.")} {!rule.end && t("Favours raise Joy, trees raise Nature.")}</p>
+      <WaterGate />
       <h2>{t("What people say")}</h2>
       <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((hard(story.ash) && v.ash) || (level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>
       <h2>{t("Your decisions")}</h2>

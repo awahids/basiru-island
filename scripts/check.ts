@@ -25,6 +25,7 @@ import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, t
 import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
+import { flow, freshWater, goodWater, tide } from "../src/engine/water";
 import { cook, COOKS, day, freshLife, goodLife, hitch, jarPrice, JARS, kept, LIFE_SCENES, lifeCue, lifeTurn, living, needs as uses, outlook, recipe, WINTER, type LifeNews } from "../src/engine/living";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn, yearAim } from "../src/engine/years";
@@ -32,7 +33,7 @@ import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
 import { ITEMS_AT, levelFor, needs, STEPS, TOP, total } from "../src/engine/level";
 import { advance, depart, freight, goodTrade, ISLES, LOADING, payFor, refusal, sailing, stockNow, type Isle } from "../src/engine/trade";
 import { Walker } from "../src/engine/walker";
-import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, idle, JOB_IDS, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, type Crew, type Site } from "../src/engine/crew";
+import { beds, build, costOf, FEAST, FEAST_STEPS, freshCrew, GROWN, guiseOf, SPROUT, goodCrew, CROWD, idle, JOB_IDS, mayHire, RICH, isDone, priceOf, skillOf, workday, WORK_IDS, WORKS, type Crew, type Site } from "../src/engine/crew";
 import { accept, bite, finish, freshStory, KEEPERS, loadStory, PERSON_IDS, progress, requestOf, sale, type Story } from "../src/engine/story";
 import { BARNS, firstWorld, onTerraces, VOLCANO, isWarm, JETTY, ARUNIKA, Mat, PALACE, PLACES, onMountain, PEAK, RACE, seededWorld, SIZE, START, isHouse, OPEN, hillAt, HILLTOP } from "../src/engine/world";
 
@@ -215,7 +216,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     for (const g of SHARED) { assert(payFor(g, 30) - freight(i, 30) < BUY[g] * 3); assert(payFor(g, 30) - freight(i, 30) > priceOf(g, { up: [], open: null, season: "spring", rooms: 0 }) * 3); }
   }
 }
-// A crew can feed itself, raise all six public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
+// A crew can feed itself, raise all public works and leave the forest standing; without food, pay or trees it rests and never goes below zero.
 {
   const run = (hands: Partial<Crew["hands"]>, coins: number, days: number, extra = 0) => {
     let c: Crew = { ...freshCrew(), hands: { ...freshCrew().hands, ...hands }, tools: { ...freshCrew().tools, ...hands } }, purse = coins, low = 100;
@@ -245,7 +246,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert.deepEqual(workday({ ...freshCrew(), day: 20, cut: { 1: 20, 2: 20 - GROWN + 1 } }, 0, site).crew.cut, { 1: 20 });
   // Everything that can be built fits into the small store, and only works of the player's hands cost something.
   for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || i === "inn" || i === "clinic" || w + s > 0), i); }
-  assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
+  assert.equal(good.ends.length, WORK_IDS.length); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
 }
 
 // The hamlet grows once it has earned it, step by step, and every rank makes room for four more.
@@ -582,4 +583,13 @@ console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seam
   let t: Story = { ...freshStory(), rule: { ...freshRule(), on: true } }; const told: string[] = [];
   for (const [season, cold] of [["autumn", 0], ["winter", 1], ["winter", 4], ["spring", 0], ["winter", 1]] as const) { t = { ...t, life: { ...t.life, cold } }; for (let id = lifeCue(t, season); id; id = lifeCue(t, season)) { const ch = scene(id, t).at(-1)!.choices; if (ch) assert.equal(lifeTurn(t, id), t); t = lifeTurn(t, id, ch?.[0].id); told.push(id); assert(told.length < 9); if (id === "life:thaw") t = { ...t, life: { ...t.life, asked: false } }; } }
   assert.deepEqual(told, ["life:count", "life:first", "life:mid", "life:thaw", "life:again"]);
+}
+
+// The weir: held back in spring it feeds the fields in summer; held back for ever it runs over, unless Jiro has the crank.
+{
+  const built = (key: "mika" | "jiro" | "turns", to: "keep" | "rice" | "open"): Story => ({ ...freshStory(), rule: { ...freshRule(), on: true }, crew: { ...freshCrew(), food: 100, works: { weir: WORKS.weir.steps } }, water: { ...freshWater(), key, to } });
+  const spend = (s: Story, season: Site["season"], days: number, rain = false) => { let floods = 0; for (let d = 0; d < days; d++) { const r = tide(s, { up: ["weir"], open: null, season, rooms: 4 }, rain, false); s = r.s; floods += +r.flood; assert(goodWater(s.water)); } return { s, floods }; };
+  assert.equal(spend(built("mika", "keep"), "spring", 5).floods, 0); assert(spend(built("mika", "keep"), "spring", 9).floods === 1 && spend(built("jiro", "keep"), "spring", 40, true).floods === 0);
+  const full = spend(built("mika", "keep"), "spring", 5).s, thirsty = { ...full, water: { ...full.water, to: "rice" as const } }; assert.equal(flow(thirsty, "summer", false), 1.5); assert.equal(flow(full, "summer", false), 0.65); assert.equal(flow(thirsty, "summer", true), 1); assert.equal(flow(full, "summer", true), 0.35);
+  let days = 0; for (let s: Story = thirsty; flow(s, "summer", false) === 1.5; days++) s = spend(s, "summer", 1).s; assert(days >= 8, `water for ${days} days of summer`);
 }

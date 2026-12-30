@@ -36,7 +36,8 @@ import { calm, change, CLINIC_AT, crisis, decide, freshRule, INN_AT, innOf, NODE
 import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
-import { bitter, cook, day, hitch, jarPrice, lifeCue, lifeTurn, living, outlook, type Cook, type Jar, type LifeScene } from "./living";
+import { bitter, cook, day, hitch, jarPrice, lifeCue, lifeTurn, living, outlook, type Cook, type Jar, type LifeScene, type Sky } from "./living";
+import { flow, GATE_NAMES, type Gate } from "./water";
 import { aim, deeds, GIFTS, REASONS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
@@ -408,7 +409,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         ship: (to, good, n) => this.ship(to, good, n), voyage: (to, n) => this.voyage(to, n),
-        progress: (id) => progress(this.story, id, this.nearHome), wishes: (item) => this.wishes(item), cook: (what) => this.cook(what), vend: (jar) => this.vend(jar), larder: (fish) => this.larder(fish), hitch: (what) => this.hitch(what), outlook: () => this.outlook(),
+        progress: (id) => progress(this.story, id, this.nearHome), wishes: (item) => this.wishes(item), cook: (what) => this.cook(what), vend: (jar) => this.vend(jar), larder: (fish) => this.larder(fish), hitch: (what) => this.hitch(what), outlook: () => this.outlook(), sky: () => this.sky(), gate: (to) => this.gate(to),
         next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), replay: (id, as) => { this.walker.way = []; this.endFishing(); this.store.setState({ scene: { id, page: 0, again: true, as }, dialog: null, prompts: [], selected: null }); this.sound.play("talk"); }, placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), seek: (id) => this.seek(id), hire: (job, n) => this.hire(job, n), make: (job) => this.make(job), forge: (kit) => this.forge(kit), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), fetch: (what) => this.fetch(what), lodgers: (id) => this.houses().find((h) => h.prop.id === id) ?? null, site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
@@ -610,7 +611,7 @@ export class Engine {
   private refuse(p: Pick<Prop, "item" | "a" | "b" | "facing">): void {
     const { on } = def(p.item);
     this.sound.play("blocked");
-    this.toast(t(on === "water" ? "This belongs on open water" : on === "span" ? "A bridge needs water between two low banks. Turn it if it lies the wrong way" : this.inTheWay(p) ? "This can't stand on a road or in a rice field" : this.onStairs(p) ? "The stairs must stay free" : "No room here. It needs level, free ground"));
+    this.toast(t(on === "water" ? "This belongs on open water" : on === "span" ? "It needs water between two low banks. Turn it if it lies the wrong way" : this.inTheWay(p) ? "This can't stand on a road or in a rice field" : this.onStairs(p) ? "The stairs must stay free" : "No room here. It needs level, free ground"));
   }
   /** Both ends on the lowest land, water somewhere between. */
   private spans(f: Footprint, a: number, b: number): boolean {
@@ -1643,6 +1644,13 @@ export class Engine {
     for (const p of this.world.props.values()) if (p.item === "rack") racks++;
     return hitch(this.story, what, this.site(), racks, this.climate.rain > 0.3 || this.store.getState().weather === "snow");
   }
+  private gate(to: Gate): void {
+    const s = this.story;
+    if (to === s.water.to) return;
+    this.tell({ ...s, water: { ...s.water, to } });
+    this.sound.play(to === "keep" ? "place" : "splash");
+    this.toast(`${t("The weir")}: ${t(GATE_NAMES[to]).toLowerCase()}`);
+  }
   private vend(jar: Jar): void {
     const s = this.story;
     if (s.life.jars[jar] < 10) { this.sound.play("blocked"); return; }
@@ -1784,8 +1792,9 @@ export class Engine {
     for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
     // Little grows in the year of the ash.
     const rooms = this.houses().reduce((n, h) => n + h.of, 0);
-    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season) };
+    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season), flow: living(this.story) ? flow(this.story, this.store.getState().season, this.sky().parched) : 1 };
   }
+  private sky(): Sky { return { rain: this.climate.rain > 0.3, parched: drought(this.story) }; }
   /** Houses for hands on the first island, oldest first, and how many live in each. */
   private houses(): { prop: Prop; of: number; n: number }[] {
     let left = headcount(this.story.crew);
@@ -1988,7 +1997,7 @@ export class Engine {
     window.setTimeout(() => { if (this.store.getState().notice === notice) this.store.setState({ notice: null }); }, 9000);
   }
   private endDay(): void {
-    const { story } = this, { s: next, notes, news } = day(story, this.site()), r = { crew: next.crew, notes };
+    const { story } = this, { s: next, notes, news } = day(story, this.site(), this.sky()), r = { crew: next.crew, notes };
     this.tell({ ...next, crew: { ...this.leaveMarks(story.crew, r.crew), at: Date.now() } }, 0);
     this.gathered.clear();
     this.showWorks();
@@ -2001,6 +2010,7 @@ export class Engine {
     if (key !== this.notes && trouble.length && !r.notes.includes("done")) this.toast(trouble[0] === "full" ? brimText(r.crew, this.site()) : t(say[trouble[0]]!));
     this.notes = key;
     const hard = news.includes("left") ? "Somebody has moved away until it is warm" : news.includes("ill") ? (news.includes("hungry") ? (news.includes("cold") ? "Hunger and cold: more people are ill" : "Not enough to eat: more people are ill") : "Not enough wood for the stoves: more people are ill") : news.includes("hungry") ? "The store is empty. People go to bed hungry" : news.includes("cold") ? "There is no wood left for the stoves" : null;
+    if (news.includes("flood")) { this.sound.play("drum"); this.notify(t("The weir ran over: a tenth of the store is gone. Let some of the water run when it is nearly full.")); }
     if (hard && (hard !== this.hard || this.site().hard)) { this.sound.play("blocked"); this.toast(t(hard)); } else if (news.includes("over")) this.toast(t("The worst of the cold is over"));
     this.hard = hard;
     // What no longer fits goes to the families, so a full store and an island short of food do not stay side by side.
@@ -2023,7 +2033,7 @@ export class Engine {
     const hub = { a: 53, b: 82 }, near = (s: Spot) => Math.hypot(s.a - hub.a, s.b - hub.b), n = this.world.size, out: Spot[] = [];
     // Between the shed, the crane and the pier.
     if (job === "sailor") return [[-1.2, 2], [1.2, 2], [2.9, 1.6], [PORT_PIER.a - PORT_AT.a, 3], [PORT_PIER.a - PORT_AT.a - 0.4, 5.4], [PORT_PIER.a - PORT_AT.a + 0.4, 7]].map(([a, b]) => ({ a: PORT_AT.a + a, b: PORT_AT.b + b }));
-    if (job === "builder") { const { open } = this.site(); for (const p of this.world.props.values()) if (p.item === open) { const f = footprintOf(p.item, p.facing); for (const [x, y] of [[f.a1 + 9, 0], [0, f.b1 + 9], [f.a1 + 9, f.b1 * 0.6], [f.a0 * 0.5, f.b1 + 9]]) out.push({ a: p.a + x / TILE, b: p.b + y / TILE }); } return out; }
+    if (job === "builder") { const { open } = this.site(); for (const p of this.world.props.values()) if (p.item === open) { const f = footprintOf(p.item, p.facing); for (const [x, y] of [[f.a1 + 9, 0], [0, f.b1 + 9], [f.a1 + 9, f.b1 * 0.6], [f.a0 * 0.5, f.b1 + 9], [f.a0 - 9, 0], [0, f.b0 - 9]]) if (this.terrain.mat(p.a * TILE + x, p.b * TILE + y) !== Mat.Water) out.push({ a: p.a + x / TILE, b: p.b + y / TILE }); } return out; }
     if (job === "woodcutter" || job === "mason" || job === "planter") { for (const p of this.world.props.values()) if ((job === "mason" ? p.item === "rocks" : isTimber(p.item)) && near(p) < 46 && !this.guise(p) === (job !== "planter")) out.push({ a: p.a + (job === "planter" ? 1.6 : 0.8), b: p.b + 0.7 }); }
     else for (let j = 40; j < 118; j++) for (let i = 8; i < 122; i++) {
       const m = this.world.mat[j * n + i];

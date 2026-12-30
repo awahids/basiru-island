@@ -6,6 +6,7 @@ import { change, type Meter } from "./rule";
 import { ask, one, p } from "./script";
 import type { PersonId, Story } from "./story";
 import type { Page } from "./tale";
+import { dammed, tide, type Water } from "./water";
 
 /** Getting through the winter: everybody eats from the store, stoves want wood, fresh food goes bad, and what is dried or pounded keeps. Nobody dies of it. People fall ill, stay in bed, and in the end move away until it is warm. */
 export const WINTER = 8;
@@ -32,7 +33,7 @@ export type Life = {
   /** Told this winter: how to heat, and that somebody left. */ asked: boolean; left: boolean;
 };
 export const freshLife = (): Life => ({ at: "count", picks: {}, jars: { fish: 0, rice: 0, ketupat: 0 }, ill: 0, short: 0, gone: 0, worst: 0, cold: 0, winters: 0, spared: false, pages: [], book: false, dried: 0, asked: false, left: false });
-type Now = Pick<Story, "rule" | "ash" | "crew" | "life">;
+type Now = Pick<Story, "rule" | "ash" | "crew" | "life" | "water">;
 
 /** The store feeds everybody from the day the player leads. The ash year has a winter of its own. */
 export const living = (s: Pick<Story, "rule" | "ash">): boolean => s.rule.on && !ashOn(s) && gloom(s.ash) === 0;
@@ -63,9 +64,11 @@ function without(hands: Crew["hands"], n: number): Crew["hands"] {
   for (; n > 0; n--) { const j = JOB_IDS.filter((x) => x !== "sailor").sort((x, y) => h[y] - h[x])[0]; if (!h[j]) break; h[j]--; }
   return h;
 }
-export type LifeNews = "cold" | "hungry" | "ill" | "left" | "over";
+export type LifeNews = "cold" | "hungry" | "ill" | "left" | "over" | "flood";
+/** The weather of a day: rain, and a year in which none falls. */
+export type Sky = { rain: boolean; parched: boolean };
 /** One day for the hands and for everybody. */
-export function day(from: Story, site: Site): { s: Story; notes: ReturnType<typeof workday>["notes"]; news: LifeNews[] } {
+export function day(from: Story, site: Site, sky: Sky = { rain: false, parched: false }): { s: Story; notes: ReturnType<typeof workday>["notes"]; news: LifeNews[] } {
   let s = from;
   const news: LifeNews[] = [], on = living(s);
   // The hands eat from the same jars.
@@ -74,6 +77,9 @@ export function day(from: Story, site: Site): { s: Story; notes: ReturnType<type
   s = { ...s, coins: w.coins, crew: { ...w.crew, hands } };
   if (!on) return { s, notes: w.notes, news };
   const { season } = site, winter = season === "winter";
+  const river = tide(s, site, sky.rain, sky.parched);
+  s = river.s;
+  if (river.flood) { news.push("flood"); s = { ...s, rule: change(s.rule, { joy: -4 }) }; } else if (river.wells && s.rule.joy < 70) s = { ...s, rule: change(s.rule, { joy: 1 }) };
   let life: Life = { ...s.life, dried: 0 };
   if (winter) life.cold++;
   else if (life.cold) { life = { ...life, cold: 0, winters: life.winters + 1, short: 0, asked: false }; news.push("over"); }
@@ -95,7 +101,7 @@ export function day(from: Story, site: Site): { s: Story; notes: ReturnType<type
     if (s.rule.food < 50) s = { ...s, rule: change(s.rule, { food: 1 }) };
   }
   // In bed until they are warm and fed; the clinic helps, and so does the spring.
-  if (!winter || !(hungry || freezing)) life.ill = Math.max(0, life.ill - (!winter || s.rule.picks.budget === "clinic" ? 2 : 1));
+  if (!winter || !(hungry || freezing)) life.ill = Math.max(0, life.ill - (!winter || s.rule.picks.budget === "clinic" ? 2 : 1) - (river.wells ? 1 : 0));
   life.worst = Math.max(life.worst, life.ill);
   return { s: { ...s, life }, notes: w.notes, news };
 }
@@ -142,7 +148,7 @@ export function cook(s: Story, c: Cook): Story {
 export const jarPrice = (j: Jar, site: Site): number => Math.floor({ fish: 20, rice: 28, ketupat: 56 }[j] * (site.up.includes("market") ? 1.5 : 1));
 
 // --- the story ----------------------------------------------------------------------------------------------
-export const LIFE_SCENES = ["count", "first", "mid", "thaw", "again", "leave", "back", "page:nami", "page:salim", "page:siti", "page:isamu", "book"] as const;
+export const LIFE_SCENES = ["count", "first", "mid", "thaw", "again", "leave", "back", "page:nami", "page:salim", "page:siti", "page:isamu", "book", "river", "gate", "flood"] as const;
 export type LifeScene = `life:${(typeof LIFE_SCENES)[number]}`;
 const reefed = (s: Pick<Story, "rule">): boolean => s.rule.picks.boats === "all" || s.rule.picks.boats === "limit";
 const heat = (): Page => ask("yuki", "Wood for every stove, or one big fire for everybody? You've got the seal.", "Kayu untuk tiap tungku, atau satu api besar untuk semua? Stempelnya ada padamu.",
@@ -219,9 +225,33 @@ const TEXT: Record<(typeof LIFE_SCENES)[number], (s: Now) => Page[]> = {
     p("sayo", "You want to know why I tore them out? A recipe in one house is a secret. In five houses it's a reason to visit.", "Kamu mau tahu kenapa kusobek? Resep di satu rumah itu rahasia. Di lima rumah, itu alasan untuk berkunjung."),
     p(null, "She sews the pages in again, with blue thread. At the end there's one more, and it's empty. \"That one's yours,\" she says. \"But cook something first.\"", "Halaman-halaman itu dia jahit lagi dengan benang biru. Di belakang masih ada satu, kosong. \"Itu punyamu,\" katanya. \"Tapi masak sesuatu dulu.\""),
   ],
+  river: () => [
+    p(null, "The river has become narrow. In the places where you used to swim, a dog is walking across and not even getting his belly wet.", "Sungainya menyempit. Di tempat kamu dulu berenang, seekor anjing menyeberang tanpa basah perutnya."),
+    p("mika", "Every summer the same. In spring we've got so much water that it carries off the fence, and three months later I'm counting drops for the rice.", "Tiap musim panas begini. Musim semi airnya berlebihan sampai pagar hanyut, tiga bulan kemudian aku menghitung tetesan untuk padi."),
+    p("kenji", "So keep some of it. Boards between two banks, a crank, three gates. It's a boat that stays where it is. That's the only kind I've never built.", "Ya simpan sebagian. Papan di antara dua tepi, engkol, tiga pintu. Itu perahu yang diam di tempat. Cuma jenis itu yang belum pernah kubuat."),
+    p("mika", "A weir. You'll find it under Build, among the public works. It has to go across the river, where both banks are low.", "Bendungan. Ada di Bangun, di bagian fasilitas umum. Pasangnya melintang di sungai, di tempat kedua tepinya rendah."),
+  ],
+  gate: () => [
+    p("kenji", "She's tight. I've put my ear to every board. Only the crank is still missing somebody. It can't be me, I'd be opening it all day long, just for the noise.", "Rapat. Tiap papan sudah kutempeli telinga. Tinggal engkolnya, siapa yang pegang. Jangan aku. Nanti kubuka-tutup seharian, cuma demi bunyinya."),
+    p("mika", "The rice needs it at five in the morning, a hand's breadth, no more. I'm up then anyway.", "Padi butuh air jam lima pagi, sejengkal saja, jangan lebih. Jam segitu aku memang sudah bangun."),
+    ask("jiro", "And who's going to open when the great rain comes? I smell it two days ahead. In my knee.", "Lalu siapa yang membuka kalau hujan besar datang? Aku bisa menciumnya dua hari sebelumnya. Lewat lutut.",
+      ["mika", "Mika. She won't waste a drop on the way to the rice", "Mika. Tidak setetes pun terbuang di jalan ke sawah"], ["jiro", "Jiro, and his knee. He'll open before it spills over", "Pak Jiro dan lututnya. Dia buka sebelum meluap"], ["turns", "By turns, a week each. Everybody should know how it's done", "Bergiliran, seminggu seorang. Semua harus bisa"]),
+  ],
+  flood: () => [
+    p(null, "It isn't loud at first. A board groans. Then the whole lake decides to come and have a look at the village.", "Awalnya tidak keras. Sebilah papan mengerang. Lalu seluruh air di belakang bendungan memutuskan untuk menengok kampung."),
+    p("mika", "Up to the second shelf in the store! A tenth of everything is gone, and a carp is sitting in the rice jar as if he'd paid rent.", "Sampai rak kedua di Gudang! Sepersepuluh isinya hilang, dan ada ikan mas duduk di gentong beras seperti sudah bayar sewa."),
+    p("kenji", "She held. She was only too full. You can't keep everything, you know. When it's nearly up to the edge, let some of it run.", "Bendungannya kuat. Cuma kepenuhan. Tidak semua bisa ditahan, tahu. Kalau sudah hampir sampai tepi, lepaskan sebagian."),
+  ],
 };
 export const lifePages = (id: LifeScene, s: Now): Page[] => TEXT[id.slice(5) as (typeof LIFE_SCENES)[number]](s);
 
+/** What the river tells, once each. */
+function waterCue(s: Now, season: Season): LifeScene | null {
+  const { told } = s.water, fresh = (x: string) => !told.includes(x);
+  if (dammed(s) && fresh("gate")) return "life:gate";
+  if (told.includes("wet") && fresh("flood")) return "life:flood";
+  return season === "summer" && !dammed(s) && fresh("river") ? "life:river" : null;
+}
 /** What happens by itself, if the island is at rest. */
 export function lifeCue(s: Now, season: Season): LifeScene | null {
   const { life } = s, winter = season === "winter";
@@ -229,10 +259,12 @@ export function lifeCue(s: Now, season: Season): LifeScene | null {
   if (life.at === "count") return "life:count";
   if (life.gone && !winter) return "life:back";
   if (life.gone && !life.left) return "life:leave";
-  if (life.at === "first") return winter ? "life:first" : null;
+  if (life.at === "first" && winter) return "life:first";
+  if (life.at === "first") return waterCue(s, season);
   if (life.at === "mid") return !winter ? "life:thaw" : life.cold > 3 ? "life:mid" : null;
   if (life.at === "thaw") return winter ? null : "life:thaw";
-  return winter && !life.asked && life.cold <= WINTER ? "life:again" : null;
+  if (winter && !life.asked && life.cold <= WINTER) return "life:again";
+  return waterCue(s, season);
 }
 /** What somebody has to say who keeps a page, or who tore them out. */
 export function lifeScene(s: Now, id: PersonId): LifeScene | null {
@@ -251,6 +283,8 @@ export function lifeTurn(s: Story, id: LifeScene, choice?: string): Story {
     case "again": return choice ? to({ asked: true, worst: 0, left: false, picks: { ...life.picks, hearth: choice } }) : s;
     case "mid": return !choice ? s : to({ at: "thaw", ill: life.ill + ({ go: 2, with: 1 }[choice] ?? 0), jars: { ...life.jars, fish: life.jars.fish + ({ go: 14, with: 8 }[choice] ?? 0) }, picks: { ...life.picks, sea: choice } }, {}, { joy: { go: 1, with: 4 }[choice] ?? -2 });
     case "thaw": return to({ at: "done", worst: 0 }, {}, { joy: 4 });
+    case "river": case "flood": return { ...s, water: { ...s.water, told: [...s.water.told, what] } };
+    case "gate": return choice ? { ...s, rule: change(s.rule, { joy: choice === "turns" ? 6 : 2 }), water: { ...s.water, key: choice as Water["key"], told: [...s.water.told, what] } } : s;
     case "leave": return to({ left: true });
     case "back": return to({ gone: 0, left: false, jars: { ...life.jars, rice: life.jars.rice + 5 } }, {}, { joy: 4 });
     default: return to({ book: true }, { coins: s.coins + 100 }, { joy: 6 });

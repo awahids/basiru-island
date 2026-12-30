@@ -3,6 +3,11 @@ import { L } from "./lang";
 /** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "0.1.10", date: "2026-12-30", lines: [
+    L("Build a weir across the river, and decide in the council where the water goes: fields, wells, or the sea.", "Bangun bendungan melintang di sungai, lalu atur di Dewan ke mana airnya: sawah, sumur, atau laut."),
+    L("Summers are dry now: without water farmers bring home a third less.", "Musim panas sekarang kering: tanpa air, hasil petani turun sepertiganya."),
+    L("Do not let it fill to the brim. If it runs over, the store gets wet.", "Jangan sampai penuh. Kalau meluap, isi Gudang ikut basah."),
+  ] },
   { v: "0.1.9", date: "2026-12-30", lines: [
     L("Winters count now: everybody eats from the store, and stoves want wood. The screen says how long both will do.", "Musim dingin sekarang berat: semua warga makan dari Gudang dan tungku butuh kayu. Layar menunjukkan cukup berapa hari."),
     L("Fresh food goes bad. Dry fish on a rack, pound rice and plait ketupat: that keeps.", "Pangan segar bisa busuk. Jemur ikan di para-para, tumbuk padi, dan buat ketupat supaya awet."),

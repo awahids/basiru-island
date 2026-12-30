@@ -20,6 +20,7 @@ export const JOB_IDS = Object.keys(JOBS) as JobId[];
 /** Public works. The player chooses the place; hands and neighbours raise them from wood and stone, step by step. */
 export const WORKS = {
   granary: { wood: 20, stone: 10, steps: 12, gain: "The store holds 150 of each, not 40" },
+  weir: { wood: 28, stone: 24, steps: 18, gain: "Holds water back for the summer. The council says where it goes" },
   lodge: { wood: 30, stone: 10, steps: 16, gain: "Room for eight hands" },
   publicWell: { wood: 6, stone: 20, steps: 10, gain: "Farmers bring in half as much again" },
   market: { wood: 32, stone: 16, steps: 16, gain: "The store sells for half as much again" },
@@ -95,7 +96,7 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number; /** Deep winter: the sea is rough, and the animals hide. */ hard?: boolean };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number; /** Deep winter: the sea is rough, and the animals hide. */ hard?: boolean; /** What the fields bear, compared with a good day: see water.ts. */ flow?: number };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
@@ -105,7 +106,7 @@ export function rateOf(job: JobId, c: Crew, s: Site): number {
   const skill = skillOf(c.skill[job]), more = (s.up.includes("school") ? 1.25 : 1) * [1, 1.25, 1.5][skill - 1];
   if (job === "builder") return 1 + skill;
   if (job === "fisher") return (s.up.includes("lighthouse") ? 6 : 4) * (s.hard ? 0.4 : 1) * more;
-  if (job === "farmer") return { spring: 5, summer: 5, autumn: 8, winter: 2 }[s.season] * (s.up.includes("publicWell") ? 1.5 : 1) * more;
+  if (job === "farmer") return { spring: 5, summer: 5, autumn: 8, winter: 2 }[s.season] * (s.up.includes("publicWell") ? 1.5 : 1) * (s.flow ?? 1) * more;
   if (job === "hunter") return (c.game < SHY ? 3 : 6) * (s.hard ? 0.5 : 1) * more;
   if (job === "woodcutter") return (c.forest < 35 ? 1.5 : 3) * more;
   return (job === "mason" ? 2 : 4) * more;

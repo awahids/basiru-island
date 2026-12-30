@@ -8,7 +8,7 @@ import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./is
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
 import { PEAKS, peakSprite, type Peak } from "./peaks";
-import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, PORT, portSolids, sakaSolids, siteSolids, sixthSolids } from "./works";
+import { BERUGAK, berugakSolids, BRIDGE, bridgeSolids, GAPURA, gapuraSolids, CREST, crestSolids, flagSolids, HUT, hutSolids, jettySolids, JETTY_WIDE, jukungSolids, LENGGE, lenggeSolids, LIGHTHOUSE, lighthouseSolids, lilySprite, LOKA, lokaSolids, MARKET, marketSolids, MILL, MILL_FRAMES, millSolids, PIER, pierSolids, PORT, portSolids, sakaSolids, siteSolids, sixthSolids, WEIR, weirSolids } from "./works";
 import { bambooShades, bambooSprite, bushShades, bushSprite, cedarShades, cedarSprite, mangroveSprite, mapleSprite, palmSprite, pineShades, pineSprite, sakuraShades, sakuraSprite, SWAY_FRAMES } from "./tree";
 
 export type Look = { variant: number; frame: number; facing: number; lit: boolean; winter: boolean };
@@ -102,6 +102,8 @@ const REGISTRY = {
     solid: [{ a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: -BRIDGE.wide / 2, b1: -BRIDGE.wide / 2 + 3 }, { a0: -BRIDGE.long / 2, a1: BRIDGE.long / 2, b0: BRIDGE.wide / 2 - 3, b1: BRIDGE.wide / 2 }],
   }),
   granary: work("Shared storehouse", slab(KURA.frontage + 10, KURA.depth + 4, 5), 60, (lit) => [...kuraSolids(1, lit), ...[[20, 12, 9], [21, 3, 7], [14, 21, 6]].map(([a, b, h]) => crate(a, b, h))], [{ a: 0, b: 20, z: 24, r: 26 }]),
+  /** Across the river, like a bridge, but nobody walks on it. */
+  weir: built("Weir", "Public", slab(WEIR.long, WEIR.deep), 40, (v) => weirSolids(v), { on: "span", work: true, variants: 3, shades: undefined }),
   lodge: work("Workers' lodge", slab(FARMHOUSE.frontage, FARMHOUSE.depth, 1), 62, (lit) => farmhouseSolids(1, lit), [{ a: 9, b: 22, z: 12, r: 44 }]),
   publicWell: work("Village well", round(17), 48, () => [paving(17), ...wellSolids(), crate(-12, 10, 4), crate(13, -9, 5)], []),
   market: work("Market hall", slab(MARKET.F * 2, MARKET.D * 2, 3), MARKET.tall, marketSolids, [{ a: 0, b: 19, z: 18, r: 56 }, { a: -21, b: 19, z: 18, r: 30 }]),

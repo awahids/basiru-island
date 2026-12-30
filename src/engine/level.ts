@@ -32,7 +32,7 @@ export const levelFor = (n: number): number => STEPS.filter((x) => n >= x).lengt
 
 /** The level at which each thing opens. What is not listed is open from the start. */
 export const JOBS_AT: Record<JobId, number> = { fisher: 1, farmer: 2, woodcutter: 3, mason: 4, builder: 5, planter: 5, hunter: 6, sailor: 7 };
-const WORKS_AT: Record<WorkId, number> = { granary: 3, publicWell: 4, lodge: 5, market: 6, school: 7, lighthouse: 8 };
+const WORKS_AT: Record<WorkId, number> = { granary: 3, publicWell: 4, weir: 5, lodge: 5, market: 6, school: 7, lighthouse: 8 };
 export const ITEMS_AT: Partial<Record<ItemId, number>> = { ...WORKS_AT, farmhouse: 2, rack: 2, beachHut: 2, torii: 2, lapak: 3, kura: 3, bridge: 3, koinobori: 3, warung: 4, well: 4, stall: 5, playground: 5, jukung: 5, musala: 6, watermill: 6, buffalo: 6, umaLengge: 7, shrine: 8 };
 /** The level that is still needed for an item, or 0. What the story or a purchase has given is always open, and so is a work that was begun. */
 export function needs(s: Pick<Story, "level" | "owned" | "crew">, item: ItemId): number {

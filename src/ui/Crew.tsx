@@ -105,7 +105,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
   const [, again] = useState(0);
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act) return null;
-  const site = act.site(), cap = room(site), n = headcount(crew), after = day(story, site), next = { crew: after.s.crew, coins: after.s.coins, notes: after.notes }, stands = (w: (typeof WORK_IDS)[number]) => site.up.includes(w) || site.open === w;
+  const site = act.site(), cap = room(site), n = headcount(crew), after = day(story, site, act.sky()), next = { crew: after.s.crew, coins: after.s.coins, notes: after.notes }, stands = (w: (typeof WORK_IDS)[number]) => site.up.includes(w) || site.open === w;
   const left = goals(story, site);
   return (
     <section className="panel bag crew" id="crew" aria-label={t("Crew")}>
