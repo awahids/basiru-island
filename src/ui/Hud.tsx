@@ -10,7 +10,7 @@ import { GuestPill } from "./Account";
 import { Loading } from "./Gate";
 import { Icon, type IconName } from "./icons";
 import { costOf, isWork, ROOMS, WORKS } from "../engine/crew";
-import { Cost, CrewPanel, StorePanel } from "./Crew";
+import { Cost, CrewPanel, StorePanel, WinterPill } from "./Crew";
 import { HarborPanel } from "./Harbor";
 import { LevelPanel, LevelPill } from "./Level";
 import { needs } from "../engine/level";
@@ -197,6 +197,7 @@ export function Hud() {
         <div className="pills"><LevelPill on={panel === "level"} onClick={() => open("level")} /><Purse on={panel === "bag"} onClick={() => open("bag")} />{!building && <Welfare on={panel === "council"} onClick={() => open("council")} />}</div>
         {notice && <p className="glass notice top" role="status">{t(notice)} <button onClick={() => set({ notice: null })}>OK</button></p>}
         {!building && !panel && <Aim onClick={() => open("journal")} />}
+        {!building && !panel && <WinterPill onClick={() => open("store")} />}
         {!building && !panel && <GuestPill onClick={() => open("menu")} />}
         {newer && !building && !panel && <button className="glass aim matter" onClick={() => location.reload()}>{t("A new version is ready. Tap to load it")}</button>}
         <ToastLine />

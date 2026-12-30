@@ -36,6 +36,7 @@ import { calm, change, CLINIC_AT, crisis, decide, freshRule, INN_AT, innOf, NODE
 import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
+import { bitter, cook, day, hitch, jarPrice, lifeCue, lifeTurn, living, outlook, type Cook, type Jar, type LifeScene } from "./living";
 import { aim, deeds, GIFTS, REASONS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
@@ -197,6 +198,7 @@ export class Engine {
   private herd!: Herd;
   private shift = 0;
   private notes = "";
+  /** What was missing yesterday. */ private hard: string | null = null;
   /** The buffalo team on Baramaya: where it is, which way it goes, and the race, if the player rides. */
   /** The ash year: seconds to the next scene that comes by itself, to the next beat of the trough, and to the next pull at the barn. */
   private ashWait = 30; private fourWait = 0; /** Until when the guests of the wedding and the feast stay on. */ private party = 0; private fourAt = ""; private watched = 0; private beat = 0; private rest = 0; private wasGrey = false;
@@ -406,7 +408,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         ship: (to, good, n) => this.ship(to, good, n), voyage: (to, n) => this.voyage(to, n),
-        progress: (id) => progress(this.story, id, this.nearHome), wishes: (item) => this.wishes(item),
+        progress: (id) => progress(this.story, id, this.nearHome), wishes: (item) => this.wishes(item), cook: (what) => this.cook(what), vend: (jar) => this.vend(jar), larder: (fish) => this.larder(fish), hitch: (what) => this.hitch(what), outlook: () => this.outlook(),
         next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), replay: (id, as) => { this.walker.way = []; this.endFishing(); this.store.setState({ scene: { id, page: 0, again: true, as }, dialog: null, prompts: [], selected: null }); this.sound.play("talk"); }, placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), seek: (id) => this.seek(id), hire: (job, n) => this.hire(job, n), make: (job) => this.make(job), forge: (kit) => this.forge(kit), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), fetch: (what) => this.fetch(what), lodgers: (id) => this.houses().find((h) => h.prop.id === id) ?? null, site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
@@ -1195,6 +1197,7 @@ export class Engine {
     if (id.startsWith("rule:")) { this.ruled(id.slice(5) as NodeId, choice); return; }
     if (id.startsWith("four:")) { this.foured(id as FourScene, choice); return; }
     if (id.startsWith("year:")) { this.yeared(id as YearScene, choice); return; }
+    if (id.startsWith("life:")) { this.lived(id as LifeScene, choice); return; }
     if (id.startsWith("ash:") || id.startsWith("hello:")) { this.ashen(id as AshScene, choice); return; }
     if (id.startsWith("low:")) { this.tell(relieve(this.story, id.slice(4) as Meter, choice)); return; }
     if (id === "letter") this.retell({ step: 1 });
@@ -1602,6 +1605,57 @@ export class Engine {
     if (sky) set({ weather: sky });
     this.show(`year:${beat}`);
   }
+  /** What the winter tells by itself. Other stories go first, and between two of its own scenes there is a pause. */
+  private lifeWait = 25;
+  private stepLife(dt: number): void {
+    const s = this.story, id = lifeCue(s, this.store.getState().season);
+    if (!id || !this.idle || s.pier || this.matter()) return;
+    if ((this.lifeWait -= dt) > 0) return;
+    this.lifeWait = 30;
+    if (id === "life:leave") this.store.setState({ hour: 5 });
+    this.show(id);
+  }
+  private lived(id: LifeScene, choice?: string): void {
+    const s = this.story, now = lifeTurn(s, id, choice);
+    if (now === s) { this.lifeWait = 8; return; }
+    this.tell(now);
+    if (id.startsWith("life:page:")) { this.sound.play("catch"); this.toast(t("The cookbook: {n} of 4 pages", { n: now.life.pages.length })); }
+    if (id === "life:book") { this.sound.play("catch"); this.life.shower(this.walker.a, this.walker.b, 30); this.toast(t("The island thanks you: {n} coins", { n: 100 })); }
+    if (id === "life:mid" && now.life.jars.fish > s.life.jars.fish) this.toast(t("{n} dried fish into the jars", { n: now.life.jars.fish - s.life.jars.fish }));
+    if (id === "life:count") this.notify(t("From now on everybody eats from the store. How long it will do is written under Island, Store."));
+  }
+  /** How the winter looks, from autumn until it is over. */
+  private outlook(): { food: number; wood: number; of: number } | null {
+    const { season } = this.store.getState();
+    if (!living(this.story) || this.story.life.at === "count" || (season !== "autumn" && season !== "winter")) return null;
+    const o = outlook(this.story, this.site());
+    return o.of ? o : null;
+  }
+  private cook(what: Cook): void {
+    const why = this.hitch(what), s = this.story;
+    if (why) { this.sound.play("blocked"); this.toast(t(why)); return; }
+    this.tell(cook(s, what));
+    this.sound.play(what === "pound" ? "cut" : "place");
+    if (what === "broth") this.toast(t("A pot of broth. {n} people are back on their feet", { n: s.life.ill - this.story.life.ill }));
+  }
+  private hitch(what: Cook): string | null {
+    let racks = 0;
+    for (const p of this.world.props.values()) if (p.item === "rack") racks++;
+    return hitch(this.story, what, this.site(), racks, this.climate.rain > 0.3 || this.store.getState().weather === "snow");
+  }
+  private vend(jar: Jar): void {
+    const s = this.story;
+    if (s.life.jars[jar] < 10) { this.sound.play("blocked"); return; }
+    this.tell({ ...s, coins: s.coins + jarPrice(jar, this.site()), life: { ...s.life, jars: { ...s.life.jars, [jar]: s.life.jars[jar] - 10 } } });
+    this.sound.play("coin");
+  }
+  /** One fish out of the bag is food for two. */
+  private larder(fish: FishId): void {
+    const s = this.story;
+    if (!s.fish[fish] || s.crew.food + 2 > room(this.site())) { this.sound.play("blocked"); if (s.fish[fish]) this.toast(brimText(s.crew, this.site(), ["food"])); return; }
+    this.tell({ ...s, fish: { ...s.fish, [fish]: s.fish[fish] - 1 }, crew: { ...s.crew, food: s.crew.food + 2 } });
+    this.sound.play("place");
+  }
   /** Things from the store that somebody asked for. */
   private hand({ wood = 0, stone = 0, food = 0 }: Goods): boolean {
     const { crew } = this.story;
@@ -1730,7 +1784,7 @@ export class Engine {
     for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
     // Little grows in the year of the ash.
     const rooms = this.houses().reduce((n, h) => n + h.of, 0);
-    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season };
+    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season) };
   }
   /** Houses for hands on the first island, oldest first, and how many live in each. */
   private houses(): { prop: Prop; of: number; n: number }[] {
@@ -1934,8 +1988,8 @@ export class Engine {
     window.setTimeout(() => { if (this.store.getState().notice === notice) this.store.setState({ notice: null }); }, 9000);
   }
   private endDay(): void {
-    const { story } = this, r = workday(story.crew, story.coins, this.site());
-    this.tell({ ...story, coins: r.coins, crew: { ...this.leaveMarks(story.crew, r.crew), at: Date.now() } }, 0);
+    const { story } = this, { s: next, notes, news } = day(story, this.site()), r = { crew: next.crew, notes };
+    this.tell({ ...next, crew: { ...this.leaveMarks(story.crew, r.crew), at: Date.now() } }, 0);
     this.gathered.clear();
     this.showWorks();
     this.showCuts();
@@ -1946,6 +2000,9 @@ export class Engine {
     const trouble = r.notes.filter((n) => say[n]), key = trouble.join();
     if (key !== this.notes && trouble.length && !r.notes.includes("done")) this.toast(trouble[0] === "full" ? brimText(r.crew, this.site()) : t(say[trouble[0]]!));
     this.notes = key;
+    const hard = news.includes("left") ? "Somebody has moved away until it is warm" : news.includes("ill") ? (news.includes("hungry") ? (news.includes("cold") ? "Hunger and cold: more people are ill" : "Not enough to eat: more people are ill") : "Not enough wood for the stoves: more people are ill") : news.includes("hungry") ? "The store is empty. People go to bed hungry" : news.includes("cold") ? "There is no wood left for the stoves" : null;
+    if (hard && (hard !== this.hard || this.site().hard)) { this.sound.play("blocked"); this.toast(t(hard)); } else if (news.includes("over")) this.toast(t("The worst of the cold is over"));
+    this.hard = hard;
     // What no longer fits goes to the families, so a full store and an island short of food do not stay side by side.
     const { rule } = this.story;
     if (rule.on && rule.food < 60 && r.crew.food >= room(this.site()) - 0.5) this.tell({ ...this.story, rule: calm(change(rule, { food: 1 })) }, 0);
@@ -3059,7 +3116,7 @@ export class Engine {
     if (this.theatre.lamps().length) this.viewKey = "";
     this.life.step(TICK, this.season, this.grade.glow, this.still.matches);
     if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); this.drawRing(); }
-    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.stepYears(0.5); this.grow(); }
+    if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.stepYears(0.5); this.stepLife(0.5); this.grow(); }
     if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.leave(); this.herd.sync([...this.world.props.values()]); }
     if (this.frame - this.keepAt > 48) this.keepSky();
   }

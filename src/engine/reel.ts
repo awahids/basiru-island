@@ -6,6 +6,7 @@ import { NODE_IDS, NODES, type NodeId } from "./rule";
 import type { Story } from "./story";
 import { over, SETTING, YEARS, type YearBeat } from "./years";
 import type { SceneId } from "./tale";
+import type { PageId } from "./living";
 
 /** Moments of the story that can be watched once more, in the order they happen. `since`: from here on it has been seen. */
 type Moment = { id: SceneId; name: string; seen(s: Story): boolean };
@@ -35,12 +36,15 @@ export const REEL: { part: string; moments: Moment[] }[] = [
     year("guests", L("Forty guests", "Empat puluh tamu")), year("deed", L("The lowest drawer", "Laci paling bawah")), year("meet", L("Whose beach?", "Pantai siapa?")), year("net", L("Forty windows", "Empat puluh jendela")),
     year("dry", L("No rain", "Tanpa hujan")), year("jars", L("Empty jars", "Gentong kosong")), year("cloths", L("Washing day on the mountain", "Gunung menjemur kain")), year("pray", L("The bare field", "Di tanah lapang")), year("cloud", L("Cloud!", "Awan!")),
     year("bench", L("Who comes after?", "Siapa sesudah ini?")), year("letter", L("A line of your own", "Satu baris milikmu")), year("hand", L("Across the table", "Ke seberang meja")), year("small", L("Is there room?", "Masih muat?")), year("steps", L("Four steps", "Empat langkah")), year("rod", L("Old Jiro's rod", "Pancing Pak Jiro")), year("wood", L("A wood in the way", "Terhalang hutan")), year("boat", L("A boat in the morning", "Perahu pagi")), year("quiet", L("Nothing happens today", "Hari ini tidak terjadi apa-apa"))] },
+  { part: L("Winters", "Musim dingin"), moments: [
+    tale("life:count", L("Look into the jars", "Melihat isi gentong"), (s) => s.life.at !== "count"), tale("life:first", L("The first snow", "Salju pertama"), (s) => !!s.life.picks.hearth), tale("life:mid", L("Jiro's good hat", "Topi bagus Pak Jiro"), (s) => !!s.life.picks.sea), tale("life:thaw", L("Something is dripping", "Ada yang menetes"), (s) => s.life.at === "done"),
+    ...([["nami", L("The page behind the stove", "Halaman di balik tungku")], ["salim", L("Smoke, not flame", "Asap, bukan api")], ["siti", L("The mouse in the margin", "Tikus di tepi halaman")], ["isamu", L("Broth", "Kaldu")]] as [PageId, string][]).map(([id, name]) => tale(`life:page:${id}`, name, (s) => s.life.pages.includes(id))), tale("life:book", L("The empty page", "Halaman kosong"), (s) => s.life.book)] },
 ];
 /** The story a moment is told with: the player's own, with something in the places that are still empty. */
 export const retold = (s: Story): Story => ({
   ...s, tale: { ...s.tale, reason: s.tale.reason ?? "care", word: s.tale.word ?? "patient" },
   rule: { ...s.rule, on: true, picks: { inn: "terms", storm: "house", boats: "limit", list: "self", theft: "watch", night: "change", ...s.rule.picks }, later: [] },
-  ash: { ...s.ash, picks: { udin: "cart", noon: "half", ...s.ash.picks } }, four: { ...s.four, picks: { teacher: "isamu", dark: "truth", ...s.four.picks } }, years: { ...s.years, picks: { told: "self", beach: "share", water: "turns", jars: "half", next: "haru", line: "eat", ...s.years.picks } },
+  ash: { ...s.ash, picks: { udin: "cart", noon: "half", ...s.ash.picks } }, four: { ...s.four, picks: { teacher: "isamu", dark: "truth", ...s.four.picks } }, years: { ...s.years, picks: { told: "self", beach: "share", water: "turns", jars: "half", next: "haru", line: "eat", ...s.years.picks } }, life: { ...s.life, picks: { hearth: "homes", sea: "with", ...s.life.picks } },
 });
 /** The season a scene plays in, for when it is watched again in another one. Null: it does not matter. */
 export function seasonOf(id: SceneId): Season | null {
@@ -48,6 +52,7 @@ export function seasonOf(id: SceneId): Season | null {
   if (part === "rule") return last(NODE_IDS, (n) => NODES[n].season);
   if (part === "four") return last(FOUR, (f) => FOUR_SEASON[(f === "quiet" ? "cloud" : f) as FourBeat]);
   if (part === "year") return last(YEARS, (y) => SETTING[y as YearBeat]?.season);
+  if (part === "life") return ["first", "mid", "again", "leave"].includes(beat) ? "winter" : ["thaw", "back"].includes(beat) ? "spring" : null;
   if (part !== "ash") return null;
   return ["exodus", "winter", "song"].includes(beat) ? "winter" : ["thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night"].includes(beat) ? "spring" : null;
 }

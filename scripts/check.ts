@@ -25,6 +25,7 @@ import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, t
 import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
+import { cook, COOKS, day, freshLife, goodLife, hitch, jarPrice, JARS, kept, LIFE_SCENES, lifeCue, lifeTurn, living, needs as uses, outlook, recipe, WINTER, type LifeNews } from "../src/engine/living";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn, yearAim } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
@@ -441,7 +442,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   const tales = ["letter", "welcome", "light:haru", "light:jiro", "light:yuki", "light:mika", "cold", "dim", "question", "lit", "postcard", "sit", "rank:1", "rank:2", "view", "boat", "nami", "recipe", "chart", "isamu", "notebook", "relit", "reunion", "chat"];
   const ashes = ["signal", "salim", "smoke", "book", "stones", "noon", "board", "isamu", "shore", "count", "udin", "kin", "exodus", "winter", "song", "thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night", "after", "stay", "home"];
   const fours = ["cloud", "naya", "ask", "night", "after", "rows", "deer", "law", "edge", "rice", "groom", "aunt", "yes", "dish", "wed", "moon", "hilal", "fast", "iftar", "takbir", "eid"];
-  const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`), ...YEARS.slice(0, -1).map((y) => `year:${y}`)] as SceneId[];
+  const ids = [...tales, ...Object.keys(NODES).map((n) => `rule:${n}`), ...METERS.map((m) => `low:${m}`), ...ashes.map((a) => `ash:${a}`), "hello:salim", "hello:rahman", "hello:siti", "hello:udin", ...fours.map((f) => `four:${f}`), ...YEARS.slice(0, -1).map((y) => `year:${y}`), ...LIFE_SCENES.map((l) => `life:${l}`)] as SceneId[];
   const known = new Set(ids), pictures = new Set<string>(); let pages = 0;
   for (const { moments } of REEL) for (const m of moments) assert(known.has(m.id), `reel: ${m.id}`);
   assert.deepEqual([seasonOf("ash:winter"), seasonOf("ash:gather"), seasonOf("rule:night"), seasonOf("rule:whom"), seasonOf("four:wed"), seasonOf("year:dry"), seasonOf("letter")], ["winter", "spring", "autumn", "winter", "autumn", "summer", null]);
@@ -451,6 +452,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
       rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), loan: some(["borrow", "refuse", "doors", "none"], i + (i / 4 | 0)), rival: some(["beach", "flood"], i + (i / 3 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
       ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
       years: { ...base.years, picks: { told: some(["self", "me", "wait"], i), beach: some(["back", "share", "keep"], i + (i / 3 | 0)), water: some(["rice", "wells", "turns"], i), jars: some(["half", "them", "stay"], i + (i / 3 | 0)), next: some(["haru", "naya", "third", "none"], i), line: some(["eat", "open", "bench"], i) } },
+      life: { ...base.life, worst: [0, 3, 9][i % 3], picks: { hearth: ["homes", "hall"][i % 2], sea: ["go", "with", "stay", undefined][i % 4] } },
       four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
     for (const id of ids) for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, k) => {
       assert(q.text.length > 1 && q.text.length < 300 && !/[{}]|undefined/.test(q.text), `${lang} ${id} ${k} ${q.text.length}: ${q.text}`);
@@ -547,3 +549,37 @@ for (const hour of [12, 22]) for (const season of ["spring", "winter"] as const)
 const bytes = new Uint8Array(PALETTE_SIZE * PALETTE_ROWS * 4);
 for (let h = 0; h < 24; h += 0.25) writePalette(bytes, gradeAt(h), "spring");
 console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seamless, saves round-trip`);
+
+// Winters: whoever looks ahead gets everybody through, whoever does not loses people for a while, and nobody is lost for good.
+{
+  type Plan = { hands: Partial<Crew["hands"]>; cook: boolean; rank: 0 | 1; up: Site["up"] };
+  const live = ({ hands, cook: cooks, rank, up }: Plan, spared = false) => {
+    const all = { ...freshCrew().hands, ...hands };
+    let s: Story = { ...freshStory(), coins: 500, rice: 20, rule: { ...freshRule(), on: true }, crew: { ...freshCrew(), rank, hands: all, tools: { ...all }, food: 20, wood: 15, stone: 10 }, life: { ...freshLife(), at: "done", spared, pages: ["nami", "salim"] } };
+    const seen: LifeNews[][] = []; let worst = 0, gone = 0;
+    for (let d = 0; d < 32 * 4; d++) {
+      const season = (["spring", "summer", "autumn", "winter"] as const)[Math.floor(d / 8) % 4], site: Site = { up, open: null, season, rooms: 40, hard: season === "winter" };
+      if (season === "autumn") s = { ...s, rice: s.rice + 5 };
+      if (cooks && season !== "winter") for (const c of COOKS) if (!hitch(s, c, site, 1, false) && (c !== "dry" || s.crew.food > 24)) s = cook(s, c);
+      const r = day(s, site); s = { ...r.s, coins: Math.max(r.s.coins, 100) }; seen.push(r.news); worst = Math.max(worst, s.life.ill); gone = Math.max(gone, s.life.gone);
+      if (season === "spring" && s.life.gone) s = lifeTurn(s, "life:back");
+      assert(goodLife(s.life) && s.crew.food >= 0 && s.crew.wood >= 0 && JARS.every((j) => s.life.jars[j] >= 0) && s.crew.hands.fisher === all.fisher);
+      if (season === "summer") assert(s.life.ill === 0 && s.life.gone === 0, "still ill in summer");
+    }
+    return { s, worst, gone, hungry: seen.filter((n) => n.includes("hungry")).length, cold: seen.filter((n) => n.includes("cold")).length };
+  };
+  const wise = live({ hands: { fisher: 3, farmer: 2, woodcutter: 2, mason: 1 }, cook: true, rank: 0, up: ["granary"] }), poor = live({ hands: { fisher: 1, mason: 4, builder: 2 }, cook: false, rank: 0, up: [] }), town = live({ hands: { fisher: 4, farmer: 4, woodcutter: 3, mason: 1, planter: 2 }, cook: true, rank: 1, up: ["granary", "publicWell"] }), plain = live({ hands: { fisher: 3, farmer: 2, woodcutter: 2, mason: 1 }, cook: false, rank: 0, up: [] }), jars = live({ hands: { fisher: 3, farmer: 2, woodcutter: 2, mason: 1 }, cook: true, rank: 0, up: [] }), barn = live({ hands: { fisher: 3, farmer: 2, woodcutter: 2, mason: 1 }, cook: false, rank: 0, up: ["granary"] }), old = live({ hands: { mason: 2 }, cook: false, rank: 0, up: [] }, true);
+  console.log("winters:", Object.entries({ wise, poor, town, plain, jars, barn, old }).map(([k, r]) => `${k} ill ${r.worst} gone ${r.gone} hungry ${r.hungry} cold ${r.cold} food ${Math.round(r.s.crew.food + kept(r.s.life))}`).join(" | "));
+  assert(plain.hungry > 0 && jars.worst + barn.worst === 0 && wise.worst <= 2 && wise.gone === 0 && town.gone === 0 && poor.worst > 4 && poor.gone > 0);
+  // The first winter of an old island only warns, and the outlook says what will happen.
+  let warned: Story = { ...freshStory(), rule: { ...freshRule(), on: true }, life: { ...freshLife(), spared: true } }; const icy: Site = { up: [], open: null, season: "winter", rooms: 4, hard: true };
+  const o = outlook(warned, icy); let fed = 0; for (let d = 0; d < WINTER; d++) { const r = day(warned, icy); warned = r.s; if (!r.news.includes("hungry") && fed === d) fed++; } assert.deepEqual([fed, warned.life.ill, warned.life.gone, o.of], [o.food, 0, 0, WINTER]); assert.equal(uses(warned, "winter").food, 2); assert.equal(lifeCue({ ...warned, life: { ...warned.life, cold: 20, at: "done" } }, "winter"), null);
+  // Before leading, and under the ash, nothing is asked.
+  assert(!living(freshStory()) && day(freshStory(), icy).news.length === 0 && lifeCue(freshStory(), "winter") === null);
+  // Cooking never makes money out of bought food.
+  for (const book of [false, true]) { const l = { ...freshLife(), pages: ["nami", "salim", "siti", "isamu"] as const, book }, up = { ...icy, up: ["market" as const] }, dry = recipe("dry", { ...l, pages: [...l.pages] }); assert((dry.n * jarPrice("fish", up)) / 10 - 0 <= BUY.food + BUY.wood / 10 + 5, `dried fish ${book}`); }
+  // The story: every step once, and a question that is not answered comes back.
+  let t: Story = { ...freshStory(), rule: { ...freshRule(), on: true } }; const told: string[] = [];
+  for (const [season, cold] of [["autumn", 0], ["winter", 1], ["winter", 4], ["spring", 0], ["winter", 1]] as const) { t = { ...t, life: { ...t.life, cold } }; for (let id = lifeCue(t, season); id; id = lifeCue(t, season)) { const ch = scene(id, t).at(-1)!.choices; if (ch) assert.equal(lifeTurn(t, id), t); t = lifeTurn(t, id, ch?.[0].id); told.push(id); assert(told.length < 9); if (id === "life:thaw") t = { ...t, life: { ...t.life, asked: false } }; } }
+  assert.deepEqual(told, ["life:count", "life:first", "life:mid", "life:thaw", "life:again"]);
+}

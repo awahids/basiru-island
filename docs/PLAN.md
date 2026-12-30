@@ -359,3 +359,12 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The cedars at the beach count from 12 million.
 - `Engine.drawRing` marks where a `near` favour counts (`AROUND` tiles from `postOf`). It is a `Graphics` in `marks`; colors there are palette places in the red channel, so nothing in the world may be half transparent.
 - `Engine.drawShine` draws the villager once more on top while `thinOut` has something see-through in front.
+
+## Winters (`src/engine/living.ts`)
+
+- `day` is one day for the hands and for everybody: `workday`, then what goes bad, what is eaten and burnt, who falls ill or leaves. `outlook` plays the coming winter with the same function, so the numbers on the screen are what will happen.
+- Rules run while the player leads (`rule.on`) and no ash falls; the ash year has a winter of its own. A winter that a story holds on to stays eight days long (`bitter`).
+- `spared`: an island from before 0.1.9. Its first winter has no consequences.
+- Nothing is eaten while the page is closed.
+- Scenes are called `life:…`. `lifeCue` says which comes by itself, `lifeScene` who has a page of the cookbook. They wait behind every other story.
+- `npm run check` plays four years with seven kinds of village: with jars or a storehouse eight hands get through, with neither they go hungry.

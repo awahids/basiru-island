@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { def } from "../art/registry";
 import { BUY, origins, SHARED, type Good } from "../engine/stock";
 import { FISH, FISH_IDS, fishSprite } from "../art/fish";
-import { beds, brimText, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, workday, type KitId, type Note } from "../engine/crew";
+import { beds, brimText, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
+import { abed, COOKS, day, FEEDS, JARS, jarPrice, jarRoom, living, PAGES, recipe, needs as uses, WINTER, type Cook, type Jar } from "../engine/living";
+import { PEOPLE } from "../engine/story";
 import { JOBS_AT, needs } from "../engine/level";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
@@ -35,6 +37,39 @@ function From({ good }: { good: Good }) {
   const story = useStore((s) => s.story), [hands, self, bought] = origins(story, good), parts = [hands && t("{n} from the hands", { n: hands }), self && t("{n} from you", { n: self }), bought && t("{n} bought", { n: bought })].filter(Boolean);
   return <small>{parts.length ? parts.join(", ") : t("Empty")}</small>;
 }
+const JAR: Record<Jar, string> = { fish: "Dried fish", rice: "Pounded rice", ketupat: "Ketupat" };
+const COOK: Record<Cook, string> = { dry: "Dry fish", pound: "Pound rice", plait: "Plait ketupat", broth: "Cook broth for the ill" };
+const whole = (n: number) => Math.round(n * 10) / 10;
+/** For how long food and wood will do. In sight from autumn until the cold is over. */
+export function WinterPill({ onClick }: { onClick: () => void }) {
+  const act = useStore((s) => s.act), ill = useStore((s) => s.story.life.ill);
+  useStore((s) => s.story); useStore((s) => s.season);
+  const o = act?.outlook();
+  if (!o) return null;
+  const short = o.food < o.of || o.wood < o.of;
+  return <button className={`glass aim winter ${short ? "matter" : ""}`} onClick={onClick}>{t("Winter")}: <Icon name="bowl" /> {o.food}/{o.of} <Icon name="log" /> {o.wood}/{o.of} {t("days")}{ill > 0 && <> · {t("{n} ill", { n: ill })}</>}</button>;
+}
+/** What keeps through the winter, and what the kitchen makes of the rest. */
+function Larder() {
+  const story = useStore((s) => s.story), { life, crew } = story, act = useStore((s) => s.act)!, season = useStore((s) => s.season);
+  if (!living(story) || life.at === "count") return null;
+  const site = act.site(), cap = jarRoom(site), o = act.outlook(), now = uses(story, season), then = uses({ ...story, life: { ...life, cold: 1 } }, "winter");
+  return <>
+    <h2>{t("Through the winter")} <small>{t("{n} days", { n: WINTER })}</small></h2>
+    {o && <ul className="meters goals">{([["bowl", "Food will do for", o.food], ["log", "Wood will do for", o.wood]] as const).map(([icon, text, n]) => <li key={icon} data-level={n < o.of / 2 ? "low" : n < o.of ? "mid" : "high"}><span><Icon name={icon} />{t(text)}</span><i><b style={{ width: `${(n / o.of) * 100}%` }} /></i><output>{t("{n}/{of} days", { n, of: o.of })}</output></li>)}</ul>}
+    <p>{t("Everybody eats from the store: {n} food a day now, and in winter {m} food and {w} wood. In winter fishers bring home less than half.", { n: whole(now.food), m: whole(then.food), w: whole(then.wood) })} {t("Fresh food slowly goes bad. What is in the jars keeps.")}</p>
+    {life.spared && !life.winters && <p className="matter">{t("This first winter only warns: nobody falls ill or leaves.")}</p>}
+    {life.ill > 0 && <p className="warn">{t("{n} people are ill, {m} of your hands among them.", { n: life.ill, m: abed(story) })}</p>}
+    {life.gone > 0 && <p className="warn">{t("{n} people have moved away until spring.", { n: life.gone })}</p>}
+    <h2>{t("Jars")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
+    <ul className="boxes">{JARS.map((j) => <li key={j}><div><Icon name={j === "fish" ? "rod" : j === "rice" ? "sickle" : "bowl"} /><b>{t(JAR[j])}</b><output>{Math.floor(life.jars[j])}/{cap}</output></div>
+      {FEEDS[j] > 1 && <small>{t("Each one feeds two")}</small>}
+      <div className="chips"><button disabled={life.jars[j] < 10} onClick={() => act.vend(j)}>{t("Sell 10")} <Coin /> {jarPrice(j, site)}</button></div></li>)}</ul>
+    <ul className="works">{COOKS.map((c) => { const r = recipe(c, life), why = act.hitch(c), from = [r.food && `${r.food} ${t("Food").toLowerCase()}`, r.grain && `${r.grain} ${t("Rice").toLowerCase()}`, r.rice && `${r.rice} ${t(JAR.rice).toLowerCase()}`, r.wood && `${r.wood} ${t("Wood").toLowerCase()}`].filter(Boolean).join(" + ");
+      return <li key={c}><div><b>{t(COOK[c])}</b><small>{from} → {r.jar ? `${r.n} ${t(JAR[r.jar]).toLowerCase()}` : t("{n} people well again", { n: r.n })}</small>{why && <small className="why">{r.page ? t("{name} has this page of the cookbook", { name: t(PEOPLE[r.page].name) }) : t(why)}</small>}</div><button disabled={!!why} onClick={() => act.cook(c)}>{t("Make")}</button></li>; })}</ul>
+    <p>{life.book ? t("The cookbook is whole again: one more from every pot.") : t("Grandmother's cookbook: {n} of {all} pages. {who} may have one.", { n: life.pages.length, all: PAGES.length, who: PAGES.filter((q) => !life.pages.includes(q)).map((q) => t(PEOPLE[q].name)).join(", ") || t("Your grandmother") })}</p>
+  </>;
+}
 /** A box for everything the island keeps. */
 export function StorePanel({ port }: { port: () => void }) {
   const story = useStore((s) => s.story), { crew, coins, rice, fish } = story, act = useStore((s) => s.act);
@@ -44,6 +79,8 @@ export function StorePanel({ port }: { port: () => void }) {
     <section className="panel bag crew" id="store" aria-label={t("Store")}>
       <h2>{t("Store")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
       <div className="chips"><button onClick={port}><Icon name="boat" /> {t("Send goods to the other islands")}</button></div>
+      <Larder />
+      {living(story) && story.life.at !== "count" && <h2>{t("Shared store")}</h2>}
       <ul className="boxes">
         {SHARED.map((g) => <li key={g}>
           <div><Icon name={STORE[g][0]} /><b>{t(STORE[g][1])}</b><output>{Math.floor(crew[g])}/{cap}</output></div>
@@ -54,7 +91,7 @@ export function StorePanel({ port }: { port: () => void }) {
           <div><Icon name="sickle" /><b>{t("Rice")}</b><output>{rice}</output></div><From good="rice" />
           <div className="chips"><button disabled={rice < 1 || crew.food >= cap - 1} onClick={act.stock}>{t("5 into the food box")}</button></div>
         </li>
-        {FISH_IDS.filter((id) => fish[id] > 0).map((id) => <li key={id} className="small"><div><Pixels bmp={() => fishSprite(id).bmp} scale={2} /><b>{t(FISH[id].name)}</b><output>{fish[id]}</output></div><From good={id} /></li>)}
+        {FISH_IDS.filter((id) => fish[id] > 0).map((id) => <li key={id} className="small"><div><Pixels bmp={() => fishSprite(id).bmp} scale={2} /><b>{t(FISH[id].name)}</b><output>{fish[id]}</output></div><From good={id} /><div className="chips"><button onClick={() => act.larder(id)}>{t("1 into the food box: 2 food")}</button></div></li>)}
       </ul>
       <p>{t("Wood, stone and food are shared: hands work, build and eat from these boxes. Rice and fish are yours, to give away or to sell from your bag.")}</p>
       {cap < 150 && <p>{t("The shared storehouse, a public work, makes room for 150 of each.")}</p>}
@@ -68,7 +105,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
   const [, again] = useState(0);
   useEffect(() => { const i = setInterval(() => again((n) => n + 1), 1000); return () => clearInterval(i); }, []);
   if (!act) return null;
-  const site = act.site(), cap = room(site), n = headcount(crew), next = workday(crew, coins, site), stands = (w: (typeof WORK_IDS)[number]) => site.up.includes(w) || site.open === w;
+  const site = act.site(), cap = room(site), n = headcount(crew), after = day(story, site), next = { crew: after.s.crew, coins: after.s.coins, notes: after.notes }, stands = (w: (typeof WORK_IDS)[number]) => site.up.includes(w) || site.open === w;
   const left = goals(story, site);
   return (
     <section className="panel bag crew" id="crew" aria-label={t("Crew")}>
@@ -106,6 +143,7 @@ export function CrewPanel({ close, store }: { close: () => void; store: () => vo
       <p>{t("Everyone works from six to half past four, with a long noon break to pray, eat and shop. After that they go to the park, to the musala at dusk, and to bed. What is hunted is slaughtered the halal way, and never more than grows back if you hire few hunters.")}</p>
       {n > 0 && duty("hand", useStore.getState().hour, 0) !== "work" && <p className="matter">{t(passing ? "They are resting now." : "They are resting now, and the clock stands still. Let time pass under the sun button, or nobody gets up.")}</p>}
       {n > 0 && <p className="matter">{t("Next day: food {f}, wood {w}, stone {s}, coins {c}", { f: signed(next.crew.food - crew.food), w: signed(next.crew.wood - crew.wood), s: signed(next.crew.stone - crew.stone), c: signed(next.coins - coins) })}</p>}
+      {story.life.ill > 0 && <p className="warn">{t("{n} hands are ill in bed.", { n: abed(story) })}</p>}
       {next.notes.map((q) => WARN[q] && <p key={q} className="warn">{q === "full" ? brimText(next.crew, site) : t(WARN[q]!)}</p>)}
 
       <h2>{t("Public works")}</h2>

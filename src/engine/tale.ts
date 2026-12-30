@@ -1,3 +1,4 @@
+import { lifePages, lifeScene, type LifeScene } from "./living";
 import { t as tr } from "../lang";
 import { rulePages, type RuleScene } from "./rule";
 import { ashAim, ashOn, ashPages, ashScene, type AshScene } from "./ash";
@@ -34,6 +35,10 @@ export type Tale = {
 };
 /** What someone has to say before anything else, if the story has reached them. */
 export function talkScene(s: Story, id: PersonId): SceneId | null {
+  const told = mainScene(s, id);
+  return !told || told === "chat" ? lifeScene(s, id) ?? told : told;
+}
+function mainScene(s: Story, id: PersonId): SceneId | null {
   const { tale: t } = s, stage = s.people[id].stage, ash = ashScene(s, id);
   if (ash && !ash.startsWith("hello:")) return ash;
   const four = fourScene(s, id);
@@ -76,7 +81,7 @@ export const objective = (t: Tale): string =>
 export const goal = (s: Story): string => { const a = ashOn(s) ? ashAim(s.ash) : fourAim(s); if (a) return tr(a.text, a.vars); const y = yearAim(s); return y ? tr(y) : objective(s.tale); };
 
 export type SceneId = "letter" | "welcome" | `light:${PersonId}` | "cold" | "dim" | "question" | "lit" | "postcard" | "sit"
-  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene | FourScene | YearScene;
+  | "view" | "boat" | "nami" | "recipe" | "chart" | "isamu" | "notebook" | "relit" | "reunion" | "chat" | "rank:1" | "rank:2" | RuleScene | AshScene | FourScene | YearScene | LifeScene;
 /** `from`: a person speaks, "pen" is Sayo writing, null is plain narration. */
 export type Page = { from: PersonId | "pen" | null; text: string; choices?: { id: string; text: string }[] };
 
@@ -141,9 +146,9 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years" | "boat">): Page[] =>
-  (id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale, s.boat)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
-type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene>;
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years" | "boat" | "life">): Page[] =>
+  (id.startsWith("life:") ? lifePages(id as LifeScene, s) : id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale, s.boat)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
+type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene | LifeScene>;
 function written(id: TaleScene, t: Tale, boat: boolean): Page[] {
   const said = (from: Page["from"], ...texts: string[]): Page[] => texts.map((text) => ({ from, text }));
   if (id.startsWith("light:")) { const who = id.slice(6) as PersonId; return said(who, ...LIGHTS[who]!); }

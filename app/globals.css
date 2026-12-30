@@ -406,3 +406,7 @@ button.aim.matter { color: #f7c878; }
 .crew .shut { color: #b9bfa9; }
 .crew em.shut, .crew li.shut em { font-style: normal; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; color: #f7c878; }
 .crew .shut svg { width: 17px; height: 17px; }
+.aim.winter { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
+.aim.winter svg { width: 18px; height: 18px; }
+.crew .works .why { color: #f7c878; }
+.crew .works button:disabled { opacity: .45; }

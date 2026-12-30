@@ -1,4 +1,5 @@
 "use client";
+import { living } from "../engine/living";
 import { useEffect, useRef, useState } from "react";
 import { free } from "../cloud";
 import type { Bitmap } from "../art/bitmap";
@@ -201,7 +202,7 @@ export function Council() {
           <p className="matter">{!matter ? t("The island is quiet for now.") : matter.who ? t("A matter waits: talk to {name}", { name: t(PEOPLE[matter.who].name) }) : t("Something is in the air. Stay on the home island.")}</p>
           </>}
       <div className="chips"><button disabled={story.crew.food < 10 || rule.food > 90} onClick={() => act?.give("store")}>{t("Take 10 food from the store")}</button><button disabled={story.rice < 10} onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button disabled={story.coins < 50} onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
-      <p>{t("The council hands out rations: that is Rations above. The food in the store is for your hands.")} {!rule.end && t("Favours raise Joy, trees raise Nature.")}</p>
+      <p>{t(living(story) && story.life.at !== "count" ? "Everybody eats from the store. Rations show how full the bowls are; with food from the store you fill them at once." : "The council hands out rations: that is Rations above. The food in the store is for your hands.")} {!rule.end && t("Favours raise Joy, trees raise Nature.")}</p>
       <h2>{t("What people say")}</h2>
       <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((hard(story.ash) && v.ash) || (level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>
       <h2>{t("Your decisions")}</h2>

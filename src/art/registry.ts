@@ -2,7 +2,7 @@ import { bannerSolids, benchSolids, fenceSolids, flowerSprite, heartSolids, lant
 import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
-import { bookSolids, boxesSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
+import { bookSolids, boxesSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, rackSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
 import { clinicSolids, FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
@@ -131,6 +131,7 @@ const REGISTRY = {
   port: built("Goods harbour", "Story", { a0: -PORT.F, a1: PORT.F + 36, b0: -PORT.D, b1: PORT.D + 2 }, PORT.tall, (_v, lit) => portSolids(lit), { solid: [{ a0: -PORT.F, a1: PORT.F, b0: -PORT.D, b1: PORT.D }, { a0: PORT.F + 7, a1: PORT.F + 17, b0: -5, b1: 5 }], lights: [{ a: PORT.F - 2, b: PORT.D + 3, z: 20, r: 60 }] }),
   pier: built("Pier", "Story", slab(PIER.long, PIER.wide), 24, () => pierSolids("whole"), { layers: { floor: pierPart("floor"), near: pierPart("near") }, solid: [] }),
   bench: built("Bench", "Decor", slab(26, 10), 12, benchSolids),
+  rack: built("Drying rack", "Decor", slab(44, 12), 30, (v) => rackSolids(v), { variants: 2 }),
   fence: built("Fence", "Decor", slab(32, 3), 16, fenceSolids),
   banner: built("Banner", "Decor", slab(6, 6), 50, bannerSolids),
   well: built("Well", "Decor", round(10), 48, wellSolids, { price: 30 }),

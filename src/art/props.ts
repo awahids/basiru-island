@@ -158,6 +158,22 @@ export function tentSolids(lit: boolean): Solid[] {
   return [front, cloth, box(F - 1.6, F - 0.4, -0.6, 0.6, rise, rise + 10, (_a, _b, _z, f) => wood[f === "left" ? 3 : 1]), decal("a", F - 0.2, (b, z) => (b > 0.6 && b < 7 && z > rise + 5 && z < rise + 10 - (b - 0.6) * 0.3 ? maple[3] : 0))];
 }
 /** Everything that is made of cloth, hung out for the fog. */
+/** Poles with fish hung up by the tail, to dry in the wind. Design 1: opened flat, like small sails. */
+export function rackSolids(variant: number): Solid[] {
+  const { wood, water, sand } = R, beam = (b: number, z: number) => box(-20, 20, b - 0.8, b + 0.8, z, z + 1.6, (_a, _b, _z, f) => (f === "top" ? wood[4] : wood[f === "left" ? 3 : 2]));
+  const hung = (b: number, top: number, shift: number) => decal("b", b, (a, z) => {
+    const k = Math.floor((a + 18 + shift) / 6), u = a + 18 + shift - k * 6 - 2.6, d = top - z;
+    if (Math.abs(a) > 17.5 || d < 0 || d > 9.5) return 0;
+    const wide = variant % 2 ? 2.4 - Math.abs(d - 4.6) * 0.32 : d < 1.6 ? 1.6 - d * 0.8 : 1.9 - Math.abs(d - 5.4) * 0.36;
+    if (Math.abs(u) > wide) return 0;
+    if (variant % 2) return Math.abs(u) < 0.6 ? sand[1] : sand[(k + Math.floor(d)) % 3 ? 3 : 4];
+    return d > 8 ? water[1] : u < -0.4 ? water[4] : u > 0.8 ? water[2] : water[3];
+  });
+  return [
+    ...[-20, 20].flatMap((a) => [-4, 4].map((b) => box(a - 1.2, a + 1.2, b - 1.2, b + 1.2, 0, 26, (_a, _b, _z, f) => wood[f === "top" ? 4 : f === "left" ? 2 : 1]))),
+    beam(-4, 24), beam(4, 21), hung(-3.6, 23.4, 3), hung(4.4, 20.4, 0),
+  ];
+}
 export function washSolids(variant: number): Solid[] {
   const { wood, plaster, maple, roof, lacquer, water } = R, dyes = [[plaster, maple, roof], [lacquer, plaster, water]][variant % 2];
   return [

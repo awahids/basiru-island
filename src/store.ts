@@ -8,6 +8,8 @@ import type { ItemId } from "./art/registry";
 import { homeLang, setLang, type Lang } from "./lang";
 import { freshStory, type PersonId, type Story } from "./engine/story";
 import type { SceneId } from "./engine/tale";
+import type { Cook, Jar } from "./engine/living";
+import type { FishId } from "./art/fish";
 import type { Weather } from "./engine/weather";
 
 /** Half size only where the screen has at least two pixels to draw one: every art pixel stays whole. */
@@ -45,6 +47,10 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
   feast(): void;
   /** Five bundles from the bag into the shared store. */
   stock(): void;
+  /** Make something that keeps, sell ten of it, or put fish from the bag into the store. */
+  cook(what: Cook): void; vend(jar: Jar): void; larder(fish: FishId): void;
+  /** Why something cannot be cooked now, and how the winter looks. */
+  hitch(what: Cook): string | null; outlook(): { food: number; wood: number; of: number } | null;
   /** Ten of something out of the store. */
   trade(what: Shared): void;
   /** And ten of something into it, for coins. */

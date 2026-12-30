@@ -45,7 +45,7 @@ export const IRON = 60, BLOWS = [0, 6, 3], YIELD = 3;
 /** What it takes to build a thing, in wood and stone from the shared store. What is not listed is free: seedlings, flowers and paths. */
 const COSTS: Partial<Record<ItemId, readonly [wood: number, stone: number]>> = {
   farmhouse: [12, 4], kura: [10, 6], watermill: [14, 8], shrine: [20, 10], torii: [6, 0], musala: [18, 12], warung: [10, 2], lapak: [4, 0], playground: [6, 2], stall: [8, 1], beachHut: [8, 0], umaLengge: [12, 2], berugak: [8, 2], gapura: [6, 14],
-  bridge: [8, 2], jukung: [8, 0], bench: [2, 0], fence: [1, 0], banner: [1, 0], well: [2, 6], fox: [0, 2], koinobori: [2, 0], stoneLantern: [0, 2], paperLantern: [1, 0], rocks: [0, YIELD],
+  bridge: [8, 2], jukung: [8, 0], bench: [2, 0], rack: [6, 0], fence: [1, 0], banner: [1, 0], well: [2, 6], fox: [0, 2], koinobori: [2, 0], stoneLantern: [0, 2], paperLantern: [1, 0], rocks: [0, YIELD],
 };
 export const costOf = (item: ItemId): readonly [number, number] => COSTS[item] ?? [0, 0];
 
@@ -95,7 +95,7 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number; /** Deep winter: the sea is rough, and the animals hide. */ hard?: boolean };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
@@ -104,9 +104,9 @@ export const skillOf = (days: number): 1 | 2 | 3 => (days >= SKILL_DAYS[1] ? 3 :
 export function rateOf(job: JobId, c: Crew, s: Site): number {
   const skill = skillOf(c.skill[job]), more = (s.up.includes("school") ? 1.25 : 1) * [1, 1.25, 1.5][skill - 1];
   if (job === "builder") return 1 + skill;
-  if (job === "fisher") return (s.up.includes("lighthouse") ? 6 : 4) * more;
+  if (job === "fisher") return (s.up.includes("lighthouse") ? 6 : 4) * (s.hard ? 0.4 : 1) * more;
   if (job === "farmer") return { spring: 5, summer: 5, autumn: 8, winter: 2 }[s.season] * (s.up.includes("publicWell") ? 1.5 : 1) * more;
-  if (job === "hunter") return (c.game < SHY ? 3 : 6) * more;
+  if (job === "hunter") return (c.game < SHY ? 3 : 6) * (s.hard ? 0.5 : 1) * more;
   if (job === "woodcutter") return (c.forest < 35 ? 1.5 : 3) * more;
   return (job === "mason" ? 2 : 4) * more;
 }

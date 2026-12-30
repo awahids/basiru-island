@@ -4,6 +4,20 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.9] - 2026-12-30
+
+### Added
+- Winters that matter. Once the player leads, everybody eats from the store every day, and in winter the stoves want wood. Eight cold days, fishers bring home less than half, hunters half. Whoever goes hungry or cold falls ill; ill hands stay in bed; after days of it people move away until spring. Nobody dies.
+- The first winter is half as hard, and each one is a little harder until the fourth. On an island from before this version the first winter only warns.
+- From autumn on the screen says for how many days of winter food and wood will do, if everybody goes on as now.
+- Fresh food goes bad. Dried fish, pounded rice and ketupat keep, in jars of their own, and fetch more on the market. Drying needs a rack, a new thing under Build.
+- Grandmother's cookbook: four pages, one on each island, each with a scene and a better recipe. Broth gets the ill back on their feet.
+- The story of the long winter: jars, the first snow, Jiro and the ice, the thaw, and two scenes for people who leave and come back.
+- Fish from the bag can go into the food box.
+
+### Changed
+- Food in the store is called the same everywhere in Indonesian.
+
 ## [0.1.8] - 2026-12-30
 
 ### Added

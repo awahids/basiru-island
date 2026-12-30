@@ -3,6 +3,12 @@ import { L } from "./lang";
 /** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "0.1.9", date: "2026-12-30", lines: [
+    L("Winters count now: everybody eats from the store, and stoves want wood. The screen says how long both will do.", "Musim dingin sekarang berat: semua warga makan dari Gudang dan tungku butuh kayu. Layar menunjukkan cukup berapa hari."),
+    L("Fresh food goes bad. Dry fish on a rack, pound rice and plait ketupat: that keeps.", "Pangan segar bisa busuk. Jemur ikan di para-para, tumbuk padi, dan buat ketupat supaya awet."),
+    L("Look for the four pages of Grandmother's cookbook, one on each island.", "Cari empat halaman buku masak Nenek, satu di tiap pulau."),
+    L("On your island the first winter only warns: nobody falls ill or leaves.", "Di pulau lama, musim dingin pertama cuma peringatan: tidak ada yang sakit atau pindah."),
+  ] },
   { v: "0.1.8", date: "2026-12-30", lines: [
     L("Nothing can cover the stairs any more. The council's clinic has a shape of its own.", "Tangga tidak bisa tertutup bangunan lagi. Klinik dari dewan punya bentuk sendiri."),
     L("Whoever waits for something you promised stays at home, with a white dot on the map.", "Warga yang menunggu janjimu tetap di rumahnya, dengan titik putih di peta."),
