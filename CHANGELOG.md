@@ -10,6 +10,9 @@ Versions before 0.1.5 were numbered afterwards, from the history of the reposito
 - The clinic is a building of its own, with a white cloth and a green leaf by the door.
 - A wood of about forty cedars where the forest meets the beach, the one that Goro wants to build in.
 - White dots on the map for people who wait for something the player promised.
+- A dotted ring around the home of whoever asked for something nearby, while that thing is being placed, and a count after every one.
+- The council can take food over from the store.
+- Kenji can be asked for work while his boat is still too expensive.
 
 ### Changed
 - Nothing solid can be placed on stairs or where people step on and off them. What stood there moves to the nearest free ground.
@@ -17,12 +20,18 @@ Versions before 0.1.5 were numbered afterwards, from the history of the reposito
 - Haru lives in the house by the eastern fields, where the flood reaches her door, and Mika by the lower fields.
 - Whoever waits for something the player promised stays near home by day.
 - The council meets in front of the eating house also in the picture; the clinic's patients stand in front of the clinic; Haru's ribbons hang on cedars and pines.
+- The council's food is called Rations, so that it is not taken for the food in the store.
+- The letter after the lantern comes in the morning, with the boat that brings it, and a note says what to do next.
+- The notebook lies under the upper gate, also in the picture. The boat is for sale at the pier, not at the south beach.
+- The election is told outdoors, where it is held.
 - If the dam breaks, Mika speaks of the eastern fields, not of all the rice.
 
 ### Fixed
 - A building of the island that the player had moved vanished on reload when something else of theirs stood within three tiles of it.
 - The view stays where it is in Build while the villager is still walking.
 - No story begins while somebody is fishing, nor in the first seconds after it.
+- The villager can be seen behind a building that has turned see-through.
+- People stay where they are while a scene is read.
 - A lone sailor sits at the helm, not in front of the sail.
 - Market tables are no longer called houses when they do not fit on a road.
 

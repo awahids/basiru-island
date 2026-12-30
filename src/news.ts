@@ -8,6 +8,7 @@ export const NEWS: { v: string; date: string; lines: string[] }[] = [
     L("Whoever waits for something you promised stays at home, with a white dot on the map.", "Warga yang menunggu janjimu tetap di rumahnya, dengan titik putih di peta."),
     L("Haru now lives by the eastern fields and Mika by the lower ones. Cedars grow at the beach.", "Haru sekarang tinggal di dekat sawah timur dan Mika di dekat sawah bawah. Di tepi pantai tumbuh hutan cedar."),
     L("A building that you moved no longer vanishes when the game is opened again.", "Bangunan yang kamu pindahkan tidak hilang lagi saat game dibuka kembali."),
+    L("Kenji has work for you before you can pay for his boat. The council can take food from the store.", "Kenji bisa dimintai tugas sebelum perahunya terbeli. Dewan bisa mengambil pangan dari Gudang."),
   ] },
   { v: "0.1.7", date: "2026-12-27", lines: [
     L("The hill of Arunika has the shape of the real one now, across from the pier. Walk up the path to the top.", "Bukit Arunika sekarang berbentuk seperti aslinya, di seberang dermaga. Ikuti jalan setapaknya sampai ke puncak."),

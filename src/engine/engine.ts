@@ -1,5 +1,5 @@
 import {
-  autoDetectRenderer, Container, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
+  autoDetectRenderer, Container, Graphics, Mesh, MeshGeometry, Rectangle, RenderTexture, Shader, Sprite as PixiSprite, Texture, type Renderer,
 } from "pixi.js";
 import { Bitmap } from "../art/bitmap";
 import { boltSprite, buffaloSprite, DIRECTIONS, HUNTER, KID, KIDS, SAILOR, SAMSU, targetSprite, villagerShades, villagerSprite } from "../art/critters";
@@ -36,7 +36,7 @@ import { calm, change, CLINIC_AT, crisis, decide, freshRule, INN_AT, innOf, NODE
 import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
-import { aim, deeds, GIFTS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
+import { aim, deeds, GIFTS, REASONS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
 import { Climate } from "./weather";
 import { AWAY, BLOWS, brimText, build, costOf, DAY, FEAST, FEAST_STEPS, FEE, FIRST_HOUSE, guiseOf, headcount, idle, IRON, isDone, isTimber, isWork, JOB_IDS, JOBS, KIT, mayHire, priceOf, RICH, room, ROOMS, SEEN, skillOf, SPROUT, stageOf, TOOLS, WORKS, workday, YIELD, type Crew, type Guise, type JobId, type KitId, type Note, type Site, type WorkId } from "./crew";
@@ -76,6 +76,8 @@ type Spot = { a: number; b: number };
 type Folk = { k: number; w: Walker; body: Body; mark: PixiSprite; duty: Duty; at: Spot | null; busy: number; /** How often they stopped halfway. */ lost: number; rest: number; tired: number };
 /** The shrine as it stands at first, and the old lantern beside it. */
 const FIRST_SHRINE = { a: 50, b: 45.5, facing: 0 }, FIRST_LANTERN = { a: 48.5, b: 50.5 };
+/** How near a home things must stand to count for a favour, in tiles. */
+const AROUND = 10;
 /** How near a building must be, in tiles, for a place to belong to it. */
 const BESIDE = 5.05;
 const shifted = (p: Stand, q: Stand) => p.a !== q.a || p.b !== q.b || (p.facing + q.facing) % 2 !== 0;
@@ -404,7 +406,7 @@ export class Engine {
         undo: () => this.step(this.doneList, this.undone, "before"), redo: () => this.step(this.undone, this.doneList, "after"),
         rotate: () => this.change("facing"), design: () => this.change("variant"), remove: () => this.removeSelected(), deselect: () => this.escape(), reset: () => this.reset(), interact: (which = 0) => this.interact(which), find: () => this.find(),
         ship: (to, good, n) => this.ship(to, good, n), voyage: (to, n) => this.voyage(to, n),
-        progress: (id) => progress(this.story, id, this.nearHome),
+        progress: (id) => progress(this.story, id, this.nearHome), wishes: (item) => this.wishes(item),
         next: (choice) => this.next(choice), skip: () => this.endScene(), read: (id) => this.show(id, true), replay: (id, as) => { this.walker.way = []; this.endFishing(); this.store.setState({ scene: { id, page: 0, again: true, as }, dialog: null, prompts: [], selected: null }); this.sound.play("talk"); }, placed: () => this.additions(), rate: () => this.rate(), look: (at) => this.look(at), seek: (id) => this.seek(id), hire: (job, n) => this.hire(job, n), make: (job) => this.make(job), forge: (kit) => this.forge(kit), feast: () => this.feast(), stock: () => this.stock(), trade: (what) => this.trade(what), fetch: (what) => this.fetch(what), lodgers: (id) => this.houses().find((h) => h.prop.id === id) ?? null, site: () => this.site(), knock: (on) => this.sound.play(({ take: "pick", drop: "step", barn: "place", shoot: "coin" } as const)[on]), played: (end) => this.played(end), sail: (place) => this.sail(place), where: () => this.where(), newStory: () => this.newStory(), give: (what) => this.give(what), matter: () => this.matter(), measure: () => this.measure(),
         agree: () => this.agree(), hangUp: () => this.hangUp(), sell: () => this.sell(), buy: (item) => this.buy(item),
       },
@@ -724,6 +726,7 @@ export class Engine {
     }
     if (this.sailing) this.drawSailor(dt); else this.drawPerson(w, this.body, 0);
     this.drawBoat();
+    this.drawShine();
     const goal = w.way.at(-1);
     this.flag.visible = !!goal;
     if (goal) {
@@ -895,7 +898,7 @@ export class Engine {
   private nearHome = (id: PersonId, item: ItemId): number => {
     const home = this.postOf(id);
     let n = 0;
-    for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < 10) n++;
+    for (const p of this.world.props.values()) if (p.item === item && !this.seed.props.has(p.id) && Math.hypot(p.a - home.a, p.b - home.b) < AROUND) n++;
     return n;
   };
   /** Where the story has put somebody, if it has. */
@@ -1014,7 +1017,9 @@ export class Engine {
   }
   private movePeople(dt: number): void {
     this.thought = 0;
-    const me = this.walker, { dialog, hour } = this.store.getState(), v = this.viewRect;
+    const me = this.walker, { dialog, hour, scene: now } = this.store.getState(), v = this.viewRect;
+    // While a scene is read nobody goes anywhere, and whoever told it stays a moment longer.
+    if (now) { for (const p of this.people) { p.met = 0; p.rest = Math.max(p.rest, 4); p.body.sprite.visible = p.body.shade.visible = p.mark.visible = false; } return; }
     for (const [i, p] of this.people.entries()) {
       const { w } = p, x = w.a - w.b, y = (w.a + w.b) / 2 - w.h, day = p.due, trip = day === "post" ? null : this.tripOf(day, i), rest = asleep(hour), near = isHere(this.story, p.id) && x > v.x - 60 && x < v.x + v.w + 60 && y > v.y - 60 && y < v.y + v.h + 80;
       p.inside = day === "home" && !!trip && !w.way.length && Math.hypot(w.a - trip.a * TILE, w.b - trip.b * TILE) < 14;
@@ -1074,7 +1079,8 @@ export class Engine {
     const { ash } = this.story, due = fourMay(this.story) ? cue(this.story) : null;
     return (id === "nami" && ash.at === "feed" && !ash.picks.pot) || (!!due && "bring" in due.by && due.by.to === id);
   }
-  private talk(id: PersonId): void {
+  /** `favour`: past what they have to tell, to what they need. */
+  private talk(id: PersonId, favour = false): void {
     this.walker.way = [];
     if (id === "nami" && this.story.ash.at === "feed" && !this.story.ash.picks.pot) {
       if (!this.fillPot(POT)) return;
@@ -1084,7 +1090,9 @@ export class Engine {
     if (due && "bring" in due.by && due.by.to === id) { if (due.by.bring === "dish" ? this.fillPot(DISH) : this.layTable()) this.open(due.scene); return; }
     const next = yearsMay(this.story) ? yearCue(this.story) : null;
     if (next && "bring" in next.by && next.by.to === id && this.sceneFor(id)?.startsWith("year:")) { if (this.hand(next.by.bring)) this.unfold(next.scene); return; }
-    const told = this.sceneFor(id);
+    let told = this.sceneFor(id);
+    // The boat can wait: a favour that is done comes first, and Kenji can be asked for one.
+    if (told === "boat" && (favour || (this.story.people[id].taken && progress(this.story, id, this.nearHome).have >= requestOf(id, this.story.people[id].stage).need.n))) told = null;
     if (told?.startsWith("year:")) { this.unfold(told.slice(5) as YearBeat); return; }
     if (told) { this.show(told); return; }
     const s = this.story.people[id], r = requestOf(id, s.stage), { have, need } = progress(this.story, id, this.nearHome), no = s.taken ? null : busy(this.story.ash, id);
@@ -1114,7 +1122,7 @@ export class Engine {
       this.life.shower(w.a, w.b, w.h);
     } else {
       this.hangUp();
-      if (dialog.phase === "thanks" && this.sceneFor(person)) this.talk(person);
+      if (dialog.phase === "thanks" && this.sceneFor(person) && this.sceneFor(person) !== "boat") this.talk(person);
     }
   }
   private hangUp(): void { this.store.setState({ dialog: null }); }
@@ -1196,8 +1204,12 @@ export class Engine {
       this.retell({ lights, step: lights.length === KEEPERS.length ? 3 : 2 });
       this.sound.play("catch");
       this.toast(t("A small light: {side}", { side: t(SIDES[who]!).toLowerCase() }));
-    } else if (id === "lit") this.retell({ chapter: 1 });
+    } else if (id === "lit") {
+      this.retell({ chapter: 1 });
+      set({ hour: 7, notice: t("The story goes on: climb to the mountain top. What you promised ({reason}) still counts; the journal shows how far you are.", { reason: t(REASONS[this.story.tale.reason!].short).toLowerCase() }) });
+    }
     else if (id === "view") { /** They may have a boat already. */ this.retell({ chapter: this.story.boat ? 3 : 2 }); this.toast(t("You keep the notebook")); this.sound.play("pick"); }
+    else if (id === "boat" && choice === "work") this.talk("kenji", true);
     else if (id === "boat" && choice === "buy") {
       const s = this.story;
       if (s.coins < BOAT_PRICE) { this.sound.play("blocked"); this.toast(t("{name}: {n} more coins needed", { name: t("The boat"), n: BOAT_PRICE - s.coins })); return; }
@@ -1647,11 +1659,20 @@ export class Engine {
     return true;
   }
 
-  private give(what: "food" | "purse"): void {
-    const s = this.story, short = what === "food" ? s.rice < 10 : s.coins < 50;
+  private give(what: "food" | "purse" | "store"): void {
+    const s = this.story, more = (d: Partial<Record<Meter, number>>) => this.tell({ ...this.story, rule: calm(change(this.story.rule, d)) });
+    if (what === "store") {
+      if (s.crew.food < 10) { this.sound.play("blocked"); this.toast(t("Not enough food in the store")); return; }
+      this.tell({ ...s, crew: { ...s.crew, food: s.crew.food - 10 } });
+      more({ food: 8 });
+      this.sound.play("place");
+      this.toast(t("Carried over. The jars are fuller"));
+      return;
+    }
+    const short = what === "food" ? s.rice < 10 : s.coins < 50;
     if (short) { this.sound.play("blocked"); this.toast(t("Not enough in your bag")); return; }
     this.tell(what === "food" ? { ...s, rice: s.rice - 10 } : { ...s, coins: s.coins - 50 });
-    this.better(what === "food" ? { food: 5, joy: 1 } : { purse: 6 });
+    more(what === "food" ? { food: 5, joy: 1 } : { purse: 6 });
     this.sound.play("coin");
     this.toast(t(what === "food" ? "Thank you. The granary is a little fuller" : "Thank you. The treasury is a little fuller"));
   }
@@ -2253,9 +2274,20 @@ export class Engine {
     if (this.theatre.shot!.boats?.length) this.hull.visible = false;
   }
   private aside = false;
+  /** The villager once more, in front of what covers them. */
+  private covered = false;
+  private shine: PixiSprite | null = null;
+  private drawShine(): void {
+    const { sprite } = this.body, on = this.covered && sprite.visible && !this.sailing && !this.before;
+    if (!on) { if (this.shine) this.shine.visible = false; return; }
+    this.shine ??= this.objects.addChild(new PixiSprite());
+    Object.assign(this.shine, { texture: sprite.texture, zIndex: 8.5e5, visible: true });
+    this.shine.position.copyFrom(sprite.position);
+  }
   /** Let the player see the villager behind trees and houses. */
   private thinOut(): void {
     const acting = this.before && this.theatre.full, all = (acting ? this.theatre.spots() : [this.walker]).map((w) => { const h = acting ? 0 : this.walker.h; return { s: w.a + w.b + (acting ? 0 : 0), x: Math.round(w.a - w.b), y: Math.round((w.a + w.b) / 2 - h) - 9 }; });
+    let covered = false;
     for (const p of this.seen) {
       let thin = false;
       if (!def(p.prop.item).layers && p.prop.id > FIRST_PROP) for (const { s, x, y } of all) if (!thin && (p.prop.a + p.prop.b) * TILE + 4 > s && Math.abs(p.x - x) < 80 && p.y > y && p.y - y < 130)
@@ -2263,8 +2295,10 @@ export class Engine {
       // Trees make room for a scene; houses only become see-through.
       const away = thin && !!acting && def(p.prop.item).category === "Nature";
       if (away) thin = false;
+      covered ||= thin && !acting;
       if (thin !== p.thin || away !== !!p.away) { p.thin = thin; p.away = away; this.redress(p); if (p.shadow) p.shadow.visible = p.shown && !away && !this.roams(p.prop); }
     }
+    this.covered = covered;
   }
   /** Who could be spoken to a moment ago. They walk on while a finger is on its way to the key. */
   private left: { person: PersonId; at: number } | null = null;
@@ -2475,6 +2509,7 @@ export class Engine {
     if (!this.perform({ kind: "prop", id: p.id, before: null, after: p })) return;
     if (["sakura", "maple", "pine", "cedar", "bamboo"].includes(p.item) && this.story.rule.nature < 85) this.better({ nature: 1 });
     this.celebrate(p);
+    for (const { id, have, need } of this.wishes(p.item)) { const h = this.postOf(id), name = t(PEOPLE[id].name); this.toast(Math.hypot(p.a - h.a, p.b - h.b) < AROUND ? t("{name}: {have}/{need} near home", { name, have: Math.min(have, need), need }) : t("Too far from {name}'s home to count", { name })); }
   }
   private celebrate(p: Prop): void {
     this.placed.get(p.id)!.hop = 0;
@@ -2635,6 +2670,26 @@ export class Engine {
     const tries = slack ? [[0, 0], [slack, 0], [-slack, 0], [0, slack], [0, -slack]] : [[0, 0]];
     for (const [dx, dy] of tries) for (const p of order) if (def(p.prop.item).category !== "Story" && p.entry.bmp.get(Math.floor(x + dx) - p.x + p.entry.ax, Math.floor(y + dy) - p.y + p.entry.ay)) return p.prop.id;
     return -1;
+  }
+  /** Favours that ask for things of this kind near a home. */
+  private wishes(item: ItemId): { id: PersonId; have: number; need: number }[] {
+    return this.people.filter(({ id }) => { const s = this.story.people[id], { need } = requestOf(id, s.stage); return isHere(this.story, id) && s.taken && need.kind === "near" && need.item === item; }).map(({ id }) => ({ id, ...progress(this.story, id, this.nearHome) }));
+  }
+  /** While something is placed that somebody asked for: a dotted ring round their home, wherever it counts. */
+  private ring: Graphics | null = null;
+  private ringKey = "";
+  private drawRing(): void {
+    const { tool, selected } = this.store.getState(), item = tool.kind === "item" ? tool.item : selected?.item, homes = item ? this.wishes(item).map(({ id }) => this.postOf(id)) : [], key = homes.map((h) => `${h.a},${h.b}`).join(" ") + this.touched;
+    if (!homes.length) { this.ring?.destroy(); this.ring = null; this.ringKey = ""; return; }
+    if (key === this.ringKey) return;
+    this.ringKey = key;
+    this.ring?.destroy();
+    // Red is the place in the palette; full blue keeps the dots bright at night.
+    const g = (this.ring = this.marks.addChild(new Graphics())), dark = (R.bark[0] << 16) | 255, light = (R.paper.at(-1)! << 16) | 255;
+    for (const h of homes) for (let i = 0; i < 120; i++) {
+      const q = (i / 120) * Math.PI * 2, a = (h.a + Math.cos(q) * AROUND) * TILE, b = (h.b + Math.sin(q) * AROUND) * TILE, { x, y } = this.pixelOf(a, b);
+      g.rect(x - 2, y - 1, 5, 3).fill(dark).rect(x - 1, y, 3, 1).fill(light);
+    }
   }
   private snapped(at: Spot, item: ItemId): Spot {
     const s = def(item).scatter ? 4 : 2; // steps per tile
@@ -3003,7 +3058,7 @@ export class Engine {
     this.flood.step(this.frame, TICK, this.viewRect);
     if (this.theatre.lamps().length) this.viewKey = "";
     this.life.step(TICK, this.season, this.grade.glow, this.still.matches);
-    if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); }
+    if (this.frame % 2 === 0) { this.thinOut(); this.lookAround(); this.drawRing(); }
     if (this.frame % 6 === 0) { this.listenAround(); this.stepRule(0.5); this.stepAsh(0.5); this.stepFour(0.5); this.stepYears(0.5); this.grow(); }
     if (this.frame % 24 === 0) { this.checkPost(); this.findPlaces(); this.people.forEach((p, i) => { p.due = this.dayOf(p.id, i); }); this.leave(); this.herd.sync([...this.world.props.values()]); }
     if (this.frame - this.keepAt > 48) this.keepSky();

@@ -31,7 +31,9 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
   rate(): number;
   newStory(): void;
   /** Give from the bag to the island. */
-  give(what: "food" | "purse"): void;
+  give(what: "food" | "purse" | "store"): void;
+  /** Whose favour things of this kind count for, if they stand near that home. */
+  wishes(item: ItemId): { id: PersonId; have: number; need: number }[];
   /** The matter before the council: who brings it, null if it comes by itself, or none. */
   matter(): { who: PersonId | null } | null;
   /** Frames per second over a few seconds, and the slowest hundredth in milliseconds. */

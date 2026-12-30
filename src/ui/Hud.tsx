@@ -14,6 +14,7 @@ import { Cost, CrewPanel, StorePanel } from "./Crew";
 import { HarborPanel } from "./Harbor";
 import { LevelPanel, LevelPill } from "./Level";
 import { needs } from "../engine/level";
+import { PEOPLE } from "../engine/story";
 import { Dakon } from "./Dakon";
 import { RANKS } from "../engine/village";
 import { BigMap, MiniMap } from "./Map";
@@ -126,7 +127,7 @@ function ContextBar() {
   const turns = item && def(item).facings > 1, designs = item && def(item).variants > 1;
   const edit = <>{turns && <Act icon="rotate" k={touch ? undefined : "R"} onClick={act.rotate}>{t("rotate")}</Act>}{designs && <Act icon="design" k={touch ? undefined : "V"} onClick={act.design}>{t(touch ? "design" : "another design")}</Act>}</>;
   const close = <Act icon="close" label={t("Done")} onClick={act.deselect} />;
-  if (tool.kind === "item") return <div className="glass context"><p>{t(`${press}${def(tool.item).scatter ? " or drag" : ""} to place`)}</p><Cost wood={costOf(tool.item)[0]} stone={costOf(tool.item)[1]} />{edit}{close}</div>;
+  if (tool.kind === "item") return <div className="glass context"><p>{t(`${press}${def(tool.item).scatter ? " or drag" : ""} to place`)}</p>{act.wishes(tool.item).map((w) => <em key={w.id}>{t("Inside the ring it counts for {name}", { name: t(PEOPLE[w.id].name) })}</em>)}<Cost wood={costOf(tool.item)[0]} stone={costOf(tool.item)[1]} />{edit}{close}</div>;
   if (tool.kind === "erase") return <div className="glass context"><p>{t(`${press} or drag to take away`)}</p>{close}</div>;
   if (tool.kind === "ground") {
     const least = ["raise", "lower", "flatten", "water"].includes(tool.brush) ? 2 : 1, size = (d: number) => set({ tool: { ...tool, size: Math.max(least, Math.min(6, tool.size + d)) } });

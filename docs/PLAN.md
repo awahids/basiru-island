@@ -357,3 +357,5 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `tidy` in a save says that it was made after the clinic got its own item. Older ones go through `Engine.tidy` once.
 - `CLINIC_AT` in `rule.ts` is where the clinic is planned; its scene moves along with it, as with `INN_AT`.
 - The cedars at the beach count from 12 million.
+- `Engine.drawRing` marks where a `near` favour counts (`AROUND` tiles from `postOf`). It is a `Graphics` in `marks`; colors there are palette places in the red channel, so nothing in the world may be half transparent.
+- `Engine.drawShine` draws the villager once more on top while `thinOut` has something see-through in front.

@@ -70,7 +70,7 @@ export function aim(s: Story, placed: number): { have: number; need: number } | 
 }
 export const objective = (t: Tale): string =>
   t.step < 2 ? tr("Find Yuki at the shrine") : t.step === 2 ? tr("Earn four lights: {n}/4", { n: t.lights.length }) : t.step === 3 ? tr("Go to the old lantern")
-    : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the south beach", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
+    : tr(["", "Climb to the mountain top", "Buy a boat from Kenji at the pier", "Sail to Harbor Isle", "Help Nami and Goro: {n}/2", "Sail to Quiet Isle", "Do Isamu two favours", "Find Grandmother on Quiet Isle"][t.chapter] || REASONS[t.reason!].short, { n: t.keeps.length });
 
 /** What the whole story asks for now, whichever part it is in. */
 export const goal = (s: Story): string => { const a = ashOn(s) ? ashAim(s.ash) : fourAim(s); if (a) return tr(a.text, a.vars); const y = yearAim(s); return y ? tr(y) : objective(s.tale); };
@@ -174,7 +174,8 @@ function written(id: TaleScene, t: Tale, boat: boolean): Page[] {
       "What you love. What you do well. What others need. What keeps you. They were never four answers. They are four sides of one question."),
     { from: null, text: "Why do you get up in the morning?", choices: REASON_CHOICES }];
     case "lit": return [
-      { from: null, text: "The lantern takes the words, thinks about them, and burns. Far out on the water, something small seems to wink back. In the morning the first boat brings a letter." },
+      { from: null, text: "The lantern takes the words, thinks about them, and burns. Far out on the water, something small seems to wink back." },
+      { from: null, text: "In the morning the first boat brings a letter." },
       ...said("pen", "Little one, I saw it from the far shore last night. One small light, just where home should be.", ANSWERS[t.reason!],
         "A reason isn't a finish line. It's only something to walk toward. If yours changes one day, tell the lantern. It has heard every one of mine.",
         "The other side of the sea has very good noodles, by the way. I may be a while.")];
@@ -190,7 +191,7 @@ function written(id: TaleScene, t: Tale, boat: boolean): Page[] {
     case "boat": return [
       ...said("kenji", "You're looking at her, aren't you? I built her for someone who never came back for her. Cedar, dry as a biscuit, turns on a coin.",
         t.chapter >= 2 ? "So Sayo is your grandmother. She left in a thing with a bucket for a bailer. I told her so. Nobody tells Sayo." : "There are two islands out there. Folk here talk about them. Folk here don't go."),
-      { from: "kenji", text: tr("{n} coins. I know. But I don't sell cheap boats. I've met the sea.", { n: BOAT_PRICE }), choices: [{ id: "buy", text: tr("Buy the boat for {n} coins", { n: BOAT_PRICE }) }, { id: "no", text: "I'm still saving" }] }];
+      { from: "kenji", text: tr("{n} coins. I know. But I don't sell cheap boats. I've met the sea.", { n: BOAT_PRICE }), choices: [{ id: "buy", text: tr("Buy the boat for {n} coins", { n: BOAT_PRICE }) }, { id: "work", text: "Is there anything I can do for you?" }, { id: "no", text: "I'm still saving" }] }];
     case "nami": return said("nami",
       "New face! Sit. Eat. Talk after. That's the rule of this harbour, and I made it up myself.",
       "Sayo? Small, loud, pays in stories? She had the window seat for weeks. Every evening she took a lamp to the pier and waved it at the sea. We thought she was mad.",

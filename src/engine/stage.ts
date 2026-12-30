@@ -110,7 +110,8 @@ const TALE: Record<string, (c: Ctx) => Pages> = {
     { at: HEART, hour: 19.4, cast: [["me", 49.9, 50, { dir: 3 }]], motes: [[49.9, 50, 10, 48.5, 50.5, 26], [49.9, 50, 14, 48.5, 50.5, 31], [49.9, 50, 6, 48.5, 50.5, 34], [49.9, 50, 18, 48.5, 50.5, 38]], sound: "catch" },
     { at: HEART, hour: 19.4, cast: [["me", 49.9, 50, { dir: 3 }], ["haru", 47.4, 49.4, { dir: 1 }], ["jiro", 48.6, 48.6, { dir: 1 }], ["yuki", 50.4, 48.6, { dir: 2 }], ["mika", 51.4, 49.8, { dir: 3 }]] }, 0],
   lit: ({ s }) => [
-    { at: HEART, hour: 20, cast: [["me", 49.9, 50, { dir: 3 }]], petals: true, sound: "drum" }, wave,
+    { at: HEART, hour: 20, cast: [["me", 49.9, 50, { dir: 3 }]], petals: true, sound: "drum" },
+    { at: [47.2, 113.6], hour: 6.4, cast: [["me", 46.6, 111, { dir: 2 }], ["kenji", 45.4, 110.4, { dir: 1 }]], boats: [{ a: 50, b: 121, to: [46.5, 116.6], pace: 12 }], sound: "oar" }, wave,
     ({ beauty: { at: [82, 80.4], hour: 9, petals: true, cast: [["me", 82, 80.6, { dir: 1 }]], props: [["flowers", 80.8, 81.4], ["flowers", 83, 81.6, 1], ["flowers", 83.6, 80, 2]] }, craft: { at: POND, hour: 6.6, cast: [["me", 62.4, 54.4, { dir: 7 }]] }, care: { at: HALL, hour: 17, cast: [...crowd(["haru", "jiro", 17, 26, "yuki"], HALL, 2), ["me", ...HALL, { dir: 1 }]] }, living: { at: [64.8, 91.4], hour: 8, cast: [["me", 64.4, 91, { dir: 0 }]], props: [["sacks", 63.4, 92, 1]] } } as Record<string, Shot>)[s.tale.reason ?? "care"],
     { at: HEART, hour: 21, cast: [["sayo", 49.9, 50, { dir: 3 }]], memory: true },
     { at: [80.4, 159], hour: 18, memory: true, cast: [["sayo", 80.4, 159.8, { dir: 5 }], ["nami", 81, 157.9, { dir: 1 }]] }],
@@ -126,8 +127,8 @@ const TALE: Record<string, (c: Ctx) => Pages> = {
     { at: [47.2, 105.4], props: [["gapura", 46.6, 104]], cast: [["kenji", 45.4, 106], ["daeng", 48, 106.6], ["me", 48.6, 105.4]] }],
   // --- the second part
   view: () => [
-    { at: [65, 13.6], wide: true, cast: [["me", 65, 14, { dir: 1 }]] },
-    { at: [65, 13.6], cast: [["me", 65, 14, { dir: 4 }]], props: [["book", 64.2, 14.6]] },
+    { at: [61, 15.6], wide: true, cast: [["me", 61, 16, { dir: 1 }]] },
+    { at: [60, 15.4], cast: [["me", 60.6, 15.8, { dir: 5 }]], props: [["book", 59.5, 15.2]] },
     { at: [47.4, 114.4], hour: 18.6, memory: true, cast: [["sayo", 46.5, 112.6, { dir: 2 }]], boats: [{ a: 46.5, b: 117, to: [56, 130], crew: ["isamu"], pace: 15 }], sound: "oar" },
     { at: [SECOND.a + 0.4, SECOND.b + 0.4], hour: 21.5, memory: true, cast: [["isamu", SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }]] },
     { at: [47, 112.6], hour: 5.7, memory: true, cast: [["sayo", 46.5, 113, { dir: 2 }]] }],

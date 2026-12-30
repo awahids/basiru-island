@@ -67,7 +67,7 @@ export function BigMap({ close }: { close: () => void }) {
         <Picture />
         {PLACES.map((p, i) => <button key={p.name} /* The names at the rim stay whole. */ style={{ ...at(p), left: `clamp(56px, ${at(p).left}, calc(100% - 68px))` }} onClick={(e) => { e.stopPropagation(); if (sailing) act?.sail(i); else act?.look("see" in p && act.where().view.w < 1500 ? p.see : p); close(); }}>{t(p.name)}</button>)}
       </div>
-      <p>{t(sailing ? "Tap an island to sail there." : "Tap an island to look at it. The yellow dot is you, a red one has something to tell, a white one waits for what you promised.")} {!owned && t("To visit, you need a boat from Kenji at the south beach.")}{owned && !sailing && t("To visit, board your boat, then open this map again.")}</p>
+      <p>{t(sailing ? "Tap an island to sail there." : "Tap an island to look at it. The yellow dot is you, a red one has something to tell, a white one waits for what you promised.")} {!owned && t("To visit, you need a boat from Kenji at the pier.")}{owned && !sailing && t("To visit, board your boat, then open this map again.")}</p>
     </section>
   );
 }
