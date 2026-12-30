@@ -37,6 +37,7 @@ import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
 import { bitter, cook, day, hitch, jarPrice, lifeCue, lifeTurn, living, outlook, type Cook, type Jar, type LifeScene, type Sky } from "./living";
+import { barren, booming, luck, spell } from "./fate";
 import { flow, GATE_NAMES, type Gate } from "./water";
 import { aim, deeds, GIFTS, REASONS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
 import { Walker, type Ground } from "./walker";
@@ -1623,6 +1624,8 @@ export class Engine {
     if (id.startsWith("life:page:")) { this.sound.play("catch"); this.toast(t("The cookbook: {n} of 4 pages", { n: now.life.pages.length })); }
     if (id === "life:book") { this.sound.play("catch"); this.life.shower(this.walker.a, this.walker.b, 30); this.toast(t("The island thanks you: {n} coins", { n: 100 })); }
     if (id === "life:mid" && now.life.jars.fish > s.life.jars.fish) this.toast(t("{n} dried fish into the jars", { n: now.life.jars.fish - s.life.jars.fish }));
+    if (id === "life:omen" && now.fate.good === "singers") this.sound.play("coin");
+    if (id === "life:strike") { this.sound.play(now.fate.ready ? "catch" : "drum"); if (now.fate.bad === "storm") this.store.setState({ weather: "rain" }); }
     if (id === "life:count") this.notify(t("From now on everybody eats from the store. How long it will do is written under Island, Store."));
   }
   /** How the winter looks, from autumn until it is over. */
@@ -1654,7 +1657,7 @@ export class Engine {
   private vend(jar: Jar): void {
     const s = this.story;
     if (s.life.jars[jar] < 10) { this.sound.play("blocked"); return; }
-    this.tell({ ...s, coins: s.coins + jarPrice(jar, this.site()), life: { ...s.life, jars: { ...s.life.jars, [jar]: s.life.jars[jar] - 10 } } });
+    this.tell({ ...s, coins: s.coins + jarPrice(jar, this.site(), booming(this.story)), life: { ...s.life, jars: { ...s.life.jars, [jar]: s.life.jars[jar] - 10 } } });
     this.sound.play("coin");
   }
   /** One fish out of the bag is food for two. */
@@ -1792,9 +1795,9 @@ export class Engine {
     for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
     // Little grows in the year of the ash.
     const rooms = this.houses().reduce((n, h) => n + h.of, 0);
-    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season), flow: living(this.story) ? flow(this.story, this.store.getState().season, this.sky().parched) : 1 };
+    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season), luck: luck(this.story, this.store.getState().season), flow: living(this.story) ? flow(this.story, this.store.getState().season, this.sky().parched) : 1 };
   }
-  private sky(): Sky { return { rain: this.climate.rain > 0.3, parched: drought(this.story) }; }
+  private sky(): Sky { return { rain: this.climate.rain > 0.3, parched: drought(this.story) || barren(this.story, this.store.getState().season) }; }
   /** Houses for hands on the first island, oldest first, and how many live in each. */
   private houses(): { prop: Prop; of: number; n: number }[] {
     let left = headcount(this.story.crew);
@@ -3188,12 +3191,12 @@ export class Engine {
     this.sound.setRain(this.climate.rain);
     this.sound.ambient(this.hear.surf, this.hear.stream * (this.low > 4 ? 0.35 : 1), this.store.getState().hour, season, thick > 0.3);
     if (ready) this.thunder(dt);
-    if (ready && this.store.getState().autoSeason && !this.store.getState().scene && !thick && this.awaited() !== season && (this.seasonAge += dt) > SEASON_SECONDS) {
+    if (ready && this.store.getState().autoSeason && !this.store.getState().scene && !thick && this.awaited() !== season && (this.seasonAge += dt) > (season === "winter" ? (SEASON_SECONDS / 8) * spell(this.story) : SEASON_SECONDS)) {
       this.store.setState({ season: NEXT[season] });
       this.toast(this.arrived(NEXT[season]));
     }
     // Ash lies on every island for as long as it falls, and longest on Baramaya. In a picture it depends on the picture.
-    const ash = shot ? !!shot.grey || (shot.ash ?? 0) >= 0.7 || (!shot.memory && this.wasGrey) : this.wasGrey || gloom(this.story.ash) === 1, land = ash ? "ash" : (this.before ? shot?.dry : drought(this.story)) ? "dry" : null;
+    const ash = shot ? !!shot.grey || (shot.ash ?? 0) >= 0.7 || (!shot.memory && this.wasGrey) : this.wasGrey || gloom(this.story.ash) === 1, land = ash ? "ash" : (this.before ? shot?.dry : barren(this.story, season) || drought(this.story)) ? "dry" : null;
     if (ready && !!shot?.out !== this.dark) { this.dark = !!shot?.out; this.writeGrade(); this.viewKey = ""; }
     // Rivers and ponds draw back in a dry year, and come back with the rain. One field still gets what is left.
     this.low += Math.max(-dt * 6, Math.min(dt * 6, (land === "dry" ? LOW : 0) - this.low));

@@ -626,4 +626,10 @@ export const ID: Record<string, string> = {
   "There is not enough water for it now.": "Airnya belum cukup untuk itu.",
   "Nearly full. If it runs over, the store gets wet.": "Hampir penuh. Kalau meluap, isi Gudang ikut basah.",
   "The weir ran over: a tenth of the store is gone. Let some of the water run when it is nearly full.": "Bendungan meluap: sepersepuluh isi Gudang hilang. Lepas sebagian airnya kalau hampir penuh.",
+  "{what} ({n} {good})": "{what} ({n} {good})",
+  "This year": "Tahun ini",
+  "{n} years without harm": "{n} tahun tanpa celaka",
+  "We are prepared": "Kita sudah siap",
+  "We take the risk": "Kita ambil risikonya",
+  "Lucky us": "Rezeki tahun ini",
 };

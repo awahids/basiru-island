@@ -1,4 +1,5 @@
 "use client";
+import { BOONS, DANGERS } from "../engine/fate";
 import { dammed, DRAW, GATE_DOES, GATE_NAMES, GATES, inflow, runs } from "../engine/water";
 import { living } from "../engine/living";
 import { useEffect, useRef, useState } from "react";
@@ -185,6 +186,15 @@ export function Welfare({ on, onClick }: { on: boolean; onClick: () => void }) {
     </button>
   );
 }
+/** What this year threatens and promises. */
+function YearSigns() {
+  const { fate, years } = useStore((s) => s.story);
+  if (!fate.bad || !fate.good || fate.year !== years.more) return null;
+  return <>
+    <h2>{t("This year")} <small>{t("{n} years without harm", { n: fate.safe })}</small></h2>
+    <ul className="voices"><li><b>{t(DANGERS[fate.bad].name)}</b> {t({ spring: "spring", summer: "summer", autumn: "autumn", winter: "winter" }[DANGERS[fate.bad].season])}. {t(fate.ready ? "We are prepared" : "We take the risk")}</li><li><b>{t(BOONS[fate.good].name)}</b> {t("Lucky us")}</li></ul>
+  </>;
+}
 /** Where the water behind the weir goes. */
 function WaterGate() {
   const story = useStore((s) => s.story), act = useStore((s) => s.act), season = useStore((s) => s.season), { water } = story;
@@ -217,6 +227,7 @@ export function Council() {
           </>}
       <div className="chips"><button disabled={story.crew.food < 10 || rule.food > 90} onClick={() => act?.give("store")}>{t("Take 10 food from the store")}</button><button disabled={story.rice < 10} onClick={() => act?.give("food")}>{t("Give 10 rice")}</button><button disabled={story.coins < 50} onClick={() => act?.give("purse")}>{t("Give 50 coins")}</button></div>
       <p>{t(living(story) && story.life.at !== "count" ? "Everybody eats from the store. Rations show how full the bowls are; with food from the store you fill them at once." : "The council hands out rations: that is Rations above. The food in the store is for your hands.")} {!rule.end && t("Favours raise Joy, trees raise Nature.")}</p>
+      <YearSigns />
       <WaterGate />
       <h2>{t("What people say")}</h2>
       <ul className="voices">{VOICES.filter((v) => isHere(story, v.id)).map((v) => <li key={v.id}><b>{t(PEOPLE[v.id].name)}</b> {t((hard(story.ash) && v.ash) || (level(rule[v.by]) === "low" && story.crew.food >= 10 && v.full) || v[level(rule[v.by])])}</li>)}</ul>

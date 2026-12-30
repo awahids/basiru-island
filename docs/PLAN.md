@@ -373,3 +373,9 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 
 - Item `weir`: a public work that is placed like a bridge (`on: "span"`). `tide` is one day of water and runs inside `day`; `flow` is what the fields bear and goes into `Site.flow`.
 - A year without rain is `drought` in `years.ts`: nothing flows in, and the weir can still feed the fields for a while.
+
+## Years after the story (`src/engine/fate.ts`)
+
+- `signs(year)` draws danger and luck from the number of the year (`years.more`), so a year is the same however often it is loaded, and no danger comes twice in a row.
+- A danger is a row in `DANGERS`: season, what being ready costs, what it takes from whoever is not, and three pages of text. Luck is a row in `BOONS`. Nothing else has to change for a new one, except its picture in `stage.ts` (`strike`).
+- The effects reach the hands through `Site.luck`, the weir through `Sky.parched`, the winter through `spell` and `bite`.

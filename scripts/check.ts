@@ -25,8 +25,9 @@ import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, t
 import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
+import { barren, begin, BOONS, DANGERS, goodFate, luck, signs, spell, strikes, struck, unread, type BoonId, type DangerId } from "../src/engine/fate";
 import { flow, freshWater, goodWater, tide } from "../src/engine/water";
-import { cook, COOKS, day, freshLife, goodLife, hitch, jarPrice, JARS, kept, LIFE_SCENES, lifeCue, lifeTurn, living, needs as uses, outlook, recipe, WINTER, type LifeNews } from "../src/engine/living";
+import { cook, COOKS, day, freshLife, goodLife, hitch, jarPrice, JARS, kept, LIFE_SCENES, lifeCue, lifeTurn, living, needs as uses, outlook, recipe, type LifeNews } from "../src/engine/living";
 import { FISH_IDS } from "../src/art/fish";
 import { goodYears, leads, yearAnswers, yearCue, yearOf, YEARS, yearSeason, yearTurn, yearAim } from "../src/engine/years";
 import { BUY, goodLedger, origins, settle, SHARED } from "../src/engine/stock";
@@ -452,7 +453,8 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     const s: Story = { ...base, crew: { ...base.crew, rank: (i % 3) as 0 }, tale: { ...base.tale, reason: some(["beauty", "craft", "care", "living"], i) as "care", word: some(["honest", "gentle", "patient"], i) as "honest" },
       rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), loan: some(["borrow", "refuse", "doors", "none"], i + (i / 4 | 0)), rival: some(["beach", "flood"], i + (i / 3 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
       ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
-      years: { ...base.years, picks: { told: some(["self", "me", "wait"], i), beach: some(["back", "share", "keep"], i + (i / 3 | 0)), water: some(["rice", "wells", "turns"], i), jars: some(["half", "them", "stay"], i + (i / 3 | 0)), next: some(["haru", "naya", "third", "none"], i), line: some(["eat", "open", "bench"], i) } },
+      years: { ...base.years, more: i, picks: { told: some(["self", "me", "wait"], i), beach: some(["back", "share", "keep"], i + (i / 3 | 0)), water: some(["rice", "wells", "turns"], i), jars: some(["half", "them", "stay"], i + (i / 3 | 0)), next: some(["haru", "naya", "third", "none"], i), line: some(["eat", "open", "bench"], i) } },
+      fate: { ...base.fate, year: 1, bad: (Object.keys(DANGERS) as DangerId[])[i % 6], good: (Object.keys(BOONS) as BoonId[])[i % 6], ready: i % 4 > 1 },
       life: { ...base.life, worst: [0, 3, 9][i % 3], picks: { hearth: ["homes", "hall"][i % 2], sea: ["go", "with", "stay", undefined][i % 4] } },
       four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
     for (const id of ids) for (const lang of ["en", "id"] as const) { setLang(lang); const list = scene(id, s); list.forEach((q, k) => {
@@ -574,7 +576,7 @@ console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seam
   assert(plain.hungry > 0 && jars.worst + barn.worst === 0 && wise.worst <= 2 && wise.gone === 0 && town.gone === 0 && poor.worst > 4 && poor.gone > 0);
   // The first winter of an old island only warns, and the outlook says what will happen.
   let warned: Story = { ...freshStory(), rule: { ...freshRule(), on: true }, life: { ...freshLife(), spared: true } }; const icy: Site = { up: [], open: null, season: "winter", rooms: 4, hard: true };
-  const o = outlook(warned, icy); let fed = 0; for (let d = 0; d < WINTER; d++) { const r = day(warned, icy); warned = r.s; if (!r.news.includes("hungry") && fed === d) fed++; } assert.deepEqual([fed, warned.life.ill, warned.life.gone, o.of], [o.food, 0, 0, WINTER]); assert.equal(uses(warned, "winter").food, 2); assert.equal(lifeCue({ ...warned, life: { ...warned.life, cold: 20, at: "done" } }, "winter"), null);
+  const o = outlook(warned, icy); let fed = 0; for (let d = 0; d < spell(warned); d++) { const r = day(warned, icy); warned = r.s; if (!r.news.includes("hungry") && fed === d) fed++; } assert.deepEqual([fed, warned.life.ill, warned.life.gone, o.of], [o.food, 0, 0, 8]); assert.equal(uses(warned, "winter").food, 2); assert.equal(lifeCue({ ...warned, life: { ...warned.life, cold: 20, at: "done" } }, "winter"), null);
   // Before leading, and under the ash, nothing is asked.
   assert(!living(freshStory()) && day(freshStory(), icy).news.length === 0 && lifeCue(freshStory(), "winter") === null);
   // Cooking never makes money out of bought food.
@@ -592,4 +594,19 @@ console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seam
   assert.equal(spend(built("mika", "keep"), "spring", 5).floods, 0); assert(spend(built("mika", "keep"), "spring", 9).floods === 1 && spend(built("jiro", "keep"), "spring", 40, true).floods === 0);
   const full = spend(built("mika", "keep"), "spring", 5).s, thirsty = { ...full, water: { ...full.water, to: "rice" as const } }; assert.equal(flow(thirsty, "summer", false), 1.5); assert.equal(flow(full, "summer", false), 0.65); assert.equal(flow(thirsty, "summer", true), 1); assert.equal(flow(full, "summer", true), 0.35);
   let days = 0; for (let s: Story = thirsty; flow(s, "summer", false) === 1.5; days++) s = spend(s, "summer", 1).s; assert(days >= 8, `water for ${days} days of summer`);
+}
+
+// Years after the story: signs every spring, never the same danger twice in a row, and being ready pays.
+{
+  let s: Story = { ...freshStory(), coins: 100, rule: { ...freshRule(), on: true, end: "again", node: null }, years: { ...freshStory().years, at: "end" }, life: { ...freshLife(), at: "done" }, water: { ...freshWater(), told: ["river"] } }; const bads = new Set<string>(), goods = new Set<string>(); let last = "";
+  assert(!unread(s) && lifeCue(s, "spring") === null);
+  for (let y = 1; y <= 60; y++) {
+    s = { ...s, crew: { ...s.crew, food: 40, wood: 40, stone: y % 5 ? 40 : 0 }, life: { ...s.life, ill: 0 }, years: { ...s.years, more: y } }; assert.equal(lifeCue(s, "spring"), "life:omen");
+    for (const lang of ["en", "id"] as const) { setLang(lang); for (const q of scene("life:omen", s)) assert(q.text.length < 300 && !/[{}]/.test(q.text) && (q.choices ?? []).every((c) => c.text.length < 95 && !/[{}]/.test(c.text))); }
+    const ready = y % 2 > 0 && !!scene("life:omen", s).at(-1)!.choices; s = lifeTurn(s, "life:omen", ready ? "ready" : "risk"); const { bad, good } = s.fate; assert(goodFate(s.fate) && bad && good && bad !== last && s.fate.ready === ready && lifeCue(s, "spring") !== "life:omen" && s.crew.stone >= 0); last = bad; bads.add(bad); goods.add(good);
+    const { season } = DANGERS[bad], before = s; assert(strikes(s, season)); const slow = Object.values(luck(s, season)).some((v) => v < 1); assert(!(ready && slow)); assert(ready || !("slow" in DANGERS[bad]) || slow); assert.equal(barren(s, "summer"), bad === "drought" && !ready); assert.equal(spell(s), bad === "long" ? 12 : 8);
+    s = struck(s); assert(!strikes(s, season) && (ready ? s.crew.wood === before.crew.wood && s.life.ill === before.life.ill && s.fate.safe === before.fate.safe + 1 : true) && goodLife(s.life));
+    for (const lang of ["en", "id"] as const) { setLang(lang); scene("life:strike", s); }
+  }
+  assert(bads.size === 6 && goods.size === 6); assert.deepEqual(signs(7), signs(7)); assert.deepEqual([...missing], [], "texts without Indonesian");
 }

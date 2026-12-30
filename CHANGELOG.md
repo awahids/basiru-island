@@ -4,6 +4,13 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.11] - 2026-12-30
+
+### Added
+- Once the story is told, no year is like the last. Every spring brings signs of one danger (leafhoppers, a great storm, a dry year, a long winter, fever, jellyfish) and one piece of luck (a shoal, heavy ears, driftwood, traders, a mild winter, Ren's songs).
+- The council prepares for it out of the store, or takes the risk. When the season comes, a scene shows how it went.
+- The council panel shows this year's signs and how many years went by without harm.
+
 ## [0.1.10] - 2026-12-30
 
 ### Added

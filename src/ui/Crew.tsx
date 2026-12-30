@@ -4,8 +4,9 @@ import { BUY, origins, SHARED, type Good } from "../engine/stock";
 import { FISH, FISH_IDS, fishSprite } from "../art/fish";
 import { beds, brimText, FEAST, FEAST_STEPS, FEE, headcount, IRON, isDone, JOB_IDS, JOBS, KIT, LASTS, mayHire, MOST, priceOf, rateOf, room, SHY, SKILL_DAYS, skillOf, TOOLS, WAGE, WORK_IDS, WORKS, type KitId, type Note } from "../engine/crew";
 import { duty } from "../engine/daily";
-import { abed, COOKS, day, FEEDS, JARS, jarPrice, jarRoom, living, PAGES, recipe, needs as uses, WINTER, type Cook, type Jar } from "../engine/living";
+import { abed, COOKS, day, FEEDS, JARS, jarPrice, jarRoom, living, PAGES, recipe, needs as uses, type Cook, type Jar } from "../engine/living";
 import { PEOPLE } from "../engine/story";
+import { booming, spell } from "../engine/fate";
 import { JOBS_AT, needs } from "../engine/level";
 import { goals, RANKS, type Goal } from "../engine/village";
 import { t } from "../lang";
@@ -55,7 +56,7 @@ function Larder() {
   if (!living(story) || life.at === "count") return null;
   const site = act.site(), cap = jarRoom(site), o = act.outlook(), now = uses(story, season), then = uses({ ...story, life: { ...life, cold: 1 } }, "winter");
   return <>
-    <h2>{t("Through the winter")} <small>{t("{n} days", { n: WINTER })}</small></h2>
+    <h2>{t("Through the winter")} <small>{t("{n} days", { n: spell(story) })}</small></h2>
     {o && <ul className="meters goals">{([["bowl", "Food will do for", o.food], ["log", "Wood will do for", o.wood]] as const).map(([icon, text, n]) => <li key={icon} data-level={n < o.of / 2 ? "low" : n < o.of ? "mid" : "high"}><span><Icon name={icon} />{t(text)}</span><i><b style={{ width: `${(n / o.of) * 100}%` }} /></i><output>{t("{n}/{of} days", { n, of: o.of })}</output></li>)}</ul>}
     <p>{t("Everybody eats from the store: {n} food a day now, and in winter {m} food and {w} wood. In winter fishers bring home less than half.", { n: whole(now.food), m: whole(then.food), w: whole(then.wood) })} {t("Fresh food slowly goes bad. What is in the jars keeps.")}</p>
     {life.spared && !life.winters && <p className="matter">{t("This first winter only warns: nobody falls ill or leaves.")}</p>}
@@ -64,7 +65,7 @@ function Larder() {
     <h2>{t("Jars")} <small>{t("{n} of each fit in", { n: cap })}</small></h2>
     <ul className="boxes">{JARS.map((j) => <li key={j}><div><Icon name={j === "fish" ? "rod" : j === "rice" ? "sickle" : "bowl"} /><b>{t(JAR[j])}</b><output>{Math.floor(life.jars[j])}/{cap}</output></div>
       {FEEDS[j] > 1 && <small>{t("Each one feeds two")}</small>}
-      <div className="chips"><button disabled={life.jars[j] < 10} onClick={() => act.vend(j)}>{t("Sell 10")} <Coin /> {jarPrice(j, site)}</button></div></li>)}</ul>
+      <div className="chips"><button disabled={life.jars[j] < 10} onClick={() => act.vend(j)}>{t("Sell 10")} <Coin /> {jarPrice(j, site, booming(story))}</button></div></li>)}</ul>
     <ul className="works">{COOKS.map((c) => { const r = recipe(c, life), why = act.hitch(c), from = [r.food && `${r.food} ${t("Food").toLowerCase()}`, r.grain && `${r.grain} ${t("Rice").toLowerCase()}`, r.rice && `${r.rice} ${t(JAR.rice).toLowerCase()}`, r.wood && `${r.wood} ${t("Wood").toLowerCase()}`].filter(Boolean).join(" + ");
       return <li key={c}><div><b>{t(COOK[c])}</b><small>{from} → {r.jar ? `${r.n} ${t(JAR[r.jar]).toLowerCase()}` : t("{n} people well again", { n: r.n })}</small>{why && <small className="why">{r.page ? t("{name} has this page of the cookbook", { name: t(PEOPLE[r.page].name) }) : t(why)}</small>}</div><button disabled={!!why} onClick={() => act.cook(c)}>{t("Make")}</button></li>; })}</ul>
     <p>{life.book ? t("The cookbook is whole again: one more from every pot.") : t("Grandmother's cookbook: {n} of {all} pages. {who} may have one.", { n: life.pages.length, all: PAGES.length, who: PAGES.filter((q) => !life.pages.includes(q)).map((q) => t(PEOPLE[q].name)).join(", ") || t("Your grandmother") })}</p>

@@ -96,14 +96,14 @@ const none = (): Record<JobId, number> => ({ fisher: 0, farmer: 0, woodcutter: 0
 export const freshCrew = (): Crew => ({ hands: none(), skill: none(), rank: 0, food: 12, wood: 6, stone: 4, forest: 80, game: 80, hold: SPARE, works: {}, helped: false, at: 0, tools: none(), wear: none(), kit: { axe: 0, pick: 0 }, day: 0, cut: {} });
 
 /** What stands on the island: finished works, and the one being built. */
-export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number; /** Deep winter: the sea is rough, and the animals hide. */ hard?: boolean; /** What the fields bear, compared with a good day: see water.ts. */ flow?: number };
+export type Site = { up: WorkId[]; open: WorkId | null; season: Season; /** Beds in the houses for hands. */ rooms: number; /** No limit on hands, and each brings a tool. */ free?: boolean; /** Which jobs are open. */ level?: number; /** Deep winter: the sea is rough, and the animals hide. */ hard?: boolean; /** What this year does to each job: see fate.ts. */ luck?: Partial<Record<JobId, number>>; /** What the fields bear, compared with a good day: see water.ts. */ flow?: number };
 
 /** Days of work after which a job is done well, and very well. */
 export const SKILL_DAYS = [25, 80];
 export const skillOf = (days: number): 1 | 2 | 3 => (days >= SKILL_DAYS[1] ? 3 : days >= SKILL_DAYS[0] ? 2 : 1);
 /** What one hand gets done in a day: skill, season, forest and buildings together. */
 export function rateOf(job: JobId, c: Crew, s: Site): number {
-  const skill = skillOf(c.skill[job]), more = (s.up.includes("school") ? 1.25 : 1) * [1, 1.25, 1.5][skill - 1];
+  const skill = skillOf(c.skill[job]), more = (s.luck?.[job] ?? 1) * (s.up.includes("school") ? 1.25 : 1) * [1, 1.25, 1.5][skill - 1];
   if (job === "builder") return 1 + skill;
   if (job === "fisher") return (s.up.includes("lighthouse") ? 6 : 4) * (s.hard ? 0.4 : 1) * more;
   if (job === "farmer") return { spring: 5, summer: 5, autumn: 8, winter: 2 }[s.season] * (s.up.includes("publicWell") ? 1.5 : 1) * (s.flow ?? 1) * more;
