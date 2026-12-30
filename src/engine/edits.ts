@@ -27,11 +27,11 @@ export function difference(from: World, to: World): Edit[] {
 }
 
 const KEY = "pixel-island";
-type Save = { version: 1; /** Made after the mountain rose. */ peak?: true; /** Made after the southern hills became terraces. */ steps?: true; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
+type Save = { version: 1; /** Made after the mountain rose. */ peak?: true; /** Made after the southern hills became terraces. */ steps?: true; /** Made after the clinic had a shape of its own and cedars grew at the beach. */ tidy?: true; size: number; tiles: [number, number, number, number][]; props: (Prop | number)[] };
 
 /** Only differences from the seeded island are stored. A bare number is a removed object. */
 export function save(seed: World, now: World): void {
-  const diff = difference(seed, now), data: Save = { version: 1, peak: true, steps: true, size: seed.size, tiles: [], props: [] };
+  const diff = difference(seed, now), data: Save = { version: 1, peak: true, steps: true, tidy: true, size: seed.size, tiles: [], props: [] };
   for (const e of diff) if (e.kind === "tile") data.tiles.push([e.k, e.after.mat, e.after.level, e.after.fresh]); else data.props.push(e.after ?? e.id);
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private mode or full: the island still works, it just is not kept */ }
 }
@@ -44,7 +44,7 @@ const goodProp = (p: unknown, size: number): p is Prop => {
 };
 /** Where the ground has changed, things from older saves move to the nearest open and level grass. `steep`: not there. */
 function freeGround(w: World, p: Prop, steep: (a: number, b: number) => boolean): { a: number; b: number } {
-  const n = w.size, props = [...w.props.values()].filter((q) => q.id !== p.id && Math.hypot(q.a - p.a, q.b - p.b) < 45), room = ["farmhouse", "kura", "watermill", "shrine", "torii"].includes(p.item) ? 2 : 1;
+  const n = w.size, props = [...w.props.values()].filter((q) => q.id !== p.id && Math.hypot(q.a - p.a, q.b - p.b) < 45), room = ["farmhouse", "clinic", "kura", "watermill", "shrine", "torii"].includes(p.item) ? 2 : 1;
   for (let r = 0; r < 60; r++) for (let i = 0; i < Math.max(1, r * 6); i++) {
     const t = (i / Math.max(1, r * 6)) * Math.PI * 2, a = Math.floor(p.a + Math.cos(t) * r) + 0.5, b = Math.floor(p.b + Math.sin(t) * r) + 0.5;
     if (a < 8 || b < 8 || a > n - 8 || b > n - 8 || steep(a, b)) continue;
@@ -59,7 +59,7 @@ const onFlight = (w: World, a: number, b: number): boolean => w.stairs.some((s) 
 /** The ground under and around it is even. */
 const level = (w: World, p: Prop): boolean => { const n = w.size, at = Math.floor(p.b) * n + Math.floor(p.a); return [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1].every((q) => w.level[at + q] === w.level[at]); };
 /** Apply the saved differences to a fresh world. A damaged save is ignored as a whole. */
-export function load(w: World): "none" | "loaded" | "damaged" {
+export function load(w: World): "none" | "loaded" | "older" | "damaged" {
   let text: string | null = null;
   try { text = localStorage.getItem(KEY); } catch { return "none"; }
   if (!text) return "none";
@@ -76,9 +76,10 @@ export function load(w: World): "none" | "loaded" | "damaged" {
     for (const p of d.props) if (typeof p === "number") w.props.delete(p); else if (!gone(p.a, p.b)) w.props.set(p.id, !d.peak && onMountain(p.a, p.b) ? { ...p, ...freeGround(w, p, onMountain) } : !d.steps && onTerraces(p.a, p.b) && (!level(w, p) || [...w.props.values()].some((q) => isPeak(q.item) && Math.hypot(q.a - p.a, q.b - p.b) < 7)) ? { ...p, ...freeGround(w, p, (a, b) => onFlight(w, a, b)) } : p);
     // What was added to the island later makes room for what the player had already built there. Only that: never one of their own things.
     const mine = d.props.filter((p): p is Prop => typeof p !== "number");
+    for (const p of mine) seeded.delete(p.id); // moved by the player: theirs now
     if (mine.length) for (const [id, q] of w.props) if (seeded.has(id) && !isPeak(q.item) && mine.some((p) => p !== q && p.id !== id && Math.hypot(p.a - q.a, p.b - q.b) < 3)) w.props.delete(id);
     // The same where the ground was changed under them.
     for (const [id, q] of w.props) if (seeded.has(id) && !isPeak(q.item) && id >= 8e6 && d.tiles.some(([k, m]) => m !== 2 && m !== 8 && Math.hypot((k % d.size) + 0.5 - q.a, Math.floor(k / d.size) + 0.5 - q.b) < 2.5)) w.props.delete(id);
-    return "loaded";
+    return d.tidy ? "loaded" : "older";
   } catch { return "damaged"; }
 }

@@ -60,7 +60,7 @@ export const NODES: Record<NodeId, Node> = {
     pages: () => [
       p("yuki", "Your first council. We hold it in front of the eating house. We call it the hall, only nobody ever got round to the walls. I've counted the treasury twice. It's enough for one thing. Only one.", "Rapat dewan pertamamu. Tempatnya di teras warung makan. Kami menyebutnya balai, cuma dindingnya tidak pernah jadi dibangun. Sudah dua kali kuhitung kasnya. Cukup untuk satu hal. Hanya satu."),
       p("yuki", "Mika wants a granary before the storms come. Kenji wants a longer harbour, for trade. And Haru's grandmother has been coughing since winter. We have no clinic.", "Mika minta lumbung sebelum musim badai. Kenji minta dermaga lebih panjang untuk berdagang. Dan nenek Haru batuk sejak musim dingin. Kita tidak punya klinik."),
-      p("yuki", "All three are waiting outside. Who comes first?", "Ketiganya menunggu di luar. Siapa yang didahulukan?"),
+      p("yuki", "There they stand, all three, pretending to look at the soup. Who comes first?", "Itu mereka bertiga, pura-pura melihat sup. Siapa yang didahulukan?"),
     ],
     choices: () => [
       { id: "granary", text: L("Mika's granary", "Lumbung untuk Mika"), d: { food: 16, purse: -12, joy: 2 }, later: { at: "loan", d: { food: 9 }, echo: L("The granary stands on its stone feet, dry inside. Tonight half the island will eat from it.", "Lumbung itu tegak di atas kaki batunya, kering di dalam. Malam ini separuh pulau makan dari sana.") } },
@@ -111,7 +111,7 @@ export const NODES: Record<NodeId, Node> = {
     pages: () => [
       p(null, "It is past nine when the drum at the musala starts to beat. Nobody is there. The wind is throwing branches at it.", "Lewat pukul sembilan malam, bedug musala mulai berbunyi. Tidak ada orang di sana. Angin melempar dahan-dahan ke kulitnya."),
       p("yuki", "The river has left its bed! It's in the lower fields, it's on the road, it's at Haru's door. Her grandmother is still inside!", "Sungainya meluap! Sudah masuk sawah bawah, sudah di jalan, sudah di depan pintu Haru. Neneknya masih di dalam!"),
-      p("mika", "The dam is giving way! Give me everyone on the ropes and I can hold it. If it goes, there's no rice this year. None. Do you hear me?", "Bendungannya jebol! Beri aku semua orang untuk menarik tali, aku bisa menahannya. Kalau sampai jebol, tahun ini tidak ada beras. Sama sekali. Kamu dengar?"),
+      p("mika", "The dam is giving way! Give me everyone on the ropes and I can hold it. If it goes, the eastern fields go with it, and everything we planted there this year. All of it. Do you hear me?", "Bendungannya jebol! Beri aku semua orang untuk menarik tali, aku bisa menahannya. Kalau sampai jebol, sawah timur habis, dengan semua yang kita tanam di sana tahun ini. Semuanya. Kamu dengar?"),
       p(null, "And out past the pier, between two flashes, a single lamp. Old Jiro went to save the boats. The lamp goes under. It comes up. It goes under.", "Dan di luar dermaga, di antara dua kilat, ada satu lampu. Pak Jiro pergi menyelamatkan perahu. Lampunya tenggelam. Muncul lagi. Tenggelam lagi."),
       p(null, "Ten people look at you. There is one rope. Where do you run?", "Sepuluh orang menatapmu. Talinya cuma satu. Kamu lari ke mana?"),
     ],
@@ -125,7 +125,7 @@ export const NODES: Record<NodeId, Node> = {
     who: null, chain: true, wait: 0,
     pages: (r) => r.picks.storm === "house" ? [
       p(null, "You carry her out on your back. She weighs nothing at all. Behind you the dam breaks, with the sound of a door being shut.", "Kamu menggendongnya keluar. Tubuhnya nyaris tanpa berat. Di belakangmu bendungan jebol, dengan suara seperti pintu yang ditutup."),
-      p("mika", "That was the whole year. ...No. Don't say sorry. I'd have run to her too. I only needed somebody to know what it cost.", "Itu tadi kerja setahun penuh. ...Jangan. Jangan minta maaf. Aku pun akan lari ke dia. Aku cuma ingin ada yang tahu berapa harganya."),
+      p("mika", "That was a whole year's work, all of the east. ...No. Don't say sorry. I'd have run to her too. I only needed somebody to know what it cost.", "Itu tadi kerja setahun penuh, seluruh sawah timur. ...Jangan. Jangan minta maaf. Aku pun akan lari ke dia. Aku cuma ingin ada yang tahu berapa harganya."),
       p(null, "At dawn they find Jiro, tied to a bridge post with his own belt. Alive. Two fingers gone. \"I've eight more,\" he says.", "Saat fajar mereka menemukan Jiro, terikat di tiang jembatan dengan ikat pinggangnya sendiri. Hidup. Dua jarinya hilang. \"Masih ada delapan,\" katanya."),
     ] : r.picks.storm === "dam" ? [
       p(null, "You hold the rope until your hands won't close any more. The dam stands. When the light comes the rice is still there, green and ridiculous.", "Kamu menahan tali sampai tanganmu tidak bisa menggenggam lagi. Bendungan bertahan. Saat terang, padinya masih di sana, hijau seolah tak terjadi apa-apa."),
@@ -263,7 +263,7 @@ export const NODES: Record<NodeId, Node> = {
       p(null, "In the book you write: twelve sacks, lost to mice. Mika reads the line. She looks at it for a long time, then at you. Then she closes the book.", "Di buku kamu menulis: dua belas karung, dimakan tikus. Mika membacanya. Lama dia menatap baris itu, lalu menatapmu. Lalu dia menutup bukunya."),
     ] : [
       p(null, "You stand before them all, with Haru beside you. You tell them everything. Also that the rule was yours: one ration for each house, and never a question who in it was ill.", "Kamu berdiri di depan semua orang, Haru di sampingmu. Kamu ceritakan semuanya. Juga bahwa aturan itu buatanmu: jatah yang sama untuk tiap rumah, tanpa pernah bertanya siapa yang sakit."),
-      p(null, "Silence. Then Jiro gets up and goes out. He comes back with a sack and sets it down in front of Haru. Then Kenji goes. Then all of them go.", "Hening. Lalu Jiro berdiri dan keluar. Dia kembali membawa sekarung beras dan meletakkannya di depan Haru. Lalu Kenji keluar. Lalu semuanya."),
+      p(null, "Silence. Then Jiro walks away without a word. He comes back with a sack and sets it down in front of Haru. Then Kenji goes. Then all of them go.", "Hening. Lalu Jiro pergi tanpa bicara. Dia kembali membawa sekarung beras dan meletakkannya di depan Haru. Lalu Kenji pergi. Lalu semuanya."),
     ],
   },
   rival: {
@@ -289,7 +289,7 @@ export const NODES: Record<NodeId, Node> = {
       p(null, "\"One more question, child. For whom do you lead?\"", "\"Satu pertanyaan lagi, Nak. Untuk siapa kamu memimpin?\""),
     ],
     choices: () => [
-      { id: "here", text: L("For everyone in this room", "Untuk semua yang ada di ruangan ini"), d: { joy: 4 } },
+      { id: "here", text: L("For everyone who is here tonight", "Untuk semua yang ada di sini malam ini"), d: { joy: 4 } },
       { id: "unborn", text: L("For those who aren't born yet", "Untuk mereka yang belum lahir"), d: { nature: 5 } },
       { id: "back", text: L("For whoever is sitting in the back row", "Untuk siapa pun yang duduk di baris belakang"), d: { joy: 3 }, honest: 1 },
       { id: "council", text: L("The seal shouldn't be mine. It should belong to all of you", "Stempel ini seharusnya bukan milikku. Ini milik kalian semua"), d: {}, honest: 1 },
@@ -301,7 +301,7 @@ export const NODES: Record<NodeId, Node> = {
       const e = verdict(r), yes = ballots(r);
       const tally: Page[] = e === "council" ? [] : [
         r.picks.boats === "all" || r.picks.boats === "limit"
-          ? p(null, "Forty-one slips of paper in a rice bowl. Whoever came this year has no vote yet, and stands by the door. Yuki unfolds the slips one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yang baru datang tahun ini belum punya suara, dan berdiri di dekat pintu. Yuki membuka kertasnya satu per satu. Tak ada yang bernapas.")
+          ? p(null, "Forty-one slips of paper in a rice bowl. Whoever came this year has no vote yet, and stands at the edge of the light. Yuki unfolds the slips one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yang baru datang tahun ini belum punya suara, dan berdiri di tepi cahaya. Yuki membuka kertasnya satu per satu. Tak ada yang bernapas.")
           : p(null, "Forty-one slips of paper in a rice bowl. Yuki unfolds them one by one. Nobody breathes.", "Empat puluh satu lembar kertas di dalam mangkuk nasi. Yuki membukanya satu per satu. Tak ada yang bernapas."),
         { from: null, text: t(L("{yes} for you. {no} for Ren.", "{yes} untukmu. {no} untuk Ren."), { yes, no: PEOPLE_COUNT - yes }) }];
       return [...tally, ...(e === "again" ? [
@@ -322,6 +322,8 @@ export const NODES: Record<NodeId, Node> = {
 };
 
 /** Where Goro builds, on the island as it is at first, and how far he is: 0 staked out, 1 half up, 2 open, 3 open on the island's terms. Null if there is no inn. */
+/** Where the clinic is planned. */
+export const CLINIC_AT = { a: 43.5, b: 78.5, facing: 0 };
 export const INN_AT = { a: 56, b: 101, facing: 0 };
 export function innOf(r: Rule): 0 | 1 | 2 | 3 | null {
   const { inn } = r.picks, at = r.node ? NODE_IDS.indexOf(r.node) : NODE_IDS.length;

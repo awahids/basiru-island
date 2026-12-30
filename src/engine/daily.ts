@@ -37,7 +37,7 @@ export const PLACE_AWAY: Partial<Record<Duty, readonly ItemId[]>> = { eat: ["war
 /** Where people with a name sleep: the nearest of these. */
 export const ROOFS: readonly ItemId[] = ["farmhouse", "beachHut", "inn", "kura", "shrine", "musala", "dalamLoka", "umaLengge"];
 /** And where one can stand under the eaves. */
-export const EAVES: readonly ItemId[] = [...ROOFS, "warung", "stall", "berugak", "watermill", "lodge", "school", "market", "granary", "port"];
+export const EAVES: readonly ItemId[] = [...ROOFS, "clinic", "warung", "stall", "berugak", "watermill", "lodge", "school", "market", "granary", "port"];
 
 /** Keepers stand by their building. Where that is once the player has moved or turned it: `at` is the post beside the building as it stood at first. */
 export type Stand = { a: number; b: number; facing: number };

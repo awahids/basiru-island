@@ -71,7 +71,7 @@ type Actions = { undo(): void; redo(): void; rotate(): void; design(): void; rem
   buy(item: ItemId): boolean;
 };
 /** For the map. Places in tiles, the view in art pixels. */
-export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; /** People with something of the story to tell. */ wanted: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
+export type Whereabouts = { world: World; you: { a: number; b: number }; boat: { a: number; b: number } | null; /** Cargo boats at sea. */ ships: { a: number; b: number }[]; /** People with something of the story to tell. */ wanted: { a: number; b: number }[]; /** People who wait for something the player promised. */ waiting: { a: number; b: number }[]; sailing: boolean; view: { x: number; y: number; w: number; h: number } };
 /** What the villager could do right here. */
 export type Prompt = { id: "talk"; person: PersonId } | { id: "bell" | "feed" | "fish" | "harvest" | "pull" | "bite" | "lantern" | "view" | "board" | "land" | "race" | "up" | "down" | "store" | "help" | "dakon" | "load" | "ship" | "heave" | "chop" | "mine" | "twigs" | "pebbles" };
 type Dialog = { person: PersonId; phase: "ask" | "wait" | "done" | "thanks" | "busy"; have: number; need: number; text: string; coins: number };

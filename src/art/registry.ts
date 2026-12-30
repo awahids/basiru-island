@@ -3,7 +3,7 @@ import { buffaloSolids } from "./critters";
 import { jarSolids, LAPAK, lapakSolids, MUSALA, musalaSolids, PLAYGROUND, playgroundSolids, SWING_FRAMES, WARUNG, warungSolids } from "./daily";
 import { R } from "./palette";
 import { bookSolids, boxesSolids, cartSolids, DAM, damSolids, fireSolids, potSolids, ribbonSolids, ropeSolids, sacksSolids, TABLE, tableSolids, tentSolids, troughSolids, umbrellaSolids, washSolids, wreckSolids } from "./props";
-import { FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./house";
+import { clinicSolids, FARMHOUSE, farmhouseSolids, INN, innSolids, KURA, kuraSolids } from "./house";
 import { box, render, shadowSprite, turned, type Solid, type Sprite } from "./iso";
 import { koinoboriSolids, stallSolids, wellSolids } from "./rewards";
 import { SHRINE, shrineSolids } from "./shrine";
@@ -109,6 +109,8 @@ const REGISTRY = {
   lighthouse: work("Lighthouse", round(LIGHTHOUSE.r), LIGHTHOUSE.tall, lighthouseSolids, [{ a: 0, b: 0, z: 74, r: 110 }]),
   /** Goro's inn on the first island: staked out, half up, then as it was agreed. It comes with the story; nobody else builds one. */
   inn: built("Goro's inn", "Houses", slab(INN.frontage + 4, INN.depth + 6, 6), INN.tall, (v, lit) => (v < 2 ? [...siteSolids(INN.frontage / 2, INN.depth / 2, v, 52), ...[0, 1, 2, 3].map((k) => log(-14 + (k % 2) * 3, 27 + (k % 2) * 1.5, k > 1 ? 4 : 0))] : innSolids(v - 2, lit)), { variants: 4, gift: true, lights: [{ a: -20, b: 28, z: 18, r: 56 }, { a: 20, b: 28, z: 18, r: 56 }, { a: 0, b: 28, z: 40, r: 46 }] }),
+  /** The council's clinic, if that is what it chose: a house with a white cloth and a green leaf by the door. */
+  clinic: built("Clinic", "Houses", slab(FARMHOUSE.frontage, FARMHOUSE.depth, 1), 62, clinicSolids, { gift: true, lights: [{ a: 9, b: 22, z: 12, r: 44 }], smoke: { a: -14, b: -6, z: 50 } }),
   stall: built("Noodle stall", "Houses", slab(42, 24, 3), 40, (_v, lit) => stallSolids(lit), { price: 120, lights: [{ a: 20, b: 13, z: 18, r: 46 }] }),
   musala: built("Musala", "Houses", slab(MUSALA.F * 2, MUSALA.D * 2, 6), MUSALA.tall, (_v, lit) => musalaSolids(lit), { lights: [{ a: 0, b: 21, z: 18, r: 74 }, { a: -12, b: 21, z: 18, r: 50 }] }),
   warung: built("Eating house", "Houses", slab(WARUNG.F * 2, WARUNG.D * 2), 44, (_v, lit) => warungSolids(lit), { lights: [{ a: 0, b: 0, z: 16, r: 60 }], smoke: { a: -10, b: -12, z: 38 }, solid: [{ a0: -21, a1: 21, b0: -WARUNG.D, b1: 1 }, { a0: -25, a1: -3, b0: 1, b1: 9 }, { a0: 3, a1: 25, b0: 1, b1: 9 }] }),

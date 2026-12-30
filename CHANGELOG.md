@@ -4,6 +4,28 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.8] - 2026-12-30
+
+### Added
+- The clinic is a building of its own, with a white cloth and a green leaf by the door.
+- A wood of about forty cedars where the forest meets the beach, the one that Goro wants to build in.
+- White dots on the map for people who wait for something the player promised.
+
+### Changed
+- Nothing solid can be placed on stairs or where people step on and off them. What stood there moves to the nearest free ground.
+- Houses that the story builds keep out from behind trees and from in front of stairs. In older saves the clinic and the houses of Aoi's people are put right once.
+- Haru lives in the house by the eastern fields, where the flood reaches her door, and Mika by the lower fields.
+- Whoever waits for something the player promised stays near home by day.
+- The council meets in front of the eating house also in the picture; the clinic's patients stand in front of the clinic; Haru's ribbons hang on cedars and pines.
+- If the dam breaks, Mika speaks of the eastern fields, not of all the rice.
+
+### Fixed
+- A building of the island that the player had moved vanished on reload when something else of theirs stood within three tiles of it.
+- The view stays where it is in Build while the villager is still walking.
+- No story begins while somebody is fishing, nor in the first seconds after it.
+- A lone sailor sits at the helm, not in front of the sail.
+- Market tables are no longer called houses when they do not fit on a road.
+
 ## [0.1.7] - 2026-12-27
 
 ### Changed

@@ -349,3 +349,11 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - The hill of Arunika is ground, not a sprite, so that people walk up: `HILL` and `hillAt` in `world.ts`, measured in the traced photo (summit over photo pixel 219,116, foot 165 to 296, a second top at 252,124). `Terrain.rise` tells the ray caster which tiles it touches; `hillside` paints it. Its front foot reaches about ten photo pixels further than in the photo, or it would be too steep to climb. The moon and sunrise scenes stand on `TOP` in `stage.ts`.
 - `level` is the whole height of the ground; the rock is solid and cannot be climbed.
 - `steps` in a save says that it was made after this change. In older ones ground edits on the hills are dropped and things there move to level ground (`edits.ts`).
+
+## Where buildings may stand
+
+- `Engine.fits` also asks `onStairs`: a strip from 1.6 tiles above a flight to 2.2 below it stays free. What stands there from the start may stay.
+- `Engine.plot` finds a place for what the story builds: the nearest free spot that no tree covers (`hiddenBy`) and that does not cover stairs.
+- `tidy` in a save says that it was made after the clinic got its own item. Older ones go through `Engine.tidy` once.
+- `CLINIC_AT` in `rule.ts` is where the clinic is planned; its scene moves along with it, as with `INN_AT`.
+- The cedars at the beach count from 12 million.

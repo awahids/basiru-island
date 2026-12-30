@@ -32,7 +32,7 @@ import { GRADE, WATER } from "./shaders";
 import { Sound } from "./sound";
 import { accept, BOAT_PRICE, bite, KEEPERS, finish, loadStory, PEOPLE, PERSON_IDS, progress, freshStory, requestOf, sale, saveStory, type PersonId, type Story } from "./story";
 import { t } from "../lang";
-import { calm, change, crisis, decide, freshRule, INN_AT, innOf, NODES, relieve, ruleSeason, type Meter, type NodeId, type Rule } from "./rule";
+import { calm, change, CLINIC_AT, crisis, decide, freshRule, INN_AT, innOf, NODES, relieve, ruleSeason, type Meter, type NodeId, type Rule } from "./rule";
 import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
@@ -245,7 +245,7 @@ export class Engine {
   // World state. `seed` never changes; saves hold only the difference.
   private readonly seed = seededWorld();
   /** The buildings people and scenes belong to, as they stand at first, and where each is now: itself, another of its kind that the player put up instead, or gone. */
-  private readonly anchors: Prop[] = [{ id: -10, item: "inn" as ItemId, variant: 0, ...INN_AT }, /** The scenes were set when the eating house stood a step further up. */ ...[...this.seed.props.values()].map((p) => (p.item === "warung" ? { ...p, a: 58, b: 67.6 } : p))].filter((p) => def(p.item).category === "Houses" && !["torii", "lapak", "playground"].includes(p.item) && !(p.item === "beachHut" && p.a > 200));
+  private readonly anchors: Prop[] = [{ id: -10, item: "inn" as ItemId, variant: 0, ...INN_AT }, { id: -11, item: "clinic" as ItemId, variant: 0, ...CLINIC_AT }, /** The scenes were set when the eating house stood a step further up. */ ...[...this.seed.props.values()].map((p) => (p.item === "warung" ? { ...p, a: 58, b: 67.6 } : p))].filter((p) => def(p.item).category === "Houses" && !["torii", "lapak", "playground"].includes(p.item) && !(p.item === "beachHut" && p.a > 200));
   private readonly world: World;
   private readonly terrain: Terrain;
   private readonly chunks: Chunks;
@@ -299,7 +299,8 @@ export class Engine {
     this.lit = this.grade.glow > 0.3;
     this.sound = new Sound(state.sound, state.music);
     this.world = cloneWorld(this.seed);
-    if (load(this.world) === "damaged") state.set({ notice: t("Your saved island could not be read, so this is a fresh one.") });
+    const saved = load(this.world);
+    if (saved === "damaged") state.set({ notice: t("Your saved island could not be read, so this is a fresh one.") });
     if (state.season !== "autumn") this.world.mat.forEach((m, k) => { if (m === Mat.Paddy) this.world.fresh[k] = 0; });
     this.nextId = Math.max(0, ...this.world.props.keys()) + 1;
     this.terrain = new Terrain(this.world);
@@ -381,6 +382,7 @@ export class Engine {
     this.showWorks(true);
     this.showCuts();
     this.tendInn(true);
+    if (saved === "older") this.tidy();
     this.clearRoads();
     this.findPlaces();
     this.standLantern();
@@ -508,6 +510,7 @@ export class Engine {
   /** Can this stand here? Dry, level, not overlapping, and not hidden behind rising ground. */
   private fits(p: Pick<Prop, "item" | "a" | "b" | "facing">, ignore = -1, /** Plants are no hindrance. */ plants = false): boolean {
     const f = footprintOf(p.item, p.facing), a = p.a * TILE, b = p.b * TILE, h = this.terrain.height(a, b), { on } = def(p.item), house = isHouse(p.item);
+    if (this.onStairs(p, ignore)) return false;
     if (on === "span" && !this.spans(f, a, b)) return false;
     if (on !== "span") for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) {
       for (let x = f.a0; ; x = Math.min(x + 5, f.a1)) {
@@ -531,19 +534,63 @@ export class Engine {
     return free;
   }
 
+  /** Something solid would stand on a flight of stairs, or where people step on and off it. What stood there from the start may stay. */
+  private onStairs(p: Pick<Prop, "item" | "a" | "b" | "facing">, id = -1): boolean {
+    const first = this.seed.props.get(id), f = footprintOf(p.item, p.facing);
+    if (def(p.item).solid?.length === 0 || (first && first.item === p.item && first.a === p.a && first.b === p.b)) return false;
+    return this.world.stairs.some((s) => {
+      const [v0, v1, u0, u1] = s.turn ? [p.a + f.a0 / TILE - s.a, p.a + f.a1 / TILE - s.a, p.b + f.b0 / TILE - s.b, p.b + f.b1 / TILE - s.b] : [p.b + f.b0 / TILE - s.b, p.b + f.b1 / TILE - s.b, p.a + f.a0 / TILE - s.a, p.a + f.a1 / TILE - s.a], side = s.width / 2 + 0.35;
+      return v1 > -1.6 && v0 < s.steps / 4 + 2.2 && u1 > -side && u0 < side;
+    });
+  }
+  /** How many trees stand so close in front of this that they cover it. */
+  private hiddenBy(p: Spot): number {
+    let n = 0;
+    for (const q of this.world.props.values()) if (def(q.item).category === "Nature" && !["flowers", "lily", "rocks", "bush"].includes(q.item)) { const s = q.a + q.b - p.a - p.b, x = Math.abs(q.a - q.b - p.a + p.b); if (s > 0 && s < 9 && x < 4) n++; }
+    return n;
+  }
+  /** The free spot nearest to a plan, out from behind the trees if there is one. */
+  private plot(item: ItemId, at: Spot, id = -1): Spot | null {
+    let best: Spot | null = null, least = Infinity;
+    for (let r = 0; r < 14; r += 0.5) for (let i = 0; i < Math.max(1, r * 5); i++) {
+      const q = (i / Math.max(1, r * 5)) * Math.PI * 2, p = { a: Math.round((at.a + Math.cos(q) * r) * 2) / 2, b: Math.round((at.b + Math.sin(q) * r) * 2) / 2 };
+      if (!this.fits({ item, facing: 0, ...p }, id)) continue;
+      // Nor should it stand right in front of a flight of stairs.
+      const n = isHouse(item) ? this.hiddenBy(p) + this.world.stairs.filter((s) => { const m = s.steps / 8, a = s.a + (s.turn ? m : 0), b = s.b + (s.turn ? 0 : m), d = p.a + p.b - a - b; return d > 0 && d < 8 && Math.abs(p.a - p.b - a + b) < 3.6; }).length : 0;
+      if (n < least) { least = n; best = p; }
+      if (!n) return p;
+    }
+    return best;
+  }
   /** A house stands on a road or in a field. */
   private inTheWay(p: Pick<Prop, "item" | "a" | "b" | "facing">): boolean {
     const f = footprintOf(p.item, p.facing);
     if (isHouse(p.item)) for (let y = f.b0; ; y = Math.min(y + 5, f.b1)) { for (let x = f.a0; ; x = Math.min(x + 5, f.a1)) { if (OPEN.has(this.terrain.mat(p.a * TILE + x, p.b * TILE + y))) return true; if (x >= f.a1) break; } if (y >= f.b1) break; }
     return false;
   }
+  /** Once, for islands from before the clinic had a shape of its own and before new houses kept out from behind the trees. */
+  private tidy(): void {
+    const { picks } = this.story.rule, own = (at: Spot, far: number, byAge = false) => [...this.world.props.values()].filter((p) => p.item === "farmhouse" && !this.seed.props.has(p.id) && Math.hypot(p.a - at.a, p.b - at.b) < far).sort((p, q) => (byAge ? p.id - q.id : Math.hypot(p.a - at.a, p.b - at.b) - Math.hypot(q.a - at.a, q.b - at.b)));
+    const move = (p: Prop, item: ItemId, at: Spot) => this.write({ kind: "prop", id: p.id, before: p, after: { ...p, item, variant: 0, a: at.a, b: at.b } }, "after");
+    // The clinic may have been moved far from its first place. Then it is the oldest house, if there are only those of the story.
+    const all = own({ a: 58, b: 66 }, 300, true), made = 1 + (picks.boats === "all" ? 2 : picks.boats === "limit" ? 1 : 0);
+    const old = picks.budget !== "clinic" ? undefined : own({ a: 58, b: 66 }, 14)[0] ?? (all.length === made ? all[0] : undefined);
+    if (old) { const stay = !this.onStairs(old) && !this.hiddenBy(old); move(old, "clinic", (stay ? null : this.plot("clinic", CLINIC_AT, old.id)) ?? old); }
+    for (const at of picks.boats === "all" ? [{ a: 51, b: 99 }, { a: 40, b: 104 }] : picks.boats === "limit" ? [{ a: 51, b: 99 }] : []) { const [p] = own(at, 6), to = p && this.hiddenBy(p) ? this.plot("farmhouse", at.a > 45 && picks.boats === "all" ? { a: 81.5, b: 96.5 } : { a: 39.5, b: 98.5 }, p.id) : null; if (p && to && this.hiddenBy(to) < this.hiddenBy(p)) move(p, "farmhouse", to); }
+    // The cedars at the beach are new. Where the inn stands or is being built they are gone.
+    const inn = [...this.world.props.values()].find((p) => p.item === "inn");
+    if (inn) for (const p of [...this.world.props.values()]) if (p.id >= 12e6 && this.seed.props.has(p.id) && Math.abs(p.a - inn.a) < 8 && Math.abs(p.b - inn.b) < 7) this.write({ kind: "prop", id: p.id, before: p, after: null }, "after");
+    this.changed();
+    save(this.seed, this.world);
+  }
   /** Houses that were put on a road or in a field before that was forbidden move to the nearest free ground. */
   private clearRoads(): void {
     let n = 0;
     // What a player had put where the goods harbour stands now makes room for it too.
     const port = [...this.world.props.values()].filter((p) => (p.item === "port" || p.item === "pier") && p.b < 118 && p.a > 80).map((p) => ({ p, f: footprintOf(p.item, p.facing) }));
+    const onSeed = (q: Prop) => { const s = this.seed.props.get(q.id); return s?.a === q.a && s.b === q.b; };
     const onPort = (q: Prop) => { if (def(q.item).category === "Story") return false; const g = footprintOf(q.item, q.facing); return port.some(({ p, f }) => (q.a - p.a) * TILE + g.a1 > f.a0 && (q.a - p.a) * TILE + g.a0 < f.a1 && (q.b - p.b) * TILE + g.b1 > f.b0 && (q.b - p.b) * TILE + g.b0 < f.b1); };
-    for (const p of [...this.world.props.values()]) if (this.inTheWay(p) || onPort(p)) search: for (let r = 0.5; r < 30; r += 0.5) for (let i = 0; i < r * 6; i++) {
+    for (const p of [...this.world.props.values()]) if (this.inTheWay(p) || onPort(p) || (!onSeed(p) && this.onStairs(p, p.id))) search: for (let r = 0.5; r < 30; r += 0.5) for (let i = 0; i < r * 6; i++) {
       const w = (i / (r * 6)) * Math.PI * 2, after = { ...p, a: Math.round((p.a + Math.cos(w) * r) * 2) / 2, b: Math.round((p.b + Math.sin(w) * r) * 2) / 2 };
       if (!this.fits(after, p.id)) continue;
       this.write({ kind: "prop", id: p.id, before: p, after }, "after");
@@ -553,13 +600,13 @@ export class Engine {
     if (!n) return;
     this.changed();
     save(this.seed, this.world);
-    this.store.setState({ notice: t("Houses may no longer stand on roads or in rice fields. Moved to the nearest free ground: {n}", { n }) });
+    this.store.setState({ notice: t("Nothing may stand on stairs any more, and no building on a road or in a rice field. Moved to the nearest free ground: {n}", { n }) });
   }
   /** Say why nothing was put down. */
   private refuse(p: Pick<Prop, "item" | "a" | "b" | "facing">): void {
     const { on } = def(p.item);
     this.sound.play("blocked");
-    this.toast(t(on === "water" ? "This belongs on open water" : on === "span" ? "A bridge needs water between two low banks. Turn it if it lies the wrong way" : this.inTheWay(p) ? "No houses on roads or in rice fields" : "No room here. It needs level, free ground"));
+    this.toast(t(on === "water" ? "This belongs on open water" : on === "span" ? "A bridge needs water between two low banks. Turn it if it lies the wrong way" : this.inTheWay(p) ? "This can't stand on a road or in a rice field" : this.onStairs(p) ? "The stairs must stay free" : "No room here. It needs level, free ground"));
   }
   /** Both ends on the lowest land, water somewhere between. */
   private spans(f: Footprint, a: number, b: number): boolean {
@@ -656,7 +703,7 @@ export class Engine {
 
   private moveWalker(dt: number): void {
     if (this.aside) { this.aside = false; this.body.sprite.visible = true; }
-    const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = this.store.getState().tool.kind === "look" && !this.store.getState().scene && (x || y);
+    const w = this.walker, { x, y } = this.steering(), before = Math.floor(w.steps), walking = !this.planning && !this.store.getState().scene && (x || y);
     const l = Math.hypot(x + y, y - x) || 1;
     // On a long course the sail fills: twice as fast until the pier is near.
     if (this.sailing) w.pace = this.knots * (w.way.length > 14 && !blind(this.story.ash) ? 2 : 1);
@@ -664,7 +711,9 @@ export class Engine {
     this.drawTeam(dt);
     if (Math.floor(w.steps) !== before && (!this.sailing || Math.floor(w.steps) % 5 === 0)) this.sound.play(this.sailing ? "oar" : "step");
     const px = Math.round(w.a - w.b), py = Math.round((w.a + w.b) / 2 - w.h);
-    if ((w.moving || this.team.race) && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
+    // While something is being built the view stays where it is, even if the villager is still on the way somewhere.
+    if (this.planning) this.follow = null;
+    else if ((w.moving || this.team.race) && !this.panning && !this.follow) this.follow = { x: this.cam.x - px, y: this.cam.y - py };
     if (this.follow) {
       // Locked to the villager's whole pixels, so they never jitter against the ground.
       const k = Math.exp(-dt * 3.6);
@@ -928,7 +977,8 @@ export class Engine {
     // A greeting or an offer can wait until morning; a piece of the story cannot.
     const { hour } = this.store.getState(), s = this.story.people[id];
     if (this.tells(id)) return "post";
-    if (!asleep(hour) && !this.wet && s.taken && progress(this.story, id, this.nearHome).have >= requestOf(id, s.stage).need.n) return "post";
+    // Who waits for something you promised stays where you met them.
+    if (!asleep(hour) && !this.wet && s.taken) return "post";
     const d = duty("resident", hour, k, fasting(this.story.four));
     if (this.wet && (d === "post" || d === "play" || d === "shop")) return "shelter";
     // Nothing of the kind here, or it was taken down: they do it at home.
@@ -987,7 +1037,7 @@ export class Engine {
       if ((close < 26 && (!trip || p.met < 2.5)) || dialog?.person === p.id || this.called === p.id) { w.way = []; w.dir = (Math.round((Math.atan2(me.b - w.b, me.a - w.a) / (Math.PI * 2)) * 8) + 8) % 8; w.frame = 0; } else {
         if (lame(this.story.ash, p.id)) w.way = []; else if (!w.way.length && (p.rest -= dt) <= 0 && this.thought < THINK) {
           p.rest = 3 + Math.random() * 7;
-          const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.tells(p.id) ? 0 : this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
+          const home = trip ?? this.homeOf(p.id), t = Math.random() * 6.28, r = Math.random() * (this.tells(p.id) ? 0 : this.story.people[p.id].taken && !trip ? 14 : this.story.ash.at === "raise" ? 5 : trip ? (day === "play" ? 26 : 0) : rest ? 8 : 46);
           this.send(w, { a: home.a * TILE + Math.cos(t) * r, b: home.b * TILE + Math.sin(t) * r }, 16000, STROLL, trip ? SOON : undefined);
           // No long detours, such as around a terrace.
           let long = 0, at: Spot = w;
@@ -1326,6 +1376,8 @@ export class Engine {
       if (low && this.idle) { this.show(`low:${low}`); return; }
     }
     if (!rule.node || !this.store.getState().ready) return;
+    // Nobody is torn away from the water: whoever fishes, or did so a moment ago, is left alone.
+    if (this.fishing || (this.angler && this.clock < this.dry + 8)) return;
     if (this.ruleWait > 0) {
       if (!this.store.getState().scene) this.ruleWait -= dt;
       if (this.ruleWait <= 0) this.enter(rule.node);
@@ -1358,21 +1410,20 @@ export class Engine {
   /** Decisions that can be seen: new buildings on free ground near where they belong. */
   private raise(node: string, choice?: string): void {
     const plans: Record<string, [ItemId, number, number][]> = {
-      "budget:granary": [["kura", 74, 80]], "budget:harbour": [["paperLantern", 44.5, 107], ["paperLantern", 48.5, 105.5], ["banner", 49.5, 108]], "budget:clinic": [["farmhouse", 58, 66]],
+      "budget:granary": [["kura", 74, 80]], "budget:harbour": [["paperLantern", 44.5, 107], ["paperLantern", 48.5, 105.5], ["banner", 49.5, 108]], "budget:clinic": [["clinic", CLINIC_AT.a, CLINIC_AT.b]],
       "inn:yes": [["paperLantern", 52.5, 106]], "inn:terms": [["cedar", 61, 104], ["cedar", 62, 101], ["cedar", 51, 105]],
       "year:racks:keep": [["gapura", 53, 107], ["fence", 50, 107], ["fence", 56.5, 107]], "year:racks:share": [["bench", 50.5, 108]], "year:racks:back": [["bench", 50.5, 108], ["paperLantern", 53, 107]], "year:cistern:undefined": [["well", 66, 82]], "year:cloud:them": [["fox", 48.8, 108.6]],
-      "boats:all": [["farmhouse", 51, 99], ["farmhouse", 40, 104]], "boats:limit": [["farmhouse", 51, 99]],
+      "boats:all": [["farmhouse", 39.5, 98.5], ["farmhouse", 81.5, 96.5]], "boats:limit": [["farmhouse", 39.5, 98.5]],
     };
     const plan = plans[`${node}:${choice}`];
     if (!plan) return;
     let any = false;
-    for (const [item, a0, b0] of plan) build: for (let r = 0; r < 14; r += 0.5) for (let i = 0; i < Math.max(1, r * 5); i++) {
-      const q = (i / Math.max(1, r * 5)) * Math.PI * 2, p = { item, variant: 0, facing: 0, a: Math.round((a0 + Math.cos(q) * r) * 2) / 2, b: Math.round((b0 + Math.sin(q) * r) * 2) / 2 };
-      if (!this.fits(p)) continue;
-      const after: Prop = { ...p, id: this.nextId++ };
+    for (const [item, a, b] of plan) {
+      const at = this.plot(item, { a, b });
+      if (!at) continue;
+      const after: Prop = { item, variant: 0, facing: 0, ...at, id: this.nextId++ };
       this.write({ kind: "prop", id: after.id, before: null, after }, "after");
       any = true;
-      break build;
     }
     if (any) { this.changed(); this.toast(t("The island has changed")); }
   }
@@ -2434,7 +2485,7 @@ export class Engine {
   private erase(id: number): void {
     const prop = this.world.props.get(id);
     if (!prop) return;
-    if (def(prop.item).gift) { this.sound.play("blocked"); this.toast(t("This is Goro's. You may move it, but not take it down")); return; }
+    if (def(prop.item).gift) { this.sound.play("blocked"); this.toast(t(prop.item === "inn" ? "This is Goro's. You may move it, but not take it down" : "The council built this. You may move it, but not take it down")); return; }
     if (this.hover === id) this.hover = -1;
     this.perform({ kind: "prop", id, before: prop, after: null });
     this.sound.play("erase");
@@ -2902,6 +2953,7 @@ export class Engine {
     cursor();
   }
 
+  private get planning(): boolean { const { building, tool, scene: now } = this.store.getState(); return !now && (building || tool.kind !== "look"); }
   private steering(): { x: number; y: number } {
     const has = (...k: string[]) => (k.some((x) => this.keys.has(x)) ? 1 : 0);
     return { x: has("d", "arrowright") - has("a", "arrowleft"), y: has("s", "arrowdown") - has("w", "arrowup") };
@@ -2909,7 +2961,7 @@ export class Engine {
   private moveCamera(dt: number): void {
     // The keys walk the villager; with a tool in hand they move the view instead.
     const { x: kx, y: ky } = this.steering();
-    if ((kx || ky) && this.store.getState().tool.kind !== "look") { this.velocity = { x: kx * 190, y: ky * 190 }; this.follow = null; }
+    if ((kx || ky) && this.planning) { this.velocity = { x: kx * 190, y: ky * 190 }; this.follow = null; }
     if (!this.panning && !this.follow) {
       this.cam.x += this.velocity.x * dt;
       this.cam.y += this.velocity.y * dt;
@@ -3077,7 +3129,7 @@ export class Engine {
   }
   private where(): Whereabouts {
     const w = this.walker, you = { a: w.a / TILE, b: w.b / TILE }, k = devicePixelRatio / this.scale, vw = this.host.clientWidth * k, vh = this.host.clientHeight * k;
-    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { return isHere(this.story, p.id) && (this.tells(p.id) || (this.story.tale.chapter === 2 && this.sceneFor(p.id) === "boat")); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })).concat(fourSpot(this.story, this.nowAt(MUSALA_AT, this.musala)) ?? []), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
+    return { world: this.world, you, boat: this.story.boat && !this.sailing ? this.world.piers[this.story.pier].boat : null, ships: this.story.trade.trips.map((_, k) => { const s = this.shipAt(k); return { a: s.a / TILE, b: s.b / TILE }; }), wanted: this.people.filter((p) => { return isHere(this.story, p.id) && (this.tells(p.id) || (this.story.tale.chapter === 2 && this.sceneFor(p.id) === "boat")); }).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })).concat(fourSpot(this.story, this.nowAt(MUSALA_AT, this.musala)) ?? []), waiting: this.people.filter((p) => isHere(this.story, p.id) && !p.inside && this.story.people[p.id].taken && !this.tells(p.id)).map(({ w: q }) => ({ a: q.a / TILE, b: q.b / TILE })), sailing: this.sailing, view: { x: this.cam.x - vw / 2, y: this.cam.y - vh / 2, w: vw, h: vh } };
   }
   private measure(): Promise<{ fps: number; slow: number; via: string; size: string }> {
     return new Promise((done) => {

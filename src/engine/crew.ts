@@ -114,7 +114,7 @@ export const isDone = (c: Crew, w: WorkId): boolean => (c.works[w] ?? 0) >= WORK
 /** 0 staked out, 1 half up, 2 finished. */
 export const stageOf = (c: Crew, w: WorkId): number => (isDone(c, w) ? 2 : (c.works[w] ?? 0) * 2 >= WORKS[w].steps ? 1 : 0);
 /** How many hands live in a house, by its size. The villagers' own houses do not count; one old house by the musala stands empty from the start. */
-export const ROOMS: Partial<Record<ItemId, number>> = { beachHut: 2, farmhouse: 4, lodge: 8 };
+export const ROOMS: Partial<Record<ItemId, number>> = { beachHut: 2, farmhouse: 4, /** The nurses live upstairs. */ clinic: 4, lodge: 8 };
 export const FIRST_HOUSE = 33;
 /** More than this do not find work, however many houses there are: as a hamlet, a village, a harbour town. */
 export const MOST = [8, 16, 24] as const;

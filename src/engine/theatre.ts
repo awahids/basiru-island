@@ -63,7 +63,7 @@ export class Theatre {
     // Things: keep what stays the same.
     const want = new Map<string, Prop>();
     for (const [item, a, b, variant = 0, facing = 0] of shot?.props ?? []) want.set(`${item}:${a.toFixed(2)}:${b.toFixed(2)}:${variant}:${facing}`, { id: 0, item, a, b, variant, facing });
-    if (shot?.ribbons) for (const p of h.world.props.values()) if (["cedar", "pine", "sakura"].includes(p.item) && Math.hypot(p.a - shot.at[0], p.b - shot.at[1]) < 9) want.set(`ribbon:${p.a}:${p.b}`, { id: 0, item: "ribbon", a: p.a + 0.06, b: p.b + 0.06, variant: 0, facing: 0 });
+    if (shot?.ribbons) for (const p of h.world.props.values()) if (["cedar", "pine"].includes(p.item) && Math.hypot(p.a - shot.at[0], p.b - shot.at[1]) < 14) want.set(`ribbon:${p.a}:${p.b}`, { id: 0, item: "ribbon", a: p.a + 0.06, b: p.b + 0.06, variant: 0, facing: 0 });
     for (const [key, id] of this.props) if (!want.has(key)) { h.remove(id); this.props.delete(key); }
     for (const [key, p] of want) if (!this.props.has(key)) { const id = this.next--; h.add({ ...p, id }); this.props.set(key, id); }
     // Boats sail on if the next picture has the same ones.
@@ -172,9 +172,10 @@ export class Theatre {
     const { h } = this, { act } = p;
     if (p.boat) {
       // Along the keel, in front of and behind the sail.
-      const n = p.boat.spec.crew!.length, mine = this.players.filter((q) => q.boat === p.boat).indexOf(p), t = (p.boat.dir / DIRECTIONS) * Math.PI * 2, seat = n === 1 ? (Math.cos(t) + Math.sin(t) > 0.3 ? 14 : -10) : 17 - (34 * mine) / Math.max(1, n - 1), side = n > 3 ? (mine % 2 ? 3 : -3) : 0;
+      const n = p.boat.spec.crew!.length, mine = this.players.filter((q) => q.boat === p.boat).indexOf(p), t = (p.boat.dir / DIRECTIONS) * Math.PI * 2, seat = n === 1 ? /* At the helm; before the sail only where it would hide them. */ (Math.cos(t) + Math.sin(t) > 1.2 ? 14 : Math.cos(t) + Math.sin(t) > 0.3 ? -15 : -10) : 17 - (34 * mine) / Math.max(1, n - 1), side = n > 3 ? (mine % 2 ? 3 : -3) : 0;
       p.a = p.boat.a + Math.cos(t) * seat - Math.sin(t) * side; p.b = p.boat.b + Math.sin(t) * seat + Math.cos(t) * side; p.h = 3 - p.boat.low; p.dir = p.boat.goal ? p.boat.dir : p.dir;
-      h.person(p, p.body, this.outfit(p.who), 5 + p.boat.low * 1.5);
+      // The stern stays out of the water longest.
+      h.person(p, p.body, this.outfit(p.who), 5 + (seat === -15 ? 0 : p.boat.low * 1.5));
       p.body.sprite.zIndex = p.boat.a + p.boat.b + 0.5 + mine * 0.1; p.body.shade.visible = false;
       return;
     }

@@ -63,6 +63,17 @@ export function farmhouseSolids(variant: number, lit: boolean): Solid[] {
   ];
 }
 
+/** The clinic: a tiled house with a long white cloth on each side of the door, and a green leaf on it. */
+export function clinicSolids(_variant: number, lit: boolean): Solid[] {
+  const D = FARMHOUSE.depth / 2, { plaster, wood, foliage } = R;
+  const cloth: Solid["paint"] = (a, _b, z, f) => {
+    if (f !== "left") return plaster[f === "top" ? 4 : 1];
+    const u = a - 15, v = z - 17, leaf = Math.abs(u) < 3.4 * Math.sin(Math.max(0, Math.min(1, (v + 5) / 10)) * Math.PI);
+    return z > 27 ? wood[1] : leaf ? foliage[Math.abs(u) < 0.6 ? 4 : u < 0 ? 3 : 2] : plaster[z < 8 ? 2 : Math.abs(u) > 7 ? 3 : 4];
+  };
+  return [...farmhouseSolids(0, lit), box(7, 23, D + 1, D + 2, 7, 28, cloth)];
+}
+
 /** Storehouse: thick white walls over a dark lattice skirt. Design 1 is timber-clad. */
 export function kuraSolids(variant: number, lit: boolean): Solid[] {
   const { frontage, depth, height } = KURA, F = frontage / 2, D = depth / 2, top = 4 + height;

@@ -17,8 +17,8 @@ import { freshTale, REASON_IDS, type Tale } from "./tale";
 export const PEOPLE = {
   yuki: { name: "Yuki", role: "shrine keeper", who: 4, home: { a: 51.4, b: 49.6 } },
   jiro: { name: "Old Jiro", role: "retired fisherman", who: 2, home: { a: 61.6, b: 55.8 } },
-  haru: { name: "Haru", role: "gardener", who: 1, home: { a: 56.5, b: 73.2 } },
-  mika: { name: "Mika", role: "rice farmer", who: 3, home: { a: 77, b: 82 } },
+  haru: { name: "Haru", role: "gardener", who: 1, home: { a: 81.4, b: 79.2 } },
+  mika: { name: "Mika", role: "rice farmer", who: 3, home: { a: 56, b: 85.2 } },
   kenji: { name: "Kenji", role: "boat builder", who: 5, home: { a: 43.8, b: 108.8 } },
   nami: { name: "Nami", role: "noodle cook", who: 6, home: { a: 80.4, b: 159.6 } },
   goro: { name: "Goro", role: "innkeeper and mapmaker", who: 7, home: { a: 72.4, b: 159.6 } },

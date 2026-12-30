@@ -3,7 +3,7 @@ import { WOODS, type FourPick } from "./four";
 import { ROAD, SIXTH } from "./ash";
 import { postBy, type Stand } from "./daily";
 import { DAM_AT } from "./dam";
-import { NODES, type NodeId, type Rule } from "./rule";
+import { CLINIC_AT, NODES, type NodeId, type Rule } from "./rule";
 import { third, type YearBeat } from "./years";
 import type { PersonId, Story } from "./story";
 import type { SceneId } from "./tale";
@@ -100,7 +100,7 @@ const TALE: Record<string, (c: Ctx) => Pages> = {
     { at: HEART, hour: 5.7, memory: true, cast: [["yuki", 49.9, 50, { dir: 3 }]] },
     { at: PLAZA, hour: 19, cast: [["haru", 49, 49.4, { dir: 1 }], ["mika", 51.6, 48.8, { dir: 1 }], ["jiro", 49, 51.2, { dir: 0 }], ["yuki", 51.8, 50.8, { dir: 2 }]], motes: [[49, 49.4, 14, 49, 49.4, 26], [51.6, 48.8, 14, 51.6, 48.8, 26], [49, 51.2, 14, 49, 51.2, 26], [51.8, 50.8, 14, 51.8, 50.8, 26]] },
     two("yuki", ...PLAZA)],
-  "light:haru": () => { const p = sharing([57, 73.6], "haru", { props: [["flowers", 55.6, 74.4], ["flowers", 57.8, 74.8, 1], ["flowers", 58.6, 73.8, 2]] }); return [{ ...(p[0] as Shot), petals: true }, 0, p[2]]; },
+  "light:haru": () => { const p = sharing([82, 80], "haru", { props: [["flowers", 80.8, 81.2], ["flowers", 82.8, 81.6, 1], ["flowers", 83.6, 80, 2]] }); return [{ ...(p[0] as Shot), petals: true }, 0, p[2]]; },
   "light:jiro": () => [{ at: POND, hour: 6.4, memory: true, cast: [["jiro", 62.2, 54.6, { dir: 7 }]] }, { at: POND, cast: [["me", 62.4, 54.4, { dir: 7 }], ["jiro", 61, 55.8, { dir: 7 }]] }, sharing(POND, "jiro")[2]],
   "light:yuki": () => [{ at: PLAZA, cast: [["yuki", 50.2, 50, { dir: 1, to: [50.2, 51] }]] }, { at: [48.6, 65.4], hour: 21.5, props: [["stoneLantern", 45.4, 66], ["stoneLantern", 49.4, 64.4]], cast: [[17, 48, 63, { to: [46.8, 69], pace: 11 }]] }, sharing(PLAZA, "yuki")[2]],
   "light:mika": () => [{ at: [66, 87.4], hour: 18.2, memory: true, cast: [["mika", 65.2, 87, { dir: 1 }], [22, 66.6, 87.4, { dir: 3 }]] }, { at: [64.8, 91.4], cast: [["me", 64.4, 90.6], ["mika", 64.4, 92.4], [17, 64.4, 94]], props: [["sacks", 63.6, 91.6, 1]] }, sharing([64, 91], "mika")[2]],
@@ -111,7 +111,7 @@ const TALE: Record<string, (c: Ctx) => Pages> = {
     { at: HEART, hour: 19.4, cast: [["me", 49.9, 50, { dir: 3 }], ["haru", 47.4, 49.4, { dir: 1 }], ["jiro", 48.6, 48.6, { dir: 1 }], ["yuki", 50.4, 48.6, { dir: 2 }], ["mika", 51.4, 49.8, { dir: 3 }]] }, 0],
   lit: ({ s }) => [
     { at: HEART, hour: 20, cast: [["me", 49.9, 50, { dir: 3 }]], petals: true, sound: "drum" }, wave,
-    ({ beauty: { at: [57, 74], hour: 9, petals: true, cast: [["me", 57, 74.2, { dir: 1 }]], props: [["flowers", 55.8, 74], ["flowers", 58, 75, 1], ["flowers", 58.4, 73.6, 2]] }, craft: { at: POND, hour: 6.6, cast: [["me", 62.4, 54.4, { dir: 7 }]] }, care: { at: HALL, hour: 17, cast: [...crowd(["haru", "jiro", 17, 26, "yuki"], HALL, 2), ["me", ...HALL, { dir: 1 }]] }, living: { at: [64.8, 91.4], hour: 8, cast: [["me", 64.4, 91, { dir: 0 }]], props: [["sacks", 63.4, 92, 1]] } } as Record<string, Shot>)[s.tale.reason ?? "care"],
+    ({ beauty: { at: [82, 80.4], hour: 9, petals: true, cast: [["me", 82, 80.6, { dir: 1 }]], props: [["flowers", 80.8, 81.4], ["flowers", 83, 81.6, 1], ["flowers", 83.6, 80, 2]] }, craft: { at: POND, hour: 6.6, cast: [["me", 62.4, 54.4, { dir: 7 }]] }, care: { at: HALL, hour: 17, cast: [...crowd(["haru", "jiro", 17, 26, "yuki"], HALL, 2), ["me", ...HALL, { dir: 1 }]] }, living: { at: [64.8, 91.4], hour: 8, cast: [["me", 64.4, 91, { dir: 0 }]], props: [["sacks", 63.4, 92, 1]] } } as Record<string, Shot>)[s.tale.reason ?? "care"],
     { at: HEART, hour: 21, cast: [["sayo", 49.9, 50, { dir: 3 }]], memory: true },
     { at: [80.4, 159], hour: 18, memory: true, cast: [["sayo", 80.4, 159.8, { dir: 5 }], ["nami", 81, 157.9, { dir: 1 }]] }],
   postcard: ({ s }) => [({ beauty: { at: [73, 158.6], memory: true, hour: 10, cast: [["sayo", 73, 159, { dir: 5 }], [22, 75, 160], [19, 71, 160]] }, craft: { at: FAR, memory: true, hour: 7, cast: [["sayo", 100.4, 160.6, { dir: 2, sit: 4 }]] }, care: { at: [80.4, 159], memory: true, hour: 19, cast: [["sayo", 80, 160.2, { dir: 1, sit: 4 }]], props: [["book", 81, 160.8]] }, living: { at: [80.4, 159], memory: true, hour: 18.6, props: [["bigPot", 81, 160.6]], cast: [["sayo", 79.8, 160, { dir: 0 }], [17, 82.4, 161], [34, 82.4, 159.8], [20, 80.4, 162]] } } as Record<string, Shot>)[s.tale.reason ?? "care"]],
@@ -159,21 +159,21 @@ const jiroSafe: Shot = { at: [76.4, 55.2], hour: 5.6, cast: [["jiro", 77.4, 54.8
 const RULE: Record<NodeId, (c: Ctx) => Pages> = {
   seal: () => [two("yuki", ...PLAZA), { at: HALL, hour: 17, memory: true, cast: [...crowd(COUNCIL, HALL, 2.8), ["sayo", ...HALL, { dir: 1 }]] }, two("yuki", ...PLAZA), 0],
   budget: () => [
-    two("yuki", ...PLAZA),
+    { at: [60.4, 69.4], cast: [["yuki", 59.8, 69.8, { dir: 0 }], ["me", 61.4, 70, { dir: 4 }]], props: [["book", 60.6, 70.6]] },
     { at: DOOR, cast: [["haru", 83, 80.6, { dir: 5 }], [GRAN, 81.6, 79.4, { dir: 1 }]] },
-    { at: PLAZA, cast: [["yuki", 50.4, 49.2, { dir: 1 }], ["me", 51.4, 48.6, { dir: 1 }], ["mika", 48.6, 51.2, { dir: 6 }], ["kenji", 50.2, 52, { dir: 6 }], ["haru", 52, 51.4, { dir: 5 }]], props: [["sacks", 47.8, 50.6, 1]] }],
+    { at: [60.8, 68.6], cast: [["yuki", 59.8, 69.8, { dir: 7 }], ["me", 61.4, 70, { dir: 6 }], ["mika", 61, 67.6, { dir: 3 }], ["kenji", 62.2, 67.4, { dir: 3 }], ["haru", 63.2, 68.2, { dir: 3 }]], props: [["book", 60.6, 70.6]] }],
   tax: () => [two("jiro", ...POND), { at: POND, cast: [["jiro", 61.2, 55, { dir: 1 }], ...crowd([16, 17, 19, 20, 21, 18], [60.8, 54.6], 1.7, { dir: 1 }), ["me", 62.8, 56.6, { dir: 5 }]] }, 0],
   share: () => [{ at: [59, 102.4], cast: [["jiro", 58, 102], ["me", 59.6, 103.4], [18, 60.8, 101.4, { dir: 6 }]] }, { at: POND, cast: [["jiro", 61.2, 55, { dir: 1 }], ...crowd([16, 17, 19, 20], [60.8, 54.6], 1.7, { dir: 1 }), ["me", 62.8, 56.6, { dir: 5 }]] }],
   inn: () => [
     { at: [44.6, 108.6], cast: [["kenji", 43.8, 108.4, { dir: 0 }], ["me", 45.6, 109, { dir: 4 }]] },
     { at: [46.6, 110], cast: [[RIKU, 46.3, 110.6, { dir: 2 }], ["kenji", 45, 108.4, { dir: 1 }]], props: [["sacks", 47, 109.4, 0]] },
-    { at: [59, 101.6], ribbons: true, cast: [["haru", 58.4, 102.4, { dir: 1 }], ["me", 60.6, 102.8, { dir: 4 }]] },
+    { at: [62, 103.4], ribbons: true, cast: [["haru", 61.2, 103.2, { dir: 1 }], ["me", 62.8, 103.8, { dir: 4 }]] },
     { at: [44.6, 108.6], hour: 17.4, cast: [["kenji", 43.8, 108.4, { dir: 0 }], ["me", 45.6, 109, { dir: 4 }]], boats: [{ a: 46.5, b: 116.6, dir: 2 }] }],
   storm: ({ m }) => [
     { at: [m.a + 2.6, m.b + 0.4], ...night, props: [["wreck", m.a + 4.4, m.b + 1.8, 0], ["wreck", m.a + 3.2, m.b - 2.4, 1]], sound: "drum" },
     { at: DOOR, ...night, flood: 235, cast: [["yuki", 83.4, 81.4, { dir: 4, lamp: true }], ["haru", 81.6, 80.6, { dir: 5 }], [GRAN, 80.6, 78.6, { dir: 0 }], [17, 84, 79.8, { dir: 4 }]], sound: "splash" },
     { at: [DAM_AT.a - 1.2, DAM_AT.b + 0.6], ...night, flood: 60, dam: true, shake: true, props: [["dam", DAM_AT.a, DAM_AT.b, 0, 1]], cast: [["mika", 86, 77.8, { dir: 0 }], ...row([16, 19, 21, 20], 86.4, 73.2, 0, 1.1, { dir: 0 }), [18, 84.8, 78.8, { dir: 0, lamp: true }]], sound: "thunder" },
-    { at: [52, 121.4], ...night, wide: true, boats: [{ a: 52, b: 121.6, dir: 1, dive: true, lamp: true, crew: ["jiro"] }], sound: "splash" },
+    { at: [52, 121.4], ...night, wide: true, boats: [{ a: 52, b: 121.6, dir: 0, dive: true, lamp: true, crew: ["jiro"] }], sound: "splash" },
     { at: [72, 72.4], ...night, flood: 330, cast: [...TEN.map(([w, a, b, x], i): Actor => [w, a, b, i % 3 ? x : { ...x, lamp: true }]), ["me", 72.4, 72.8, { dir: 5 }]] }],
   dawn: ({ r }) => r.picks.storm === "dam" ? [
     { at: [DAM_AT.a - 1.2, DAM_AT.b + 0.6], hour: 5.6, sky: "clear", flood: 46, dam: true, props: [["dam", DAM_AT.a, DAM_AT.b, 0, 1]], cast: [["me", 86.2, 76.4, { dir: 0 }], ["mika", 86, 77.8, { dir: 0 }], ...row([16, 19, 21], 86.4, 73.2, 0, 1.1, { dir: 0 })] },
@@ -255,7 +255,7 @@ const EXTRA: Record<string, (c: Pick<Ctx, "m">) => Shot> = {
 const ECHO: Record<string, Shot> = {
   "budget:granary": { at: [74.4, 82.2], hour: 8, cast: [...row([17, 34, 16, 26, 19], 73, 82.6, 0.9, 0.2, { dir: 5 }), ["mika", 75.6, 81.8, { dir: 2 }]], props: [["sacks", 72.4, 82, 2]] },
   "budget:harbour": { at: [46.8, 112.6], wide: true, boats: [{ a: 57, b: 124, to: [50.4, 117], pace: 16 }, { a: 42.6, b: 116, dir: 2 }], cast: [["kenji", 46.5, 112.8, { dir: 2 }], ...row([16, 18], 46, 110, 0.6, 0.8)], props: [["sacks", 48.4, 109, 2]] },
-  "budget:clinic": { at: [58.6, 69.6], cast: [...row([17, 34, GRAN, 19, 20], 57, 70, 0.9, 0.5, { dir: 1 }), ["haru", 58, 71.8, { dir: 0 }]] },
+  "budget:clinic": { at: [CLINIC_AT.a + 1, CLINIC_AT.b + 2.2], cast: [[22, CLINIC_AT.a - 0.6, CLINIC_AT.b + 2.1, { dir: 1 }], ...row([17, 34, GRAN, 19, 20], CLINIC_AT.a + 0.6, CLINIC_AT.b + 2.2, 0.9, 0.25, { dir: 1 }), ["haru", CLINIC_AT.a + 1.6, CLINIC_AT.b + 4, { dir: 6 }]] },
   "tax:scaled": { at: [48, 115], cast: [["kenji", 46.5, 112.8, { dir: 1 }]], boats: [{ a: 50, b: 117, to: [60, 129], crew: [35, 21], pace: 13 }, { a: 47, b: 118.6, to: [55, 131], crew: [20], pace: 13 }] },
   "share:all": { at: DOOR, hour: 8, mud: 330, props: [["wreck", 82.6, 81, 0], ["wreck", 84, 83, 1], ["wreck", 80, 83.4, 0], ["rocks", 85.6, 82]], cast: [["jiro", 83, 82.4, { dir: 5 }]] },
   "share:limit": { at: POND, cast: [["jiro", 61.6, 55.2, { dir: 1, hold: "book" }], [17, 63, 56.4, { dir: 5 }]] },
@@ -491,7 +491,7 @@ const FIVE: Record<YearBeat, (c: Ctx) => Pages> = {
       { at: FIELD, ...wet, petals: true, cast: [[SAMSU, 60, 90.8, { dir: 2 }], ...crowd(["haru", "mika", "kenji", 17, 34, 22, "siti", "udin", 26, 19, "naya", r.end ? "ren" : 35], [60, 90.8], 3)], sound: "catch" }];
   },
   bench: () => [{ at: [50.6, 49.6], hour: 16.6, petals: true, cast: [["sayo", 50, 49.8, { dir: 2, sit: 4 }], ["me", 51.2, 49.4, { dir: 2, sit: 4 }]] }, 0, { at: [47, 112.6], hour: 6.2, memory: true, cast: [["yuki", 46.5, 112, { dir: 2 }]], boats: [{ a: 46.5, b: 118, to: [50, 131], crew: ["sayo"], pace: 14 }] }, { at: [50.6, 49.6], hour: 17.2, cast: [["sayo", 50, 49.8, { dir: 0, sit: 4 }], ["me", 51.2, 49.4, { dir: 4, sit: 4 }]] }],
-  haru: () => [two("haru", 57, 73.6), { at: STORE, hour: 23.2, memory: true, cast: [["haru", 44.2, 84.4, { to: [45.6, 83.6], pace: 7, hold: "sacks" }]], props: [["sacks", 44.6, 85.6, 1]] }, two("haru", 57, 73.6)],
+  haru: () => [two("haru", 82, 80), { at: STORE, hour: 23.2, memory: true, cast: [["haru", 44.2, 84.4, { to: [45.6, 83.6], pace: 7, hold: "sacks" }]], props: [["sacks", 44.6, 85.6, 1]] }, two("haru", 57, 73.6)],
   naya: ({ m }) => [two("naya", m.a + 4.4, m.b + 0.6), { at: [m.a + 4, m.b], cast: [["naya", m.a + 3.2, m.b, { dir: 0 }], ...row([25, 26, 27, 28, SAMSU], m.a + 5, m.b - 1.8, 0, 0.9, { dir: 4, sit: 4 })] }, two("naya", m.a + 4.4, m.b + 0.6)],
   third: ({ s }) => (third(s) === "aoi" ? [{ at: [54, 113.4], hour: 21, memory: true, boats: [{ a: 58, b: 127, to: [54, 117], pace: 12, crew: ["aoi", 28, 26, 35] }] }, two("aoi", 50.6, 104.6, { hour: 18.6 }), 0] : [two("kenji", 44.6, 109), { at: PIER, hour: 7, memory: true, cast: [["kenji", 46.4, 112.6, { dir: 2 }]], boats: [{ a: 47, b: 118, to: [54, 130], crew: [RIKU], pace: 14 }] }, two("kenji", 44.6, 109)]),
   choose: () => [two("sayo", 50.6, 49.4, { hour: 17.6 }), 0, 0, { ...two("sayo", 50.6, 49.4), hour: 18.4 }],
@@ -539,6 +539,6 @@ export function traces({ rule }: Pick<Story, "rule">): Pick<Shot, "mud" | "props
     const held = picks.storm === "dam";
     return { at: DOOR, mud: held ? 170 : 270, props: [["dam", DAM_AT.a, DAM_AT.b, held ? 0 : 1, 1], ["wreck", 82.6, 82.4, 0], ["wreck", 85, 81.4, 1]] };
   }
-  return node === "inn" ? { at: [59, 101.6], ribbons: true } : null;
+  return node === "inn" ? { at: [62, 103.4], ribbons: true } : null;
 }
 

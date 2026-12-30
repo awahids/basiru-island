@@ -3,6 +3,12 @@ import { L } from "./lang";
 /** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "0.1.8", date: "2026-12-30", lines: [
+    L("Nothing can cover the stairs any more. The council's clinic has a shape of its own.", "Tangga tidak bisa tertutup bangunan lagi. Klinik dari dewan punya bentuk sendiri."),
+    L("Whoever waits for something you promised stays at home, with a white dot on the map.", "Warga yang menunggu janjimu tetap di rumahnya, dengan titik putih di peta."),
+    L("Haru now lives by the eastern fields and Mika by the lower ones. Cedars grow at the beach.", "Haru sekarang tinggal di dekat sawah timur dan Mika di dekat sawah bawah. Di tepi pantai tumbuh hutan cedar."),
+    L("A building that you moved no longer vanishes when the game is opened again.", "Bangunan yang kamu pindahkan tidak hilang lagi saat game dibuka kembali."),
+  ] },
   { v: "0.1.7", date: "2026-12-27", lines: [
     L("The hill of Arunika has the shape of the real one now, across from the pier. Walk up the path to the top.", "Bukit Arunika sekarang berbentuk seperti aslinya, di seberang dermaga. Ikuti jalan setapaknya sampai ke puncak."),
     L("The mountain of Baramaya has an open crater. Stairs lead up to the foot of the rock.", "Gunung Baramaya punya kawah terbuka. Ada tangga sampai ke kaki batunya."),

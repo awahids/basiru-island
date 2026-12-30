@@ -99,7 +99,7 @@ assert.equal(digest, DIGEST, "seeded object numbers changed: old saves would bre
   assert([...seen].some((q) => !m.fresh[q]), "the river reaches the sea");
   store.set("pixel-island", JSON.stringify({ version: 1, size: SIZE, tiles: [[20 * SIZE + 62, 1, 0, 0]], props: [{ id: 1000005, item: "maple", a: 62, b: 20, variant: 0, facing: 0 }, ...[66, 60, 70].map((a, i) => ({ id: 1000006 + i, item: "farmhouse", a, b: 30, variant: 0, facing: 0 }))] }));
   const old = seededWorld(), level = old.level[at(62, 20)];
-  assert.equal(load(old), "loaded");
+  assert.equal(load(old), "older");
   assert.equal(old.level[at(62, 20)], level); for (let id = 1000005; id < 1000009; id++) assert(old.props.has(id) && !onMountain(old.props.get(id)!.a, old.props.get(id)!.b), `item ${id} was moved off the mountain`);
 }
 
@@ -157,7 +157,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
     for (const p of [PALACE, BARNS, { a: RACE.a1, b: RACE.b }, VOLCANO]) assert(land.has(tile(p.a, p.b)), "all of Baramaya can be walked");
     for (const p of m.props.values()) if (p.item === "jukung") assert(sea.has(tile(p.a, p.b)), "Saleh Bay and Bima Bay are open");
   }
-  for (const p of m.props.values()) assert((p.id < 4e6 || (p.id >= 8e6 && p.id < 11e6)) === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
+  for (const p of m.props.values()) assert((p.id < 4e6 || (p.id >= 8e6 && p.id < 11e6) || p.id >= 12e6) === !(isWarm(p.a, p.b) || p.item === "jetty"), `${p.item} ${p.id}`);
   assert.equal(lokaSolids(false).length, 99 + 2 + 6 + 1 + 2 + 5, "the palace stands on 99 posts");
   for (let a = RACE.a0; a < RACE.a1; a++) for (const b of [RACE.b - 1, RACE.b, RACE.b + 1]) assert.equal(m.mat[Math.floor(b) * n + Math.floor(a)], Mat.Mud, "the race field is whole");
   assert(jettyAway(JETTY[2][0], JETTY[2][1]) < 1 && jettyAway(0, 100) > JETTY_WIDE);
@@ -243,7 +243,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   assert.equal(guiseOf({ cut: { 7: 5 }, day: 5 }, 7, "rocks"), "rubble"); assert.equal(guiseOf({ cut: {}, day: 0 }, 7, "cedar"), null);
   assert.deepEqual(workday({ ...freshCrew(), day: 20, cut: { 1: 20, 2: 20 - GROWN + 1 } }, 0, site).crew.cut, { 1: 20 });
   // Everything that can be built fits into the small store, and only works of the player's hands cost something.
-  for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || i === "inn" || w + s > 0), i); }
+  for (const i of ITEMS) { const [w, s] = costOf(i), { category, work } = def(i); assert(w <= 40 && s <= 40 && (category === "Nature" ? i === "rocks" || !(w + s) : work || category === "Story" || i === "buffalo" || i === "inn" || i === "clinic" || w + s > 0), i); }
   assert.equal(good.ends.length, 6); assert(greedy.low < 12 && mixed.low > 40); assert.equal(poor.purse, 0);
 }
 
@@ -272,6 +272,10 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
   for (let i = 0; i < 3; i++) w.props.set(first + i, { id: first + i, item: "bench", a: 56.5 + i, b: 95, variant: 0, facing: 0 });
   save(seededWorld(), w);
   const back = seededWorld(); assert.equal(load(back), "loaded"); assert(back.props.size === w.props.size && [0, 1, 2].every((i) => back.props.has(first + i)), "placed things vanish on reload");
+  // So does a building of the island that they moved, whatever they put beside it.
+  const inn = [...w.props.values()].find((p) => p.item === "warung")!; w.props.set(inn.id, { ...inn, a: 52, b: 89.5 }); w.props.set(first + 3, { id: first + 3, item: "flowers", a: 54.25, b: 88.25, variant: 0, facing: 0 });
+  save(seededWorld(), w);
+  const again = seededWorld(); load(again); assert.equal(again.props.get(inn.id)?.a, 52, "a moved building vanishes on reload");
 }
 
 // The hours of the day: nobody works at night, a whole day brings in what it always did, and children sleep.

@@ -669,6 +669,15 @@ function terrace(w: World, hills: Hill[]): void {
     if (!l || !item || !room || onStairs(a, b) || underPeak(a, b) || [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < 1.5)) continue;
     props.set(next, { id: next, item, a, b, variant: Math.floor(hash(i, j, 814) * 2.99), facing: 0 }); next++;
   }
+  // Where the cedars meet the beach: the wood that Goro wants to build in.
+  next = 12 * LATER;
+  for (let j = 101; j < 108; j++) for (let i = 52; i < 80; i++) {
+    const a = i + 0.2 + hash(i, j, 821) * 0.6, b = j + 0.2 + hash(i, j, 822) * 0.6;
+    if (((a - 65) / 14) ** 2 + ((b - 104.4) / 4.4) ** 2 > 1 || mat[at(i, j)] !== Mat.Grass || hash(i, j, 823) > 0.94) continue;
+    // A clearing stays open for whoever stands there, and the way down to the beach.
+    if (Math.hypot(a - 62, b - 103.4) < 1.5 || Math.abs(a - 71) < 0.8 || [...props.values()].some((p) => Math.hypot(p.a - a, p.b - b) < (p.item === "flowers" || p.item === "bush" ? 0.8 : 1.25))) continue;
+    props.set(next, { id: next, item: "cedar", a: Math.round(a * 8) / 8, b: Math.round(b * 8) / 8, variant: Math.floor(hash(i, j, 824) * 2.99), facing: 0 }); next++;
+  }
 }
 /** The shed of the goods harbour and its pier, and the berths beside the pier. */
 export const PORT_AT = { a: 95.4, b: 107.4 }, PORT_PIER = { a: 100, b: 112.6 };
