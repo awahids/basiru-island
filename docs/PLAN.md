@@ -379,3 +379,9 @@ Premise: grandmother Sayo took the morning boat to see the other side of the sea
 - `signs(year)` draws danger and luck from the number of the year (`years.more`), so a year is the same however often it is loaded, and no danger comes twice in a row.
 - A danger is a row in `DANGERS`: season, what being ready costs, what it takes from whoever is not, and three pages of text. Luck is a row in `BOONS`. Nothing else has to change for a new one, except its picture in `stage.ts` (`strike`).
 - The effects reach the hands through `Site.luck`, the weir through `Sky.parched`, the winter through `spell` and `bite`.
+
+## The other islands (`src/engine/bonds.ts`)
+
+- `trustOf` is what boats earned plus up to 20 for favours. `FRIEND`: help in winter (`life:aid`, on the second bad day). `SWORN`: a perk for good (`PERK`), and one scene.
+- `dawn` runs once a day after `day`: it lets a request run out or makes a new one, only for islands that can be reached and only with a sailor. `delivered` is called from `stepTrade`.
+- Perks reach the hands through `Site.luck`, and the boats through `freight` and `sailing`.

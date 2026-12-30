@@ -37,6 +37,7 @@ import { IN_ASH } from "../art/palette";
 import { plumeSprite } from "../art/props";
 import { seasonOf } from "./reel";
 import { bitter, cook, day, hitch, jarPrice, lifeCue, lifeTurn, living, outlook, type Cook, type Jar, type LifeScene, type Sky } from "./living";
+import { ASKS, dawn, delivered, family, PERK, perks, sworn, TERM } from "./bonds";
 import { barren, booming, luck, spell } from "./fate";
 import { flow, GATE_NAMES, type Gate } from "./water";
 import { aim, deeds, GIFTS, REASONS, isHere, scene, SIDES, talkScene, type ReasonId, type SceneId, type Tale } from "./tale";
@@ -804,17 +805,21 @@ export class Engine {
     const { story } = this, { crew } = story, back = news.filter((n) => n.what === "home").length;
     this.tell({ ...story, trade, coins: story.coins + coins, crew: { ...crew, skill: { ...crew.skill, sailor: crew.skill.sailor + back } } });
     if (news.some((n) => n.low)) this.better({ joy: 2 });
+    let { bonds } = this.story, met = false;
+    for (const n of news) if (n.what === "there") { const r = delivered(bonds, n.trip.to, n.trip.good, n.trip.n, !!n.low, crew.day); bonds = r.b; met ||= r.met; }
+    if (bonds !== this.story.bonds) this.tell({ ...this.story, bonds });
     const last = news[news.length - 1], isle = t(PLACES[last.trip.to].name), what = t(GOODS_NAMES[last.trip.good]).toLowerCase();
     this.sound.play(back ? "coin" : "place");
+    if (met) this.notify(t("{isle} got what it had asked for. They will not forget it.", { isle }));
     this.toast(back ? t("A sailor is back: +{n} coins", { n: coins }) : last.low ? t("{n} {what} reached {isle}. They were nearly out of it", { n: last.trip.n, what, isle }) : t("{n} {what} reached {isle}", { n: last.trip.n, what, isle }));
   }
-  private voyage(to: Isle, n: number): { out: number; back: number } { return sailing(to, n, this.climate.sky, this.story.crew.skill.sailor, this.site().up.includes("lighthouse")); }
+  private voyage(to: Isle, n: number): { out: number; back: number } { return sailing(to, n, this.climate.sky, this.story.crew.skill.sailor, this.site().up.includes("lighthouse"), sworn(this.story, 2)); }
   private ship(to: Isle, good: Shared, n: number): void {
     const now = Date.now(), why = refusal(this.story, to, good, n, now);
     if (why) { this.sound.play("blocked"); this.toast(t(why)); return; }
     this.tell(depart(this.story, to, good, n, this.climate.sky, this.site().up.includes("lighthouse"), now), 0);
     this.sound.play("coin");
-    this.toast(t("The boat for {isle} is being loaded. Freight: {n} coins", { isle: t(PLACES[to].name), n: freight(to, n) }));
+    this.toast(t("The boat for {isle} is being loaded. Freight: {n} coins", { isle: t(PLACES[to].name), n: freight(to, n, sworn(this.story, 1)) }));
   }
   /** The column over the mountain, for as long as it smokes, and in the pictures that show it. */
   private plume: PixiSprite | null = null;
@@ -1618,12 +1623,14 @@ export class Engine {
     this.show(id);
   }
   private lived(id: LifeScene, choice?: string): void {
-    const s = this.story, now = lifeTurn(s, id, choice);
+    const s = this.story, now = lifeTurn(s, id, choice), kin = family(s);
     if (now === s) { this.lifeWait = 8; return; }
     this.tell(now);
     if (id.startsWith("life:page:")) { this.sound.play("catch"); this.toast(t("The cookbook: {n} of 4 pages", { n: now.life.pages.length })); }
     if (id === "life:book") { this.sound.play("catch"); this.life.shower(this.walker.a, this.walker.b, 30); this.toast(t("The island thanks you: {n} coins", { n: 100 })); }
     if (id === "life:mid" && now.life.jars.fish > s.life.jars.fish) this.toast(t("{n} dried fish into the jars", { n: now.life.jars.fish - s.life.jars.fish }));
+    if (id === "life:sworn" && kin) { this.sound.play("catch"); this.notify(`${t(PLACES[kin].name)}: ${t(PERK[kin]).toLowerCase()}.`); }
+    if (id === "life:five") { this.sound.play("drum"); this.life.shower(this.walker.a, this.walker.b, 30); this.toast(t("The island thanks you: {n} coins", { n: 300 })); }
     if (id === "life:omen" && now.fate.good === "singers") this.sound.play("coin");
     if (id === "life:strike") { this.sound.play(now.fate.ready ? "catch" : "drum"); if (now.fate.bad === "storm") this.store.setState({ weather: "rain" }); }
     if (id === "life:count") this.notify(t("From now on everybody eats from the store. How long it will do is written under Island, Store."));
@@ -1795,7 +1802,7 @@ export class Engine {
     for (const p of this.world.props.values()) if (isWork(p.item)) { if (isDone(this.story.crew, p.item)) up.push(p.item); else open ??= p.item; }
     // Little grows in the year of the ash.
     const rooms = this.houses().reduce((n, h) => n + h.of, 0);
-    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season), luck: luck(this.story, this.store.getState().season), flow: living(this.story) ? flow(this.story, this.store.getState().season, this.sky().parched) : 1 };
+    return { up, open, rooms, level: this.story.level, free: free(), season: gloom(this.story.ash) ? "winter" : this.store.getState().season, hard: bitter(this.story, this.store.getState().season), luck: Object.fromEntries(JOB_IDS.map((j) => [j, (luck(this.story, this.store.getState().season)[j] ?? 1) * (perks(this.story)[j] ?? 1)])), flow: living(this.story) ? flow(this.story, this.store.getState().season, this.sky().parched) : 1 };
   }
   private sky(): Sky { return { rain: this.climate.rain > 0.3, parched: drought(this.story) || barren(this.story, this.store.getState().season) }; }
   /** Houses for hands on the first island, oldest first, and how many live in each. */
@@ -2016,6 +2023,11 @@ export class Engine {
     if (news.includes("flood")) { this.sound.play("drum"); this.notify(t("The weir ran over: a tenth of the store is gone. Let some of the water run when it is nearly full.")); }
     if (hard && (hard !== this.hard || this.site().hard)) { this.sound.play("blocked"); this.toast(t(hard)); } else if (news.includes("over")) this.toast(t("The worst of the cold is over"));
     this.hard = hard;
+    if (living(this.story)) {
+      const { b: bonds, news: word } = dawn(this.story, Date.now()), w = bonds.want ?? this.story.bonds.want;
+      if (bonds !== this.story.bonds) this.tell({ ...this.story, bonds });
+      if (word && w) this.notify(word === "asks" ? t(ASKS[w.to], { n: w.n, what: t(GOODS_NAMES[w.good]).toLowerCase(), days: TERM }) : t("{isle} waited for {what} in vain.", { isle: t(PLACES[w.to].name), what: t(GOODS_NAMES[w.good]).toLowerCase() }));
+    }
     // What no longer fits goes to the families, so a full store and an island short of food do not stay side by side.
     const { rule } = this.story;
     if (rule.on && rule.food < 60 && r.crew.food >= room(this.site()) - 0.5) this.tell({ ...this.story, rule: calm(change(rule, { food: 1 })) }, 0);

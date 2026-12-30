@@ -39,7 +39,7 @@ export const REEL: { part: string; moments: Moment[] }[] = [
   { part: L("Winters", "Musim dingin"), moments: [
     tale("life:count", L("Look into the jars", "Melihat isi gentong"), (s) => s.life.at !== "count"), tale("life:first", L("The first snow", "Salju pertama"), (s) => !!s.life.picks.hearth), tale("life:mid", L("Jiro's good hat", "Topi bagus Pak Jiro"), (s) => !!s.life.picks.sea), tale("life:thaw", L("Something is dripping", "Ada yang menetes"), (s) => s.life.at === "done"),
     ...([["nami", L("The page behind the stove", "Halaman di balik tungku")], ["salim", L("Smoke, not flame", "Asap, bukan api")], ["siti", L("The mouse in the margin", "Tikus di tepi halaman")], ["isamu", L("Broth", "Kaldu")]] as [PageId, string][]).map(([id, name]) => tale(`life:page:${id}`, name, (s) => s.life.pages.includes(id))), tale("life:book", L("The empty page", "Halaman kosong"), (s) => s.life.book),
-    tale("life:river", L("A dog in the river", "Anjing menyeberang sungai"), (s) => s.water.told.includes("river")), tale("life:gate", L("Who has the crank?", "Siapa pegang engkolnya?"), (s) => !!s.water.key), tale("life:flood", L("A carp in the rice jar", "Ikan mas di gentong beras"), (s) => s.water.told.includes("flood"))] },
+    tale("life:river", L("A dog in the river", "Anjing menyeberang sungai"), (s) => s.water.told.includes("river")), tale("life:gate", L("Who has the crank?", "Siapa pegang engkolnya?"), (s) => !!s.water.key), tale("life:bond", L("Two books", "Dua buku catatan"), (s) => s.bonds.told.includes("bond")), tale("life:five", L("Five lights", "Lima cahaya"), (s) => s.bonds.told.includes("five")), tale("life:flood", L("A carp in the rice jar", "Ikan mas di gentong beras"), (s) => s.water.told.includes("flood"))] },
 ];
 /** The story a moment is told with: the player's own, with something in the places that are still empty. */
 export const retold = (s: Story): Story => ({
@@ -53,7 +53,7 @@ export function seasonOf(id: SceneId): Season | null {
   if (part === "rule") return last(NODE_IDS, (n) => NODES[n].season);
   if (part === "four") return last(FOUR, (f) => FOUR_SEASON[(f === "quiet" ? "cloud" : f) as FourBeat]);
   if (part === "year") return last(YEARS, (y) => SETTING[y as YearBeat]?.season);
-  if (part === "life") return ["first", "mid", "again", "leave"].includes(beat) ? "winter" : ["thaw", "back"].includes(beat) ? "spring" : beat === "river" ? "summer" : null;
+  if (part === "life") return ["first", "mid", "again", "leave", "aid"].includes(beat) ? "winter" : ["thaw", "back"].includes(beat) ? "spring" : beat === "river" ? "summer" : null;
   if (part !== "ash") return null;
   return ["exodus", "winter", "song"].includes(beat) ? "winter" : ["thaw", "said", "seed", "wax", "goro", "rope", "bamboo", "riku", "gather", "raised", "night"].includes(beat) ? "spring" : null;
 }

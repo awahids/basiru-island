@@ -146,7 +146,7 @@ const HOME = [
 const REASON_CHOICES = REASON_IDS.map((id) => ({ id, text: REASONS[id].say }));
 
 /** The pages of a scene, in the chosen language. */
-export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years" | "boat" | "life" | "water" | "fate">): Page[] =>
+export const scene = (id: SceneId, s: Pick<Story, "tale" | "rule" | "ash" | "four" | "people" | "crew" | "coins" | "years" | "boat" | "life" | "water" | "fate" | "bonds" | "trade">): Page[] =>
   (id.startsWith("life:") ? lifePages(id as LifeScene, s) : id.startsWith("rule:") || id.startsWith("low:") ? rulePages(id as RuleScene, s) : id.startsWith("four:") ? fourPages(id as FourScene, s) : id.startsWith("year:") ? yearPages(id as YearScene, s) : id.startsWith("ash:") || id.startsWith("hello:") ? ashPages(id as AshScene, s) : written(id as TaleScene, s.tale, s.boat)).map((p) => ({ ...p, text: tr(p.text), choices: p.choices?.map((c) => ({ ...c, text: tr(c.text) })) }));
 type TaleScene = Exclude<SceneId, RuleScene | AshScene | FourScene | YearScene | LifeScene>;
 function written(id: TaleScene, t: Tale, boat: boolean): Page[] {

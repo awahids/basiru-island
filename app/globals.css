@@ -411,3 +411,8 @@ button.aim.matter { color: #f7c878; }
 .aim.winter svg { width: 18px; height: 18px; }
 .crew .works .why { color: #f7c878; }
 .crew .works button:disabled { opacity: .45; }
+.port .bond { display: block; padding: 0 8px 8px; }
+.port .bond i { display: block; height: 4px; margin: 4px 0; background: rgb(10 22 20 / .5); }
+.port .bond i b { display: block; height: 100%; background: #f7c878; }
+.port .want { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.port .want b { color: #f7c878; font-weight: 400; }

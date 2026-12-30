@@ -1,4 +1,5 @@
 import { skillOf } from "./crew";
+import { sworn } from "./bonds";
 import { ashOn, gloom } from "./ash";
 import { JOBS_AT } from "./level";
 import { BUY, SHARED, type Shared } from "./stock";
@@ -30,12 +31,12 @@ const isles = <T,>(make: (i: Isle) => T) => Object.fromEntries(ISLES.map((i) => 
 export const freshTrade = (): Trade => ({ trips: [], stock: isles(() => ({ wood: 25, stone: 25, food: 25 })), at: 0, sent: 0 });
 
 /** Heavy boats are slow, wind helps, rain and snow do not. Practised sailors and a lighthouse make it quicker. */
-export function sailing(to: Isle, n: number, sky: Sky, days: number, light: boolean): { out: number; back: number } {
-  const pace = { clear: 1, rain: 0.85, snow: 0.8, windy: 1.2 }[sky] * [1, 1.1, 1.2][skillOf(days) - 1] * (light ? 1.25 : 1);
+export function sailing(to: Isle, n: number, sky: Sky, days: number, light: boolean, /** Isamu's lamps show the way. */ guided = false): { out: number; back: number } {
+  const pace = { clear: 1, rain: 0.85, snow: 0.8, windy: 1.2 }[sky] * [1, 1.1, 1.2][skillOf(days) - 1] * (light ? 1.25 : 1) * (guided ? 1.2 : 1);
   return { out: Math.round(WAY[to] / ((20 - n * 0.2) * pace)), back: Math.round(WAY[to] / (20 * pace)) };
 }
 /** Rope, rowers' meals and harbour dues: more for a far island and a full boat. Paid when the boat leaves. */
-export const freight = (to: Isle, n: number): number => Math.round(4 + WAY[to] / 150 + n / 5);
+export const freight = (to: Isle, n: number, /** Goro sees to it. */ half = false): number => Math.round((4 + WAY[to] / 150 + n / 5) * (half ? 0.5 : 1));
 /** The other islands pay what the market here asks. So carrying bought goods only costs the freight, and the hands' own work earns. */
 export const payFor = (good: Shared, n: number): number => (BUY[good] * n) / 10;
 
@@ -79,7 +80,7 @@ export function refusal(s: Story, to: Isle, good: Shared, n: number, now: number
   if (ashore(s) < 1) return "Every sailor is at sea. Wait until one is back";
   if (s.crew[good] < n) return "There is not enough of it in the store";
   if (used(s.trade, now)[to][good] + s.trade.trips.reduce((m, t) => m + (t.to === to && t.good === good && !t.there ? t.n : 0), 0) + n > HOLDS) return "They have no room for so much of it. Send something else, or less";
-  if (s.coins < freight(to, n)) return "There are not enough coins for the freight";
+  if (s.coins < freight(to, n, sworn(s, 1))) return "There are not enough coins for the freight";
   return null;
 }
 /** The boat leaves: goods and freight are gone, the money comes back with the sailor. */
@@ -87,8 +88,8 @@ export function depart(s: Story, to: Isle, good: Shared, n: number, sky: Sky, li
   const { trade, crew } = s;
   let berth = 0;
   while (trade.trips.some((t) => t.berth === berth)) berth++;
-  const trip: Trip = { to, good, n, berth, pay: payFor(good, n), at: now, ...sailing(to, n, sky, crew.skill.sailor, light), there: false };
-  return { ...s, coins: s.coins - freight(to, n), crew: { ...crew, [good]: crew[good] - n }, trade: { ...trade, stock: used(trade, now), at: now, trips: [...trade.trips, trip] } };
+  const trip: Trip = { to, good, n, berth, pay: payFor(good, n), at: now, ...sailing(to, n, sky, crew.skill.sailor, light, sworn(s, 2)), there: false };
+  return { ...s, coins: s.coins - freight(to, n, sworn(s, 1)), crew: { ...crew, [good]: crew[good] - n }, trade: { ...trade, stock: used(trade, now), at: now, trips: [...trade.trips, trip] } };
 }
 const num = (v: unknown, max: number): boolean => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= max;
 export const goodTrade = (t: Trade | undefined): t is Trade => { try { return !!t && num(t.at, 1e14) && num(t.sent, 1e9) && ISLES.every((i) => SHARED.every((g) => num(t.stock[i][g], HOLDS))) && Array.isArray(t.trips) && t.trips.every((x) => ISLES.includes(x.to) && SHARED.includes(x.good) && (CARGO as readonly number[]).includes(x.n) && num(x.pay, 1e4) && num(x.at, 1e14) && num(x.out, 1e4) && num(x.back, 1e4) && num(x.berth, 1e3) && typeof x.there === "boolean"); } catch { return false; } };

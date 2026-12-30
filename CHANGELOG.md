@@ -4,6 +4,15 @@ What changes in Basiru Island, newest first, after [Keep a Changelog](https://ke
 
 Versions before 0.1.5 were numbered afterwards, from the history of the repository.
 
+## [0.1.12] - 2026-12-30
+
+### Added
+- The other islands have an opinion of this one, from strangers to family. Boats with goods make friends, most of all when something had run out there or was asked for.
+- Requests: from time to time an island asks for goods, with ten days to bring them. They are under Island, Harbour.
+- Friends come by themselves in a hard winter, each with what they have: food and wood, broth, dried fish, rice.
+- An island that has become family gives something for good: half the freight, faster boats, more fish, more rice.
+- Four new kinds of scene, and a last one for whoever has made friends with all four.
+
 ## [0.1.11] - 2026-12-30
 
 ### Added

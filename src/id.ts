@@ -632,4 +632,10 @@ export const ID: Record<string, string> = {
   "We are prepared": "Kita sudah siap",
   "We take the risk": "Kita ambil risikonya",
   "Lucky us": "Rezeki tahun ini",
+  "{isle} got what it had asked for. They will not forget it.": "{isle} menerima yang dimintanya. Mereka tidak akan lupa.",
+  "{isle} waited for {what} in vain.": "{isle} menunggu {what}, tapi tidak datang.",
+  "{isle} asks for {n} {what}": "{isle} meminta {n} {what}",
+  "{n} days left": "Sisa {n} hari",
+  "Fill it in": "Isikan",
+  "Boats make friends, most of all when something was missing. From {n} on they help you in winter, and from {m} on each island has a gift of its own.": "Kiriman menumbuhkan persahabatan, apalagi saat mereka kekurangan. Mulai {n} mereka membantumu di musim dingin, mulai {m} tiap pulau memberi keuntungan tetap.",
 };

@@ -25,6 +25,7 @@ import { aim, freshTale, goal, isHere, lightReady, REASON_IDS, REASONS, scene, t
 import { REEL, seasonOf } from "../src/engine/reel";
 import { relocate, stage, type Shot } from "../src/engine/stage";
 import type { SceneId } from "../src/engine/tale";
+import { dawn, delivered, family, freshBonds, FRIEND, goodBonds, helper, perks, SWORN, trustOf } from "../src/engine/bonds";
 import { barren, begin, BOONS, DANGERS, goodFate, luck, signs, spell, strikes, struck, unread, type BoonId, type DangerId } from "../src/engine/fate";
 import { flow, freshWater, goodWater, tide } from "../src/engine/water";
 import { cook, COOKS, day, freshLife, goodLife, hitch, jarPrice, JARS, kept, LIFE_SCENES, lifeCue, lifeTurn, living, needs as uses, outlook, recipe, type LifeNews } from "../src/engine/living";
@@ -454,6 +455,7 @@ assert(lightReady({ ...paid, tale: { ...freshTale(), step: 2 } }, "haru"));
       rule: { ...base.rule, on: true, end: some(["again", "lost", "rich", "council"], i) as "again", food: (i * 37) % 100, joy: (i * 53) % 100, purse: (i * 71) % 100, nature: (i * 29) % 100, picks: { storm: some(["house", "dam", "sea"], i), boats: some(["all", "limit", "refuse"], i + (i / 3 | 0)), night: some(["law", "quiet", "change"], i + (i / 9 | 0)), loan: some(["borrow", "refuse", "doors", "none"], i + (i / 4 | 0)), rival: some(["beach", "flood"], i + (i / 3 | 0)), theft: some(["search", "watch", "open"], i), list: some(["young", "lots", "self"], i), whom: some(["here", "council", "back"], i + (i / 5 | 0)) } },
       ash: { ...base.ash, picks: { book: some(["all", "old", "ask"], i), noon: some(["half", "all", "spare"], i), udin: some(["cart", "carry", "loose"], i + (i / 3 | 0)), kin: some(["with", "trough", "last"], i), winter: some(["same", "small", "work"], i) } } as Story["ash"],
       years: { ...base.years, more: i, picks: { told: some(["self", "me", "wait"], i), beach: some(["back", "share", "keep"], i + (i / 3 | 0)), water: some(["rice", "wells", "turns"], i), jars: some(["half", "them", "stay"], i + (i / 3 | 0)), next: some(["haru", "naya", "third", "none"], i), line: some(["eat", "open", "bench"], i) } },
+      bonds: { ...base.bonds, trust: { 1: i % 4 === 0 ? 90 : 0, 2: i % 4 === 1 ? 90 : 0, 3: i % 4 === 2 ? 90 : 0, 4: i % 4 === 3 ? 90 : 0 } },
       fate: { ...base.fate, year: 1, bad: (Object.keys(DANGERS) as DangerId[])[i % 6], good: (Object.keys(BOONS) as BoonId[])[i % 6], ready: i % 4 > 1 },
       life: { ...base.life, worst: [0, 3, 9][i % 3], picks: { hearth: ["homes", "hall"][i % 2], sea: ["go", "with", "stay", undefined][i % 4] } },
       four: { ...base.four, picks: { teacher: some(["isamu", "udin", "ren"], i), dark: some(["truth", "me", "lamp"], i), law: some(["ban", "born", "share"], i), way: some(["drums", "tea", "both"], i), home: some(["half", "bring", "them"], i), zakat: some(["mountain", "pier", "proud"], i), sorry: some(["sayo", "no", "yuki"], i) } } as Story["four"] };
@@ -609,4 +611,23 @@ console.log(`ok: ${PALETTE_SIZE - 1} colors, ${ITEMS.length} items, terrain seam
     for (const lang of ["en", "id"] as const) { setLang(lang); scene("life:strike", s); }
   }
   assert(bads.size === 6 && goods.size === 6); assert.deepEqual(signs(7), signs(7)); assert.deepEqual([...missing], [], "texts without Indonesian");
+}
+
+// The other islands: boats make friends, a request that is met counts most, friends come in the winter, and nobody is asked for what cannot be sent.
+{
+  let s: Story = { ...freshStory(), coins: 500, rule: { ...freshRule(), on: true }, crew: { ...freshCrew(), hands: { ...freshCrew().hands, sailor: 2 } }, bonds: { ...freshBonds(), told: ["bond"] }, life: { ...freshLife(), at: "done" }, water: { ...freshWater(), told: ["river"] } }, trips = 0, asked = 0; const by = new Set<number>();
+  assert.equal(dawn({ ...s, bonds: freshBonds() }, 0).news, null); assert.equal(dawn({ ...s, crew: freshCrew() }, 0).news, null);
+  for (let d = 1; d <= 400 && !family(s); d++) {
+    s = { ...s, crew: { ...s.crew, day: d } }; const r = dawn(s, d * 60000); s = { ...s, bonds: r.b }; assert(goodBonds(s.bonds));
+    if (r.news === "asks") { asked++; by.add(s.bonds.want!.to); assert(s.bonds.want!.to !== 2, "nobody sails to Quiet Isle without a chart"); }
+    const w = s.bonds.want; if (w && d % 3 === 0) { const x = delivered(s.bonds, w.to, w.good, 30, false, d); s = { ...s, bonds: x.b }; trips++; assert(x.met); }
+  }
+  const kin = family(s)!; assert(kin && trustOf(s, kin) >= SWORN && trips > 4 && trips < 40, `family after ${trips} boats`);
+  const cold: Story = { ...s, life: { ...s.life, asked: true, cold: 3, short: 2, ill: 6, winters: 1 } }; assert.equal(helper(cold), kin); assert.equal(lifeCue(cold, "winter"), "life:aid");
+  const fed = lifeTurn(cold, "life:aid"); assert(fed.life.short === 0 && fed.crew.food + kept(fed.life) + fed.crew.wood > cold.crew.food + kept(cold.life) + cold.crew.wood && fed.bonds.aided.includes(kin) && helper(fed) !== kin);
+  const said = lifeTurn(s, "life:sworn"); assert(said.bonds.told.includes(`sworn${kin}`) && family(said) !== kin); assert(FRIEND < SWORN);
+  const all: Story = { ...s, bonds: { ...s.bonds, trust: { 1: 100, 2: 100, 3: 100, 4: 100 }, told: ["bond", "sworn1", "sworn2", "sworn3", "sworn4"] }, tale: { ...s.tale, chapter: 8 } }; assert.equal(lifeCue(all, "autumn"), "life:five"); assert.deepEqual(perks(all), { fisher: 1.2, farmer: 1.2 }); assert.equal(lifeCue(lifeTurn(all, "life:five"), "autumn"), null);
+  // A request that is forgotten costs a little trust, and no more.
+  let late: Story = { ...s, bonds: { ...s.bonds, want: { to: 1, good: "food", n: 20, got: 0, until: 3 } }, crew: { ...s.crew, day: 4 } }; const before = late.bonds.trust[1], m = dawn(late, 0); assert(m.news === "missed" && m.b.want === null && before - m.b.trust[1] <= 5);
+  console.log(`islands: family after ${trips} boats, ${asked} requests from ${by.size} islands`); setLang("id"); for (const id of LIFE_SCENES) scene(`life:${id}`, all); assert.deepEqual([...missing], [], "texts without Indonesian");
 }

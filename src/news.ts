@@ -3,6 +3,11 @@ import { L } from "./lang";
 /** What players are told about each version, newest first. Two to five short lines; the full list is in CHANGELOG.md.
  *  Every release raises the last number, a new era of the game the middle one; 1.0.0 is for the day it is called finished. `npm run check` compares this with package.json and CHANGELOG.md. */
 export const NEWS: { v: string; date: string; lines: string[] }[] = [
+  { v: "0.1.12", date: "2026-12-30", lines: [
+    L("The other islands remember who helped them. Look under Island, Harbour for what they ask for.", "Pulau lain ingat siapa yang menolong mereka. Lihat permintaannya di Pulau, Pelabuhan."),
+    L("Friends come in a hard winter, with food, fish or broth.", "Pulau sahabat datang di musim dingin yang berat, membawa pangan, ikan, atau kaldu."),
+    L("Whoever becomes family gives something for good, such as half the freight.", "Yang sudah seperti keluarga memberi keuntungan tetap, misalnya ongkos kirim separuh."),
+  ] },
   { v: "0.1.11", date: "2026-12-30", lines: [
     L("After the story every year is different: each spring brings signs of one danger and one piece of luck.", "Setelah cerita tamat, tiap tahun berbeda: musim semi membawa tanda satu bahaya dan satu rezeki."),
     L("Prepare for it out of the store, or take the risk.", "Bersiaplah dengan isi Gudang, atau ambil risikonya."),

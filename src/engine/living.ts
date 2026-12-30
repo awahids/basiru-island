@@ -6,6 +6,8 @@ import { change, type Meter } from "./rule";
 import { ask, one, p } from "./script";
 import type { PersonId, Story } from "./story";
 import type { Page } from "./tale";
+import { AID, family, helper, sworn, TEXTS } from "./bonds";
+import { ISLES } from "./trade";
 import { begin, bite, omen, spell, strike, strikes, struck, unread } from "./fate";
 import { dammed, tide, type Water } from "./water";
 
@@ -33,7 +35,7 @@ export type Life = {
   /** Told this winter: how to heat, and that somebody left. */ asked: boolean; left: boolean;
 };
 export const freshLife = (): Life => ({ at: "count", picks: {}, jars: { fish: 0, rice: 0, ketupat: 0 }, ill: 0, short: 0, gone: 0, worst: 0, cold: 0, winters: 0, spared: false, pages: [], book: false, dried: 0, asked: false, left: false });
-type Now = Pick<Story, "rule" | "ash" | "crew" | "life" | "water" | "years" | "fate">;
+type Now = Pick<Story, "rule" | "ash" | "crew" | "life" | "water" | "years" | "fate" | "bonds" | "people" | "tale" | "trade">;
 
 /** The store feeds everybody from the day the player leads. The ash year has a winter of its own. */
 export const living = (s: Pick<Story, "rule" | "ash">): boolean => s.rule.on && !ashOn(s) && gloom(s.ash) === 0;
@@ -82,7 +84,7 @@ export function day(from: Story, site: Site, sky: Sky = { rain: false, parched: 
   if (river.flood) { news.push("flood"); s = { ...s, rule: change(s.rule, { joy: -4 }) }; } else if (river.wells && s.rule.joy < 70) s = { ...s, rule: change(s.rule, { joy: 1 }) };
   let life: Life = { ...s.life, dried: 0 };
   if (winter) life.cold++;
-  else if (life.cold) { life = { ...life, cold: 0, winters: life.winters + 1, short: 0, asked: false }; news.push("over"); }
+  else if (life.cold) { life = { ...life, cold: 0, winters: life.winters + 1, short: 0, asked: false }; news.push("over"); s = { ...s, bonds: { ...s.bonds, aided: [] } }; }
   // Fresh food goes bad, slower in a good storehouse, and not at all in the frost.
   const food = winter ? s.crew.food : s.crew.food * (site.up.includes("granary") ? 0.985 : 0.97), need = needs({ ...s, life }, season), r = eat({ ...s, life, crew: { ...s.crew, food } }, need.food), burnt = Math.min(r.s.crew.wood, need.wood);
   s = { ...r.s, crew: { ...r.s.crew, wood: r.s.crew.wood - burnt } };
@@ -148,7 +150,7 @@ export function cook(s: Story, c: Cook): Story {
 export const jarPrice = (j: Jar, site: Site, boom = false): number => Math.floor({ fish: 20, rice: 28, ketupat: 56 }[j] * (boom ? 1.5 : 1) * (site.up.includes("market") ? 1.5 : 1));
 
 // --- the story ----------------------------------------------------------------------------------------------
-export const LIFE_SCENES = ["count", "first", "mid", "thaw", "again", "leave", "back", "page:nami", "page:salim", "page:siti", "page:isamu", "book", "river", "gate", "flood", "omen", "strike"] as const;
+export const LIFE_SCENES = ["count", "first", "mid", "thaw", "again", "leave", "back", "page:nami", "page:salim", "page:siti", "page:isamu", "book", "river", "gate", "flood", "omen", "strike", "bond", "aid", "sworn", "five"] as const;
 export type LifeScene = `life:${(typeof LIFE_SCENES)[number]}`;
 const reefed = (s: Pick<Story, "rule">): boolean => s.rule.picks.boats === "all" || s.rule.picks.boats === "limit";
 const heat = (): Page => ask("yuki", "Wood for every stove, or one big fire for everybody? You've got the seal.", "Kayu untuk tiap tungku, atau satu api besar untuk semua? Stempelnya ada padamu.",
@@ -242,7 +244,7 @@ const TEXT: Record<(typeof LIFE_SCENES)[number], (s: Now) => Page[]> = {
     p("mika", "Up to the second shelf in the store! A tenth of everything is gone, and a carp is sitting in the rice jar as if he'd paid rent.", "Sampai rak kedua di Gudang! Sepersepuluh isinya hilang, dan ada ikan mas duduk di gentong beras seperti sudah bayar sewa."),
     p("kenji", "She held. She was only too full. You can't keep everything, you know. When it's nearly up to the edge, let some of it run.", "Bendungannya kuat. Cuma kepenuhan. Tidak semua bisa ditahan, tahu. Kalau sudah hampir sampai tepi, lepaskan sebagian."),
   ],
-  omen: (s) => omen(s), strike: (s) => strike(s),
+  omen: (s) => omen(s), strike: (s) => strike(s), ...TEXTS,
 };
 export const lifePages = (id: LifeScene, s: Now): Page[] => TEXT[id.slice(5) as (typeof LIFE_SCENES)[number]](s);
 
@@ -253,6 +255,10 @@ function waterCue(s: Now, season: Season): LifeScene | null {
   const { told } = s.water, fresh = (x: string) => !told.includes(x);
   if (dammed(s) && fresh("gate")) return "life:gate";
   if (told.includes("wet") && fresh("flood")) return "life:flood";
+  const said = (x: string) => s.bonds.told.includes(x);
+  if (s.trade.sent > 0 && !said("bond")) return "life:bond";
+  if (family(s)) return "life:sworn";
+  if (s.tale.chapter > 7 && !said("five") && ISLES.every((i) => sworn(s, i))) return "life:five";
   return season === "summer" && !dammed(s) && fresh("river") ? "life:river" : null;
 }
 /** What happens by itself, if the island is at rest. */
@@ -260,6 +266,8 @@ export function lifeCue(s: Now, season: Season): LifeScene | null {
   const { life } = s, winter = season === "winter";
   if (!living(s)) return null;
   if (life.at === "count") return "life:count";
+  // Friends come on the second bad day, before anybody has to leave.
+  if (winter && life.short > 1 && helper(s)) return "life:aid";
   if (life.gone && !winter) return "life:back";
   if (life.gone && !life.left) return "life:leave";
   if (life.at === "first" && winter) return "life:first";
@@ -288,6 +296,15 @@ export function lifeTurn(s: Story, id: LifeScene, choice?: string): Story {
     case "thaw": return to({ at: "done", worst: 0 }, {}, { joy: 4 });
     case "river": case "flood": return { ...s, water: { ...s.water, told: [...s.water.told, what] } };
     case "gate": return choice ? { ...s, rule: change(s.rule, { joy: choice === "turns" ? 6 : 2 }), water: { ...s.water, key: choice as Water["key"], told: [...s.water.told, what] } } : s;
+    case "bond": return { ...s, bonds: { ...s.bonds, told: [...s.bonds.told, what] } };
+    case "sworn": return { ...s, rule: change(s.rule, { joy: 4 }), bonds: { ...s.bonds, told: [...s.bonds.told, `sworn${family(s) ?? 1}`] } };
+    case "five": return { ...s, coins: s.coins + 300, rule: change(s.rule, { joy: 10 }), bonds: { ...s.bonds, told: [...s.bonds.told, what] } };
+    case "aid": {
+      const i = helper(s);
+      if (!i) return to({ short: 0 });
+      const a = AID[i];
+      return { ...to({ short: 0, ill: Math.max(0, life.ill - (a.well ?? 0)), jars: { ...life.jars, fish: life.jars.fish + (a.fish ?? 0), rice: life.jars.rice + (a.rice ?? 0) } }, { crew: { ...s.crew, food: s.crew.food + (a.food ?? 0), wood: s.crew.wood + (a.wood ?? 0) } }, { joy: 5 }), bonds: { ...s.bonds, aided: [...s.bonds.aided, i] } };
+    }
     case "omen": return begin(s, choice);
     case "strike": return struck(s);
     case "leave": return to({ left: true });

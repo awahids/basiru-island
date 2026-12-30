@@ -11,6 +11,7 @@ import { freshCrew, goodCrew, type Crew } from "./crew";
 import { levelFor, TOP, total } from "./level";
 import { freshTrade, goodTrade, type Trade } from "./trade";
 import { freshRule, METERS, NODE_IDS, type Rule } from "./rule";
+import { freshBonds, goodBonds, type Bonds } from "./bonds";
 import { freshFate, goodFate, type Fate } from "./fate";
 import { freshWater, goodWater, type Water } from "./water";
 import { freshLife, goodLife, type Life } from "./living";
@@ -203,11 +204,13 @@ export type Story = {
   water: Water;
   /** The signs of this year, once the story is told. */
   fate: Fate;
+  /** What the other islands think of this one. */
+  bonds: Bonds;
 };
 const each = <K extends string, V>(keys: readonly K[], make: () => V) => Object.fromEntries(keys.map((k) => [k, make()])) as Record<K, V>;
 export const freshStory = (): Story => { const s = blank(); return { ...s, from: openLedger(s) }; };
 const blank = (): Omit<Story, "from"> => ({
-  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(), four: freshFour(), years: freshYears(), trade: freshTrade(), level: 1, life: freshLife(), water: freshWater(), fate: freshFate(),
+  version: 1, coins: 0, rice: 0, fish: each(FISH_IDS, () => 0), seen: [], owned: [], boat: false, pier: 0, did: { bell: 0, feed: 0, race: 0, store: 0, dakon: 0 }, people: each(PERSON_IDS, () => ({ stage: 0, taken: false, mark: 0 })), tale: freshTale(), rule: freshRule(), crew: freshCrew(), ash: freshAsh(), four: freshFour(), years: freshYears(), trade: freshTrade(), level: 1, life: freshLife(), water: freshWater(), fate: freshFate(), bonds: freshBonds(),
 });
 
 /** How far a request is. `near` counts come from the island itself. */
@@ -292,6 +295,7 @@ export function loadStory(): Story {
       s.years = { ...fresh.years, ...s.years };
       // An island from before the winters counted gets one that only warns.
       s.life = s.life ? { ...fresh.life, ...s.life, jars: { ...fresh.life.jars, ...s.life.jars } } : { ...fresh.life, spared: s.rule.on };
+      s.bonds = { ...fresh.bonds, ...s.bonds, trust: { ...fresh.bonds.trust, ...s.bonds?.trust } };
       s.fate = { ...fresh.fate, ...s.fate };
       s.water = { ...fresh.water, ...s.water };
       if (!goodTrade(s.trade)) s.trade = fresh.trade;
@@ -305,7 +309,7 @@ export function loadStory(): Story {
       if (s.boat && s.tale.chapter === 2) s.tale.chapter = 3;
     }
     const ok = s && s.version === 1 && count(s.coins) && count(s.rice) && FISH_IDS.every((f) => count(s.fish[f])) && s.seen.every((f) => FISH_IDS.includes(f)) && s.owned.every((i) => ITEMS.includes(i))
-      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash) && goodFour(s.four) && goodLedger(s.from) && goodYears(s.years) && goodLife(s.life) && goodWater(s.water) && goodFate(s.fate);
+      && Object.values(s.did).every(count) && PERSON_IDS.every((p) => count(s.people[p].stage) && typeof s.people[p].taken === "boolean" && count(s.people[p].mark)) && typeof s.boat === "boolean" && [0, 1, 2, 3, 4].includes(s.pier) && goodTale(s.tale) && goodRule(s.rule) && goodCrew(s.crew) && goodAsh(s.ash) && goodFour(s.four) && goodLedger(s.from) && goodYears(s.years) && goodLife(s.life) && goodWater(s.water) && goodFate(s.fate) && goodBonds(s.bonds);
     if (ok) return s;
     // A save that is not understood is put aside, not lost.
     if (s) localStorage.setItem(`${KEY}-refused`, JSON.stringify(s));

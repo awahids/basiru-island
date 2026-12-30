@@ -8,6 +8,7 @@ import { third, type YearBeat } from "./years";
 import type { PersonId, Story } from "./story";
 import type { SceneId } from "./tale";
 import type { Weather } from "./weather";
+import { family, helper, VOICE } from "./bonds";
 import { ARUNIKA, BARNS, HILLTOP, MUSALA_AT, PALACE, SECOND } from "./world";
 
 /** What is seen on the island while a scene is read. All places in tiles. `npm run check` wants a picture for every page of every scene. */
@@ -66,7 +67,7 @@ export type Shot = {
 };
 type Pages = (Shot | 0)[];
 /** 0 keeps the picture of the page before. */
-type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four" | "years" | "people" | "life" | "fate">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
+type Ctx = { s: Pick<Story, "tale" | "rule" | "ash" | "four" | "years" | "people" | "life" | "fate" | "bonds">; r: Rule; m: { a: number; b: number }; /** Who speaks on each page. */ from: (string | null)[] };
 
 // --- places and people -------------------------------------------------------------------------------------
 const PLAZA: [number, number] = [50.4, 49.8], HEART: [number, number] = [49, 50], HALL: [number, number] = [62.4, 68.6], STORE: [number, number] = [44.6, 84.6], BEACH: [number, number] = [54, 110.4], PIER: [number, number] = [46.6, 111.4];
@@ -538,6 +539,10 @@ const LIVING: Record<string, (c: Ctx) => Pages> = {
     return [{ pests: { ...field, ...(ok ? { cast: [...field.cast!, [KID, 64.4, 94, { dir: 6 }]] as Actor[] } : { eaten: true as const }) }, storm: { at: PIER, hour: 7, sky: "rain" as const, sound: "thunder" as const, shake: !ok || undefined, props: ok ? [] : [["wreck", 48.4, 108.6], ["wreck", 45, 107.6, 1]] as Shot["props"], cast: [["jiro", 46, 110.6, { dir: 0 }], ["me", 47, 109.6, { dir: 4 }]] as Actor[] },
       drought: { at: [80.6, 75] as [number, number], hour: 13, sky: "clear" as const, dry: true as const, wide: true as const, cast: ok ? row([17, 34, 19, "yuki", 26], 78.4, 77.4, 0.7, -0.6, { dir: 5 }) : [["yuki", 80, 74.6, { dir: 0 }], [KID, 81.6, 75.4, { dir: 4 }]] as Actor[] }, long: { ...two("sayo", 50.6, 49.6), hour: 17, ...SNOW, props: [["campfire", 51.8, 50.8]] as Shot["props"] },
       fever: { ...two("hamid", ...(ok ? [46.6, 66.6] : [62.4, 69.4]) as [number, number]), hour: 10, props: [["fox", (ok ? 46.6 : 62.4) + 1.4, ok ? 67.4 : 70.2]] as Shot["props"] }, jelly: { at: PIER, hour: 9, cast: [["kenji", 46.4, 111.6, { dir: 2 }], ["me", 46.8, 110, { dir: 2 }]] as Actor[], boats: [{ a: 46.5, b: 116.8, dir: 2, small: true as const }] } }[s.fate.bad ?? "storm"]]; },
+  bond: () => [two("goro", 99, 109.8, { hour: 10 }), { at: [98, 110.4], hour: 10, memory: true, props: [["sacks", 97.4, 110.2, 2]], cast: [["goro", 98.6, 109.6, { dir: 2, hold: "book" }], [34, 96.6, 110.8, { dir: 0 }]] }, two("goro", 99, 109.8, { hour: 11, props: [["book", 99.2, 110.8]] })],
+  aid: ({ s }) => { const who = VOICE[helper(s) ?? 1], at: Shot = { at: [46.8, 113], hour: 6.4, ...SNOW, boats: [{ a: 46.5, b: 117, dir: 6, lamp: true, load: true }] }; return [{ ...at, boats: [{ a: 49.6, b: 121, to: [46.6, 117], pace: 8, lamp: true, load: true }], cast: [["kenji", 46.4, 112.6, { dir: 2 }]], sound: "oar" }, { ...at, cast: [[who, 46.4, 113.2, { dir: 6 }], ["me", 46.6, 111, { dir: 2 }]] }, { ...at, props: [["sacks", 47.8, 108.4, 2]], at: [46.8, 109.6], cast: [["mika", 45.8, 109, { dir: 0 }], ["me", 47, 110.4, { dir: 6 }], [who, 46.4, 112.6, { dir: 6 }]] }]; },
+  sworn: ({ s }) => { const i = family(s) ?? 1, at = ({ 1: [72.8, 160.4], 2: [150, 131.6], 3: SALIM, 4: BARN } as const)[i] as [number, number]; return [two(VOICE[i], ...at, { hour: 16 }), two(VOICE[i], ...at, { hour: 17.6, petals: true })]; },
+  five: () => [{ at: [48.4, 50.6], hour: 20.6, cast: [["me", 49.9, 50, { dir: 2 }]], motes: [[48.5, 50.5, 30, 60, 46, 66], [48.5, 50.5, 30, 38, 56, 60], [48.5, 50.5, 30, 56, 60, 40]] }, { at: [SECOND.a + 0.6, SECOND.b + 0.8], hour: 20.6, cast: [["isamu", SECOND.a + 1.5, SECOND.b + 0.5, { dir: 3 }]], motes: [[SECOND.a, SECOND.b, 26, SECOND.a - 8, SECOND.b - 6, 52]] }, { at: [54, 112], hour: 20, wide: true, petals: true, cast: [["sayo", 53.4, 110.4, { dir: 2, sit: 4 }], ["me", 54.8, 110.2, { dir: 2, sit: 4 }]], motes: [[54, 118, 10, 66, 124, 30], [50, 118, 8, 40, 124, 26]] }],
   book: () => [two("sayo", 50.6, 49.4, { hour: 11 }), { at: [48, 114], hour: 6.4, memory: true, boats: [{ a: 47, b: 117.6, to: [55, 128], crew: ["sayo"], pace: 11, small: true }], cast: [["kenji", 46.5, 113, { dir: 2 }]], sound: "oar" }, share("sayo", 50.6, 49.4, { hour: 17, petals: true, sound: "catch" })],
 };
 const scriptOf = (id: SceneId): ((c: Ctx) => Pages) | undefined => (id.startsWith("life:") ? LIVING[id.slice(5)] : id.startsWith("rule:") ? RULE[id.slice(5) as NodeId] : id.startsWith("low:") ? () => [LOW[id.slice(4)]] : id.startsWith("ash:") ? BEATS[id.slice(4)] : id.startsWith("hello:") ? BEATS[id] : id.startsWith("four:") ? FOUR[id.slice(5)] : id.startsWith("year:") ? FIVE[id.slice(5) as YearBeat] : TALE[id]);
